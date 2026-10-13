@@ -6,17 +6,18 @@ import type { ProfileCopy, ProfileData } from "@/frontend/content/profile";
 type ProfileContentProps = {
   profile: ProfileData;
   copy: ProfileCopy;
+  signOutAction: () => Promise<void>;
 };
 
 /**
  * Figma: Profile content. The cards over the page backdrop: stacked on mobile
  * (details, upcoming, past), details on the left and bookings on the right from `lg`.
  */
-export function ProfileContent({ profile, copy }: ProfileContentProps) {
+export function ProfileContent({ profile, copy, signOutAction }: ProfileContentProps) {
   return (
     <section className="relative">
       <div className="relative mx-auto grid max-w-[1440px] gap-6 px-6 py-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,8fr)] lg:items-start lg:gap-12 lg:py-30 xl:grid-cols-[32.5rem_minmax(0,1fr)]">
-        <ProfileDetailsCard profile={profile} copy={copy.details} />
+        <ProfileDetailsCard profile={profile} copy={copy.details} signOutAction={signOutAction} />
         <div className="flex flex-col gap-6 lg:gap-12">
           <UpcomingConsultations
             bookings={profile.upcoming}

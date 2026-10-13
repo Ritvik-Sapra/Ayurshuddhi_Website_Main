@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 import { blogPosts } from "@/frontend/content/blogs";
 import { site } from "@/frontend/content/site";
-import { serviceSlugs } from "@/frontend/content/services";
+import { SERVICE_SLUGS } from "@/shared/services";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const now = new Date();
@@ -14,7 +14,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
 
   return [
     page("", 1, "monthly"),
-    ...serviceSlugs.map((slug) => page(`/${slug}`, 0.9, "monthly")),
+    ...SERVICE_SLUGS.map((slug) => page(`/${slug}`, 0.9, "monthly")),
     page("/services", 0.8, "monthly"),
     page("/about", 0.7, "yearly"),
     page("/blogs", 0.7, "weekly"),

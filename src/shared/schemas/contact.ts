@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { CONTACT_SUBJECTS } from "@/shared/constants";
-import { phonePattern } from "@/shared/schemas/booking";
+import { phonePattern } from "@/shared/schemas/phone";
 
 export const contactSchema = z.object({
   fullName: z.string().trim().min(2, "Please enter your full name").max(100),

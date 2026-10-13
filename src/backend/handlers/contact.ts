@@ -4,6 +4,7 @@ import { contactMessages } from "@/backend/db/schema";
 import { contactSchema } from "@/shared/schemas/contact";
 import { sendEmail } from "@/backend/services/email";
 import { clientIp, isRateLimited, verifyTurnstile } from "@/backend/services/spam";
+import { getCurrentMember } from "@/backend/services/profile";
 import { json } from "@/backend/handlers/http";
 
 /** POST /api/contact: validates a contact message and stores it in `contact_messages`. */
@@ -31,6 +32,20 @@ export async function handleContact(request: Request): Promise<Response> {
         fieldErrors: parsed.error.flatten().fieldErrors,
       },
       400,
+    );
+  }
+  const member = await getCurrentMember();
+  if (!member) {
+    return json({ ok: false, message: "Please log in to send your details." }, 401);
+  }
+  if (!member.isComplete) {
+    return json(
+      {
+        ok: false,
+        code: "profile_incomplete",
+        message: "Please finish your profile to send your details.",
+      },
+      403,
     );
   }
   if (!(await verifyTurnstile())) {

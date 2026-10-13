@@ -1,11 +1,15 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { updateSession } from "@/backend/supabase/proxy";
 
 /** Any path that is not a page: rewriting here renders the branded 404 with a 404 status. */
 const NOT_FOUND_PATH = "/_invalid-url";
 
+/** Page paths (no `_next/`, `api/` or file extension) containing `%` or an upper-case letter. */
+const NEEDS_NORMALISING = /^\/(?!_next\/|api\/)[^.]*[A-Z%][^.]*$/;
+
 /**
- * Normalises odd page URLs before routing. Only runs for paths that contain `%` or an
- * upper-case letter (see `config.matcher`), so normal page requests skip it entirely.
+ * Normalises odd page URLs before routing (only paths that contain `%` or an upper-case letter,
+ * see `NEEDS_NORMALISING`), then refreshes the Supabase session cookies for every page request.
  *
  * - Paths Next's router cannot decode (`/%`, `/%E0%A4`, or `%25`, which it decodes twice)
  *   would otherwise crash routing with a bare "Internal Server Error". They get the branded
@@ -13,8 +17,9 @@ const NOT_FOUND_PATH = "/_invalid-url";
  * - Upper-case paths (`/Ayurveda`) redirect to the lower-case canonical URL instead of
  *   depending on whether the host's filesystem happens to be case-insensitive.
  */
-export function proxy(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  if (!NEEDS_NORMALISING.test(pathname)) return updateSession(request);
 
   let decoded: string;
   try {
@@ -41,10 +46,10 @@ export function proxy(request: NextRequest) {
     return NextResponse.redirect(url, 308);
   }
 
-  return NextResponse.next();
+  return updateSession(request);
 }
 
 export const config = {
-  // Page paths (no `_next/`, `api/` or file extension) containing `%` or an upper-case letter.
-  matcher: ["/((?!_next/|api/)[^.]*[A-Z%][^.]*)"],
+  // Every page path (no `_next/`, `api/` or file extension).
+  matcher: ["/((?!_next/|api/)[^.]*)"],
 };

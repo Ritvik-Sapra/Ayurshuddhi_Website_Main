@@ -1,4 +1,4 @@
-import type { ServiceSlug } from "@/shared/constants";
+import { SERVICES, type ServiceSlug } from "@/shared/services";
 
 export type FaqEntry = { question: string; answer: string };
 
@@ -32,10 +32,9 @@ export const bookingImageSrc =
 const PLACEHOLDER_ANSWER =
   "Placeholder answer. Two or three short lines that address the question directly.";
 
-export const serviceDetails: Record<ServiceSlug, ServiceDetail> = {
+/** Page copy per service; the slug and title come from the shared list in src/shared/services.ts. */
+const serviceCopy: Record<ServiceSlug, Omit<ServiceDetail, "slug" | "title">> = {
   ayurveda: {
-    slug: "ayurveda",
-    title: "Ayurveda",
     metaDescription:
       "Personalised herbal formulations, diet and daily rhythm prescribed to your own constitution. Book an Ayurveda consultation in Greater Noida.",
     intro: [
@@ -55,8 +54,6 @@ export const serviceDetails: Record<ServiceSlug, ServiceDetail> = {
     ],
   },
   panchakarma: {
-    slug: "panchakarma",
-    title: "Panchakarma",
     metaDescription:
       "Classical five-fold purification that clears accumulated toxins and renews the tissues. Book a Panchakarma consultation in Greater Noida.",
     intro: [
@@ -76,8 +73,6 @@ export const serviceDetails: Record<ServiceSlug, ServiceDetail> = {
     ],
   },
   naturopathy: {
-    slug: "naturopathy",
-    title: "Naturopathy",
     metaDescription:
       "Healing drawn from the elements: water, earth, sunlight and unhurried rest. Book a naturopathy consultation in Greater Noida.",
     // TODO(copy): draft copy, to be reviewed by the clinic.
@@ -114,8 +109,6 @@ export const serviceDetails: Record<ServiceSlug, ServiceDetail> = {
     ],
   },
   "pulse-diagnosis": {
-    slug: "pulse-diagnosis",
-    title: "Pulse Diagnosis (Nadi Pariksha)",
     metaDescription:
       "Nadi Pariksha reads the pulse to trace dosha imbalance long before symptoms surface. Book a pulse diagnosis in Greater Noida.",
     // TODO(copy): draft copy, to be reviewed by the clinic.
@@ -151,8 +144,6 @@ export const serviceDetails: Record<ServiceSlug, ServiceDetail> = {
     ],
   },
   "tongue-diagnosis": {
-    slug: "tongue-diagnosis",
-    title: "Tongue Diagnosis",
     metaDescription:
       "The tongue reveals digestion, accumulation and the state of your inner terrain. Book a tongue diagnosis in Greater Noida.",
     // TODO(copy): draft copy, to be reviewed by the clinic.
@@ -189,8 +180,6 @@ export const serviceDetails: Record<ServiceSlug, ServiceDetail> = {
     ],
   },
   "rakht-mokshan-leech-therapy": {
-    slug: "rakht-mokshan-leech-therapy",
-    title: "Rakht Mokshan and Leech Therapy",
     metaDescription:
       "Gentle classical bloodletting for skin conditions and stagnant circulation. Book a Rakht Mokshan or leech therapy session in Greater Noida.",
     // TODO(copy): draft copy, to be reviewed by the clinic.
@@ -227,8 +216,6 @@ export const serviceDetails: Record<ServiceSlug, ServiceDetail> = {
     ],
   },
   "agni-karma": {
-    slug: "agni-karma",
-    title: "Agni Karma",
     metaDescription:
       "Precise thermal cautery from classical surgery to quiet persistent joint pain. Book an Agni Karma consultation in Greater Noida.",
     // TODO(copy): draft copy, to be reviewed by the clinic.
@@ -265,8 +252,6 @@ export const serviceDetails: Record<ServiceSlug, ServiceDetail> = {
     ],
   },
   "yoga-pranayama-meditation": {
-    slug: "yoga-pranayama-meditation",
-    title: "Yoga, Pranayama, and Meditation",
     metaDescription:
       "Movement, breath and stillness practised together to steady body and mind. Book a yoga and meditation consultation in Greater Noida.",
     // TODO(copy): draft copy, to be reviewed by the clinic.
@@ -303,8 +288,6 @@ export const serviceDetails: Record<ServiceSlug, ServiceDetail> = {
     ],
   },
   "depression-stress-management": {
-    slug: "depression-stress-management",
-    title: "Depression and Stress Management",
     metaDescription:
       "Sattvic routine, herbs and breathwork to restore calm and lift the spirit. Book a stress and mood consultation in Greater Noida.",
     // TODO(copy): draft copy, to be reviewed by the clinic.
@@ -341,82 +324,66 @@ export const serviceDetails: Record<ServiceSlug, ServiceDetail> = {
   },
 };
 
-export const serviceSlugs = Object.keys(serviceDetails) as ServiceSlug[];
+export const serviceDetails = Object.fromEntries(
+  SERVICES.map((service) => [
+    service.slug,
+    { slug: service.slug, title: service.name, ...serviceCopy[service.slug] },
+  ]),
+) as Record<ServiceSlug, ServiceDetail>;
 
-/** The nine practices listed on /services. */
-export const services: ServiceSummary[] = [
-  {
-    title: "Ayurveda",
-    summary:
-      "Personalised herbal formulations, diet, and daily rhythm, prescribed to your own constitution.",
-    href: "/ayurveda",
+/** Card photos per service; the title and summary come from the shared list. */
+const serviceImages: Record<ServiceSlug, { imageLabel: string; imageSrc?: string }> = {
+  ayurveda: {
     imageLabel: "Ayurvedic herbs and healing ingredients",
     imageSrc:
       "https://pub-fe7d6537004a4bd49472a6861a9a1224.r2.dev/images/AdobeStock_709380423.jpeg",
   },
-  {
-    title: "Naturopathy",
-    summary: "Healing drawn from the elements — water, earth, sunlight, and unhurried rest.",
-    href: "/naturopathy",
+  naturopathy: {
     imageLabel: "Sunlight through a green garden, suggesting natural healing",
     imageSrc:
       "https://pub-fe7d6537004a4bd49472a6861a9a1224.r2.dev/images/service-page-images/naturopathy.jpg",
   },
-  {
-    title: "Panchakarma",
-    summary:
-      "Classical five-fold purification that clears accumulated toxins and renews the tissues.",
-    href: "/panchakarma",
+  panchakarma: {
     imageLabel: "A Panchakarma therapy room with warm oils",
     imageSrc:
       "https://pub-fe7d6537004a4bd49472a6861a9a1224.r2.dev/images/service-page-images/panchakarma.jpg",
   },
-  {
-    title: "Pulse Diagnosis (Nadi Pariksha)",
-    summary: "Reading the pulse to trace imbalance in the doshas long before symptoms surface.",
-    href: "/pulse-diagnosis",
+  "pulse-diagnosis": {
     imageLabel: "A practitioner reading a patient's pulse at the wrist",
     imageSrc:
       "https://pub-fe7d6537004a4bd49472a6861a9a1224.r2.dev/images/service-page-images/pulse-diagnosis.jpg",
   },
-  {
-    title: "Tongue Diagnosis",
-    summary: "The tongue reveals digestion, accumulation, and the state of your inner terrain.",
-    href: "/tongue-diagnosis",
+  "tongue-diagnosis": {
     imageLabel: "A practitioner examining a patient's tongue during a consultation",
     imageSrc:
       "https://pub-fe7d6537004a4bd49472a6861a9a1224.r2.dev/images/service-page-images/tongue-diagnosis.jpg",
   },
-  {
-    title: "Rakht Mokshan and Leech Therapy",
-    summary: "Gentle bloodletting, an age-old remedy for skin conditions and stagnant circulation.",
-    href: "/rakht-mokshan-leech-therapy",
+  "rakht-mokshan-leech-therapy": {
     imageLabel: "Medicinal leech therapy in a clean clinical setting",
     imageSrc:
       "https://pub-fe7d6537004a4bd49472a6861a9a1224.r2.dev/images/service-page-images/rakth-mokshan.jpg",
   },
-  {
-    title: "Agni Karma",
-    summary: "Precise thermal cautery from classical surgery, used to quiet persistent joint pain.",
-    href: "/agni-karma",
+  "agni-karma": {
     imageLabel: "Agni Karma thermal therapy applied to a knee joint",
     imageSrc:
       "https://pub-fe7d6537004a4bd49472a6861a9a1224.r2.dev/images/service-page-images/agni_karma.JPG",
   },
-  {
-    title: "Yoga, Pranayama, and Meditation",
-    summary: "Movement, breath, and stillness practised together to steady body and mind.",
-    href: "/yoga-pranayama-meditation",
+  "yoga-pranayama-meditation": {
     imageLabel: "A person meditating in lotus pose at sunrise",
     imageSrc:
       "https://pub-fe7d6537004a4bd49472a6861a9a1224.r2.dev/images/service-page-images/yoga.jpg",
   },
-  {
-    title: "Depression and Stress Management",
-    summary: "Sattvic routine, herbs, and breathwork to restore calm and lift the spirit.",
-    href: "/depression-stress-management",
+  "depression-stress-management": {
     imageLabel: "A calm person breathing deeply beside a window",
     imageSrc:
       "https://pub-fe7d6537004a4bd49472a6861a9a1224.r2.dev/images/service-page-images/Depression_Stress_Management.JPG",
   },
-];
+};
+
+/** The nine practices listed on /services, in the shared list's order. */
+export const services: ServiceSummary[] = SERVICES.map((service) => ({
+  title: service.name,
+  summary: service.summary,
+  href: `/${service.slug}`,
+  ...serviceImages[service.slug],
+}));

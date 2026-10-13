@@ -59,51 +59,10 @@ export type ProfileData = {
   name: string;
   email: string;
   phone: string;
+  /** https URL of the member's picture (e.g. from Google), or null. */
+  avatarUrl: string | null;
   /** Display-ready month and year, e.g. "June 2025". */
   memberSince: string;
   upcoming: readonly UpcomingBooking[];
   past: readonly PastVisit[];
-};
-
-/**
- * PLACEHOLDER DATA. Not a real user: there is no sign-in or account backend yet, so the profile
- * page renders this fixed record. Values are made up for layout and review purposes only.
- * TODO(backend): replace with the signed-in member's record (profile + bookings) from the
- * backend once auth exists, and redirect to /login when there is no session.
- */
-export const mockProfile: ProfileData = {
-  name: "Priya Sharma",
-  email: "priya.sharma@example.com",
-  phone: "+91 98765 43210",
-  memberSince: "June 2025",
-  upcoming: [
-    {
-      id: "upcoming-1",
-      title: "Ayurveda Consultation",
-      date: "15 Oct 2026",
-      time: "11:00 AM",
-      location: "In clinic",
-      status: "confirmed",
-    },
-    {
-      id: "upcoming-2",
-      title: "Panchakarma — Session 1",
-      date: "28 Oct 2026",
-      time: "4:30 PM",
-      location: "In clinic",
-      status: "pending",
-    },
-  ],
-  past: [
-    {
-      id: "past-1",
-      title: "Pulse Diagnosis (Nadi Pariksha)",
-      date: "12 Sep 2026",
-    },
-    {
-      id: "past-2",
-      title: "Ayurveda Consultation",
-      date: "21 Aug 2026",
-    },
-  ],
 };

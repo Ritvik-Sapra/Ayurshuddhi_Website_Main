@@ -11,7 +11,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { SERVICE_SLUGS } from "@/shared/constants";
+import { SERVICE_SLUGS } from "@/shared/services";
 import { markTraverse } from "@/frontend/lib/navigation";
 import { inertCopy, snapshotPage } from "@/frontend/lib/pageSnapshot";
 import {

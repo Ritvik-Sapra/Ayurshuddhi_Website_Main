@@ -5,9 +5,18 @@ import type { ReactNode } from "react";
 import { fadeUp, REVEAL_VIEWPORT } from "@/frontend/lib/motion";
 
 /** Fades and rises its children into place once, as they scroll into view. */
-export function Reveal({ children, className }: { children: ReactNode; className?: string }) {
+export function Reveal({
+  children,
+  className,
+  id,
+}: {
+  children: ReactNode;
+  className?: string;
+  id?: string;
+}) {
   return (
     <m.div
+      id={id}
       className={className}
       variants={fadeUp}
       initial="hidden"

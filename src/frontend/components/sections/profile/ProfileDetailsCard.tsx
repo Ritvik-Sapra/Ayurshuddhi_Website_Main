@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { Avatar } from "@/frontend/components/ui/Avatar";
 import { Button } from "@/frontend/components/ui/Button";
 import { inlineActionClass } from "@/frontend/components/sections/profile/InlineAction";
 import { ProfileCard } from "@/frontend/components/sections/profile/ProfileCard";
@@ -7,10 +7,12 @@ import type { ProfileCopy, ProfileData } from "@/frontend/content/profile";
 type ProfileDetailsCardProps = {
   profile: ProfileData;
   copy: ProfileCopy["details"];
+  /** Server Action that ends the session; passed in from the page so this layer never imports the backend. */
+  signOutAction: () => Promise<void>;
 };
 
 /** Figma: Your details. The member's contact details with Edit Details and Log out. */
-export function ProfileDetailsCard({ profile, copy }: ProfileDetailsCardProps) {
+export function ProfileDetailsCard({ profile, copy, signOutAction }: ProfileDetailsCardProps) {
   const fields = [
     { label: copy.labels.name, value: profile.name },
     { label: copy.labels.email, value: profile.email },
@@ -19,6 +21,12 @@ export function ProfileDetailsCard({ profile, copy }: ProfileDetailsCardProps) {
   ];
   return (
     <ProfileCard id="profile-details-heading" heading={copy.heading}>
+      <Avatar
+        avatarUrl={profile.avatarUrl}
+        fullName={profile.name}
+        email={profile.email}
+        className="size-16 text-h5"
+      />
       <dl className="flex flex-col gap-6">
         {fields.map((field) => (
           <div key={field.label} className="flex flex-col gap-1">
@@ -30,9 +38,11 @@ export function ProfileDetailsCard({ profile, copy }: ProfileDetailsCardProps) {
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
         {/* TODO(backend): open the edit-details flow once accounts exist; no destination yet. */}
         <Button>{copy.editLabel}</Button>
-        <Link href="/login" className={inlineActionClass}>
-          {copy.logOutLabel}
-        </Link>
+        <form action={signOutAction}>
+          <button type="submit" className={inlineActionClass}>
+            {copy.logOutLabel}
+          </button>
+        </form>
       </div>
     </ProfileCard>
   );

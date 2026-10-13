@@ -1,3 +1,5 @@
+import { addDays, clinicToday } from "../../src/shared/dates";
+import { signInAsMember } from "./support/session";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 /**
@@ -324,10 +326,10 @@ test.describe("viewport extremes", () => {
     page,
   }) => {
     await page.setViewportSize({ width: 320, height: 640 });
-    await page.goto("/");
-    await page.getByRole("link", { name: "Book Now" }).click();
-    await expect(page).toHaveURL(/\/ayurveda#book$/);
-    const heading = page.locator("#book-heading");
+    // A fresh load with the hash, as from a shared link.
+    await page.goto("/ayurveda#book");
+    // Scoped to <main>: while the page streams in, React holds a hidden copy outside it.
+    const heading = page.locator("main #book-heading");
     await expect(heading).toBeInViewport();
     await page.waitForTimeout(800); // smooth scroll
     const headingBox = (await heading.boundingBox())!;
@@ -450,27 +452,39 @@ test.describe("boundaries: hostile URLs", () => {
 });
 
 test.describe("boundaries: forms under bad network conditions", () => {
-  async function fillBooking(page: Page) {
-    await page.getByLabel("Full Name").fill("Test Person");
-    await page.getByLabel("Email").fill("test@example.com");
-    await page.getByLabel("Phone").fill("+91 98765 43210");
-    await page
-      .getByLabel("Preferred Date")
-      .fill(new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10));
+  // The forms are for registered members: stand in for a signed-in one (no real auth).
+  test.beforeEach(async ({ page }) => {
+    await page.route("**/api/me", (route) =>
+      route.fulfill({
+        json: {
+          fullName: "Test Person",
+          email: "test@example.com",
+          avatarUrl: null,
+          profileComplete: true,
+        },
+      }),
+    );
+  });
+
+  /** Signs in as the mock member, opens /book and fills the fields that have no default. */
+  async function openFilledBooking(page: Page, baseURL: string | undefined) {
+    await signInAsMember(page.context(), baseURL!);
+    await page.goto("/book");
+    await page.getByLabel("Mobile number").fill("98765 43210");
+    await page.getByLabel("Preferred date").fill(addDays(clinicToday(), 3));
   }
 
-  test("triple-clicking Book Now sends exactly one request", async ({ page }) => {
+  test("triple-clicking Send request sends exactly one request", async ({ page, baseURL }) => {
     let requests = 0;
     await page.route("**/api/book", async (route) => {
       requests += 1;
       await new Promise((resolve) => setTimeout(resolve, 800));
-      await route.fulfill({ json: { ok: true } });
+      await route.fulfill({ json: { ok: true, reference: "AB12CD34" } });
     });
-    await page.goto("/ayurveda");
-    await fillBooking(page);
-    await page.getByRole("button", { name: "Book Now" }).click({ clickCount: 3 });
+    await openFilledBooking(page, baseURL);
+    await page.getByRole("button", { name: "Send request" }).click({ clickCount: 3 });
     await page.keyboard.press("Enter");
-    await expect(page.getByRole("status")).toContainText("Your request is in");
+    await expect(page.getByRole("status")).toContainText("Request sent");
     expect(requests).toBe(1);
   });
 
@@ -503,18 +517,17 @@ test.describe("boundaries: forms under bad network conditions", () => {
     ];
 
   for (const [label, failure] of failures) {
-    test(`booking shows an error and can retry when ${label}`, async ({ page }) => {
+    test(`booking shows an error and can retry when ${label}`, async ({ page, baseURL }) => {
       const errors = watchErrors(page);
       let attempt = 0;
       await page.route("**/api/book", async (route) => {
         attempt += 1;
-        if (attempt > 1) return route.fulfill({ json: { ok: true } });
+        if (attempt > 1) return route.fulfill({ json: { ok: true, reference: "AB12CD34" } });
         if (failure === "abort") return route.abort("connectionreset");
         return route.fulfill(failure);
       });
-      await page.goto("/ayurveda");
-      await fillBooking(page);
-      const submit = page.getByRole("button", { name: "Book Now" });
+      await openFilledBooking(page, baseURL);
+      const submit = page.getByRole("button", { name: "Send request" });
       await submit.click();
 
       const alert = page.locator("form [role='alert']");
@@ -523,19 +536,21 @@ test.describe("boundaries: forms under bad network conditions", () => {
       await expect(submit).toBeEnabled();
 
       await submit.click();
-      await expect(page.getByRole("status")).toContainText("Your request is in");
+      await expect(page.getByRole("status")).toContainText("Request sent");
       expect(errors.filter((e) => !e.includes("Failed to load resource"))).toEqual([]);
     });
   }
 
-  test("a request that never answers times out instead of spinning forever", async ({ page }) => {
+  test("a request that never answers times out instead of spinning forever", async ({
+    page,
+    baseURL,
+  }) => {
     await page.clock.install();
     await page.route("**/api/book", () => {
       // Never fulfilled.
     });
-    await page.goto("/ayurveda");
-    await fillBooking(page);
-    const submit = page.getByRole("button", { name: "Book Now" });
+    await openFilledBooking(page, baseURL);
+    const submit = page.getByRole("button", { name: "Send request" });
     await submit.click();
     await expect(page.getByRole("button", { name: "Sending…" })).toBeDisabled();
     await page.clock.runFor(30_000);

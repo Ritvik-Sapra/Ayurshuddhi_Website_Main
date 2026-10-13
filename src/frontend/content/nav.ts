@@ -33,5 +33,5 @@ export const menuContactLink: NavLink = { label: "Contact us", href: "/contact" 
 /** Small links under "Contact us". Phone and email come from content/site.ts. */
 export const menuMetaLinks: NavLink[] = [
   { label: "Contact", href: "/contact" },
-  { label: "Appointments", href: "/ayurveda#book" },
+  { label: "Appointments", href: "/book" },
 ];
