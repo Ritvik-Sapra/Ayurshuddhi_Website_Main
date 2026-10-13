@@ -1,11 +1,12 @@
 import "server-only";
+import { db } from "@/backend/db/client";
+import { contactMessages } from "@/backend/db/schema";
 import { contactSchema } from "@/shared/schemas/contact";
 import { sendEmail } from "@/backend/services/email";
-import { saveLead } from "@/backend/services/leads";
 import { clientIp, isRateLimited, verifyTurnstile } from "@/backend/services/spam";
 import { json } from "@/backend/handlers/http";
 
-/** POST /api/contact: validates a contact message. */
+/** POST /api/contact: validates a contact message and stores it in `contact_messages`. */
 export async function handleContact(request: Request): Promise<Response> {
   if (isRateLimited(clientIp(request))) {
     return json(
@@ -38,8 +39,23 @@ export async function handleContact(request: Request): Promise<Response> {
 
   const { website, ...message } = parsed.data;
   void website;
+
   try {
-    await saveLead({ kind: "contact", receivedAt: new Date().toISOString(), data: message });
+    await db.insert(contactMessages).values({
+      name: message.fullName,
+      email: message.email,
+      phone: message.phone || null,
+      subject: message.subject,
+      message: message.message,
+    });
+  } catch (error) {
+    // Message only: the error text never includes the visitor's details.
+    console.error("[api/contact] insert failed:", error instanceof Error ? error.message : error);
+    return json({ ok: false, message: "Something went wrong on our side. Please try again." }, 500);
+  }
+
+  // The message is already saved; a failed notification must not tell the visitor it wasn't.
+  try {
     await sendEmail({
       subject: `Website message: ${message.subject}`,
       replyTo: message.email,
@@ -52,8 +68,8 @@ export async function handleContact(request: Request): Promise<Response> {
         message.message,
       ].join("\n"),
     });
-  } catch {
-    return json({ ok: false, message: "Something went wrong on our side. Please try again." }, 500);
+  } catch (error) {
+    console.error("[api/contact] email failed:", error instanceof Error ? error.message : error);
   }
 
   return json({ ok: true });
