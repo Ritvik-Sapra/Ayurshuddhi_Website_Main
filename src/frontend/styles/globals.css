@@ -48,9 +48,6 @@
   --text-display: clamp(3rem, 2rem + 4.2vw, 5.5rem);
   --text-display--line-height: 1;
   --text-display--letter-spacing: -0.01em;
-  --text-hero: clamp(3rem, 2.443rem + 2.2857vw, 4.5rem);
-  --text-hero--line-height: 1.17;
-  --text-hero--letter-spacing: -0.04em;
   --text-h1: clamp(3rem, 2.443rem + 2.2857vw, 4.5rem);
   --text-h1--line-height: 1.17;
   --text-h1--letter-spacing: -0.02em;
@@ -113,7 +110,6 @@
   --duration-fast: 150ms;
   --duration-base: 250ms;
   --duration-slow: 400ms;
-  --duration-wipe: 700ms;
   /* Longest fade allowed under prefers-reduced-motion. */
   --duration-reduced: 200ms;
 
@@ -141,7 +137,6 @@
 @media (min-width: 1024px) {
   :root {
     --gutter: 40px;
-    --text-hero--line-height: 1.23;
     --text-h1--line-height: 1.23;
     --text-title--line-height: 1.23;
   }
@@ -268,13 +263,6 @@ body {
 /* Letter spacing also trails the last letter; pull it back so the word centres under the mark. */
 .footer-wordmark-sub {
   margin-right: calc(var(--tracking-wordmark) * -1);
-}
-
-@utility container-page {
-  width: 100%;
-  padding-inline: var(--gutter);
-  margin-inline: auto;
-  max-width: 1440px;
 }
 
 /*

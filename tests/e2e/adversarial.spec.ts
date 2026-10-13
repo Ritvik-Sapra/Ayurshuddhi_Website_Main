@@ -415,8 +415,6 @@ test.describe("boundaries: hostile URLs", () => {
     await page.goto("/about");
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await page.mouse.wheel(0, 1500);
-    // The nav chips still switch to solid once scrolled.
-    await expect(page.locator("html")).toHaveAttribute("data-scrolled", "");
     await expectMenuWorks(page);
     expect(errors).toEqual([]);
   });

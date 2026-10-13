@@ -102,7 +102,7 @@ export function RadialMenu() {
   const runId = useRef(0);
   const closing = useRef(false);
   /** Set while a menu link's page loads behind the overlay; `done` releases the close sequence. */
-  const pendingPage = useRef<{ path: string; done: () => void } | null>(null);
+  const pendingPage = useRef<{ done: () => void } | null>(null);
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
 
@@ -211,7 +211,7 @@ export function RadialMenu() {
         resolve();
       };
       const timer = setTimeout(done, 5000);
-      pendingPage.current = { path, done };
+      pendingPage.current = { done };
     });
   }
 

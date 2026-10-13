@@ -131,14 +131,14 @@ function lockScroll(onEscape: () => void) {
   };
 }
 
-type Piece = { element: HTMLElement; x: number; y: number; scale: number; fills: boolean };
+type Piece = { element: HTMLElement; x: number; y: number; scale: number };
 
 /**
  * Copies the card's photo slot into `host` (stretched over the viewport) and works out, for each
  * thing inside it (the photo, or the placeholder icon), the offset and scale that put it exactly
  * where it sits in the card.
  */
-function copyPhoto(source: HTMLElement, host: HTMLElement, width: number, height: number) {
+function copyPhoto(source: HTMLElement, host: HTMLElement) {
   const { copy } = inertCopy(source);
   copy.className = "ct-media";
   copy.removeAttribute("style");
@@ -155,7 +155,6 @@ function copyPhoto(source: HTMLElement, host: HTMLElement, width: number, height
       x: from.left + from.width / 2 - (to.left + to.width / 2),
       y: from.top + from.height / 2 - (to.top + to.height / 2),
       scale: Math.max(from.width / to.width, from.height / to.height),
-      fills: to.width >= width - 1 && to.height >= height - 1,
     };
   }).filter((piece): piece is Piece => piece !== null);
 }
@@ -172,9 +171,8 @@ function inset(top: number, right: number, bottom: number, left: number, radius:
  * colour, reaching the farthest corner, while the card's photo opens from its slot to fill the
  * viewport (the same radial wipe and curve as the menu). Once the new page has rendered beneath
  * (its real content, not the loading skeleton), the window scrolls to the top and the overlay
- * hands over: the photo contracts onto the new page's hero (`data-transition-target`) as the dark
- * layer fades, then fades into the identical hero. A slow page gets loading dots, and after 8s the
- * overlay steps aside and the route finishes loading on its own.
+ * fades away to reveal it. A slow page gets loading dots, and after 8s the overlay steps aside and
+ * the route finishes loading on its own.
  *
  * Back/forward between service pages: a 300ms crossfade from a frozen copy of the old page.
  * Reduced motion: every case becomes a crossfade of at most 200ms.
@@ -274,7 +272,7 @@ function createCardTransition(
       `${radius} ${radius} 0px 0px`,
     );
     const windowFull = inset(0, 0, 0, 0, "0px 0px 0px 0px");
-    const pieces = !reduce && source ? copyPhoto(source, photo, width, height) : [];
+    const pieces = !reduce && source ? copyPhoto(source, photo) : [];
 
     if (!reduce) {
       circle.style.clipPath = circleFrom;
@@ -332,42 +330,12 @@ function createCardTransition(
       if (reduce) {
         await play([[snapshot, { opacity: [1, 0] }, { duration: REDUCED_FADE, ease: "easeOut" }]]);
       } else {
-        await play(handOver());
+        await play([[circle, { opacity: [1, 0] }, { duration: 0.45, ease: "easeOut" }]]);
       }
       if (id !== run) return;
       reset();
       focusHeading();
     })();
-
-    /** Photo contracts onto the new page's hero while the dark layer fades, then fades away. */
-    function handOver(): AnimationSequence {
-      const w = overlay.clientWidth;
-      const h = overlay.clientHeight;
-      const hero = document.querySelector<HTMLElement>("#main [data-transition-target]");
-      if (!hero) return [[circle, { opacity: [1, 0] }, { duration: 0.45, ease: "easeOut" }]];
-      const r = hero.getBoundingClientRect();
-      const heroWindow = inset(
-        Math.max(0, r.top),
-        Math.max(0, w - r.right),
-        Math.max(0, h - r.bottom),
-        Math.max(0, r.left),
-        "0px 0px 0px 0px",
-      );
-      const dx = r.left + r.width / 2 - w / 2;
-      const dy = r.top + r.height / 2 - h / 2;
-      return [
-        [bar, { opacity: [1, 0] }, { duration: 0.45, ease: "easeOut" }],
-        [photo, { clipPath: [windowFull, heroWindow] }, { duration: 0.6, ease: EASE_WIPE, at: 0 }],
-        ...pieces
-          .filter((piece) => !piece.fills)
-          .map((piece): AnimationSequence[number] => [
-            piece.element,
-            { x: [0, dx], y: [0, dy], scale: [1, 1] },
-            { duration: 0.6, ease: EASE_WIPE, at: 0 },
-          ]),
-        [circle, { opacity: [1, 0] }, { duration: 0.35, ease: "easeOut", at: 0.45 }],
-      ];
-    }
 
     return true;
   }

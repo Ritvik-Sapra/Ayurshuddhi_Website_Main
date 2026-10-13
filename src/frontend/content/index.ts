@@ -13,7 +13,6 @@ import { signUpPage } from "@/frontend/content/signup";
  * the typed data files later without touching the pages. In development, set
  * SKELETON_DEMO_DELAY_MS (see .env.example) to slow them down and preview loading skeletons.
  */
-// Vercel deployment 11 October 2026
 export async function simulateLatency() {
   const ms = Number(process.env.SKELETON_DEMO_DELAY_MS);
   if (process.env.NODE_ENV === "development" && ms > 0) {

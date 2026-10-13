@@ -2,10 +2,12 @@
  * Loading skeletons: plain HTML + CSS, no JavaScript.
  *
  * Markup pattern (see components/skeletons/*):
- *   <div class="sk-page sk-on-light" role="status" aria-busy="true">
+ *   <div class="sk-on-light" role="status" aria-busy="true">
  *     <span class="sr-only">Loading…</span>
- *     <div class="sk sk--title"></div>
- *     <div class="sk sk--text"></div>
+ *     <div aria-hidden="true">
+ *       <div class="sk sk--title"></div>
+ *       <div class="sk sk--text"></div>
+ *     </div>
  *   </div>
  *
  * The wrapper picks a tone (.sk-on-light | .sk-on-green | .sk-on-dark) so blocks stay visible
@@ -82,31 +84,6 @@
   width: 100%;
   min-height: 12rem;
 }
-.sk--button {
-  height: 2.5rem;
-  width: 8.5rem;
-}
-.sk--chip {
-  height: 3rem;
-  width: 4.5rem;
-}
-.sk--card {
-  height: 13.5rem;
-  width: 100%;
-}
-.sk--circle {
-  border-radius: 50%;
-}
-
-/* Layout helpers for skeleton pages */
-.sk-stack {
-  display: flex;
-  flex-direction: column;
-}
-.sk-center {
-  align-items: center;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .sk::after,
   .media-slot:not(:has(img[data-loaded]))::after {

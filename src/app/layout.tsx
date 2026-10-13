@@ -3,7 +3,6 @@ import { openSans } from "@/frontend/lib/fonts";
 import { site } from "@/frontend/content/site";
 import { jsonLdString, localBusinessJsonLd } from "@/frontend/lib/jsonld";
 import { NavBar } from "@/frontend/components/layout/NavBar";
-import { ScrollFlag } from "@/frontend/components/layout/ScrollFlag";
 import { MotionProvider } from "@/frontend/components/ui/MotionProvider";
 import "@/frontend/styles/globals.css";
 import "@/frontend/styles/motion.css";
@@ -40,7 +39,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           Skip to content
         </a>
         <NavBar />
-        <ScrollFlag />
         <MotionProvider>{children}</MotionProvider>
         <script
           type="application/ld+json"

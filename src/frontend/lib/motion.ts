@@ -1,8 +1,8 @@
 import type { Variants } from "framer-motion";
 
 /**
- * Motion tokens for the JS-driven (framer-motion) animations. The CSS side mirrors them in
- * globals.css: `--ease-wipe`, `--duration-wipe` and `--ease-out-expo`.
+ * Motion tokens for the JS-driven (framer-motion) animations. The CSS side mirrors the curves in
+ * globals.css: `--ease-wipe` and `--ease-out-expo`.
  */
 
 /** Seconds for a full-screen radial wipe: the menu opening and closing, a service card opening. */

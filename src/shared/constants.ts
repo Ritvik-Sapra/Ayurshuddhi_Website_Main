@@ -19,7 +19,6 @@ export const CONTACT_SUBJECTS = [
   "Feedback",
   "Other",
 ] as const;
-export type ContactSubject = (typeof CONTACT_SUBJECTS)[number];
 
 /** Human-readable service names used in the booking form dropdown. */
 export const SERVICE_LABELS: Record<ServiceSlug, string> = {
