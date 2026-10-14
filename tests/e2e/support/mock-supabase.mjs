@@ -1,9 +1,20 @@
 // Stand-in for the Supabase Auth API during e2e runs, so the server never reaches a real project.
 // Users are encoded in fake access tokens by tests/e2e/support/session.ts; only those are accepted.
+// It also stands in for the Resend API (POST /emails), which the app reaches through RESEND_BASE_URL.
 import { createServer } from "node:http";
 import { fakeAccessToken, idForEmail } from "./ids.mjs";
 
 const PORT = Number(process.env.MOCK_SUPABASE_PORT ?? 54329);
+
+/** Email addresses that reached POST /auth/v1/signup, with the user metadata each one sent. */
+const signupsSeen = new Set();
+const signupMetadata = new Map();
+
+/** Emails the app asked Resend to send, newest last. */
+const emailsSent = [];
+
+/** The API key the app is started with in playwright.config.ts. */
+const RESEND_TEST_KEY = "re_test_key";
 
 /** The user inside a fake access token, or null. */
 function userFromToken(header) {
@@ -23,7 +34,8 @@ function userFromToken(header) {
         providers: [claims.provider ?? "email"],
       },
       identities: [{ id: claims.sub, provider: claims.provider ?? "email" }],
-      created_at: "2026-01-01T00:00:00Z",
+      created_at: claims.created_at ?? "2026-01-01T00:00:00Z",
+      last_sign_in_at: claims.last_sign_in_at,
     };
   } catch {
     return null;
@@ -49,6 +61,44 @@ const server = createServer(async (request, response) => {
   const path = url.pathname;
 
   if (path === "/health") return send(200, { ok: true });
+  // Tests ask whether a sign-up for this address ever reached "Supabase".
+  if (path === "/__signup-seen") {
+    return send(200, { seen: signupsSeen.has(url.searchParams.get("email") ?? "") });
+  }
+
+  // Resend: POST /emails. Recipients starting "failmail" are rejected the way Resend rejects a bad address.
+  if (path === "/emails" && request.method === "POST") {
+    if (request.headers.authorization !== `Bearer ${RESEND_TEST_KEY}`) {
+      return send(401, { name: "invalid_api_key", message: "API key is invalid", statusCode: 401 });
+    }
+    const body = await readJson(request);
+    const to = [body.to].flat().map(String);
+    if (to.some((address) => address.startsWith("failmail"))) {
+      return send(422, {
+        name: "validation_error",
+        message: "Invalid `to` field",
+        statusCode: 422,
+      });
+    }
+    emailsSent.push({
+      from: body.from,
+      to,
+      subject: body.subject,
+      html: body.html,
+      text: body.text,
+    });
+    return send(200, { id: `email_${emailsSent.length}` });
+  }
+  // Tests ask which emails were sent to this address.
+  if (path === "/__emails-seen") {
+    const to = url.searchParams.get("to") ?? "";
+    return send(200, { emails: emailsSent.filter((email) => email.to.includes(to)) });
+  }
+
+  // Tests ask what user metadata a sign-up for this address sent.
+  if (path === "/__signup-data") {
+    return send(200, { data: signupMetadata.get(url.searchParams.get("email") ?? "") ?? null });
+  }
 
   if (path === "/auth/v1/user" && (request.method === "GET" || request.method === "PUT")) {
     const user = userFromToken(request.headers.authorization);
@@ -59,8 +109,29 @@ const server = createServer(async (request, response) => {
   // Email sign-up with confirmation on: no session. Addresses starting "existing" behave like an
   // already-registered account (Supabase returns a user with no identities and creates nothing).
   if (path === "/auth/v1/signup" && request.method === "POST") {
+    // Confirmation emails link to /auth/confirm through the Supabase template, so sign-up must not
+    // ask for a redirect URL.
+    if (url.searchParams.has("redirect_to")) {
+      return send(400, {
+        code: 400,
+        error_code: "validation_failed",
+        msg: "unexpected redirect_to",
+      });
+    }
     const body = await readJson(request);
     const email = String(body.email ?? "");
+    signupsSeen.add(email);
+    signupMetadata.set(email, body.data ?? {});
+    if (email.startsWith("weak")) {
+      return send(422, { code: 422, error_code: "weak_password", msg: "Password is too weak" });
+    }
+    if (email.startsWith("ratelimited")) {
+      return send(429, {
+        code: 429,
+        error_code: "over_email_send_rate_limit",
+        msg: "email rate limit exceeded",
+      });
+    }
     const existing = email.startsWith("existing");
     return send(200, {
       id: idForEmail(email),
@@ -74,14 +145,24 @@ const server = createServer(async (request, response) => {
     });
   }
 
-  // OAuth / email-link code exchange. The code names the user: "google:<uuid>:<email>".
+  // OAuth / email-link code exchange. The code names the user: "google:<uuid>:<email>". Like
+  // Supabase, a first sign-in has created_at and last_sign_in_at moments apart; add ":returning"
+  // for an account that has existed for months.
   if (path === "/auth/v1/token" && url.searchParams.get("grant_type") === "pkce") {
     const body = await readJson(request);
-    const [kind, id, email] = String(body.auth_code ?? "").split(":");
+    const [kind, id, email, age] = String(body.auth_code ?? "").split(":");
     if (kind !== "google" || !id || !email || !body.code_verifier) {
       return send(400, { code: 400, error_code: "bad_code_verifier", msg: "invalid code" });
     }
-    const token = fakeAccessToken({ id, email, fullName: "Google Member", provider: "google" });
+    const now = new Date().toISOString();
+    const token = fakeAccessToken({
+      id,
+      email,
+      fullName: "Google Member",
+      provider: "google",
+      createdAt: age === "returning" ? "2026-01-01T00:00:00Z" : now,
+      lastSignInAt: now,
+    });
     const user = userFromToken(`Bearer ${token}`);
     return send(200, {
       access_token: token,
@@ -91,6 +172,53 @@ const server = createServer(async (request, response) => {
       refresh_token: "e2e-refresh-token",
       user,
     });
+  }
+
+  // Email link verification. A token_hash "valid:<uuid>:<email>" signs that user in; anything
+  // else is an expired or already-used link.
+  if (path === "/auth/v1/verify" && request.method === "POST") {
+    const body = await readJson(request);
+    const [kind, id, email] = String(body.token_hash ?? "").split(":");
+    const types = ["email", "signup", "recovery", "invite", "magiclink", "email_change"];
+    if (kind !== "valid" || !id || !email || !types.includes(body.type)) {
+      return send(403, {
+        code: 403,
+        error_code: "otp_expired",
+        msg: "Email link is invalid or has expired",
+      });
+    }
+    // Like Supabase, the confirmed user carries the metadata its sign-up sent (if it signed up here).
+    const token = fakeAccessToken({
+      id,
+      email,
+      fullName: "Confirmed Member",
+      userMetadata: signupMetadata.get(email),
+    });
+    return send(200, {
+      access_token: token,
+      token_type: "bearer",
+      expires_in: 3600,
+      expires_at: Math.floor(Date.now() / 1000) + 3600,
+      refresh_token: "e2e-refresh-token",
+      user: userFromToken(`Bearer ${token}`),
+    });
+  }
+
+  // Resend the sign-up confirmation email. Only type "signup" is valid; addresses starting
+  // "limited" hit Supabase's email rate limit.
+  if (path === "/auth/v1/resend" && request.method === "POST") {
+    const body = await readJson(request);
+    if (body.type !== "signup") {
+      return send(400, { code: 400, error_code: "validation_failed", msg: "unexpected type" });
+    }
+    if (String(body.email ?? "").startsWith("limited")) {
+      return send(429, {
+        code: 429,
+        error_code: "over_email_send_rate_limit",
+        msg: "email rate limit exceeded",
+      });
+    }
+    return send(200, {});
   }
 
   // Password reset email: always "sent".

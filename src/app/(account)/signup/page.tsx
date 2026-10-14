@@ -3,7 +3,6 @@ import { redirect } from "next/navigation";
 import { completeProfileAction } from "@/backend/actions/profile";
 import { signUpAction } from "@/backend/actions/signup";
 import { getCurrentMember, isUsable } from "@/backend/services/profile";
-import { AuthSwitch } from "@/frontend/components/forms/AuthSwitch";
 import { AccountForm } from "@/frontend/components/forms/AccountForm";
 import { SignUpForm } from "@/frontend/components/forms/SignUpForm";
 import { AccountShell } from "@/frontend/components/layout/AccountShell";
@@ -72,12 +71,7 @@ export default async function SignUpPage({ searchParams }: PageProps<"/signup">)
         aria-labelledby="signup-title"
         className="flex flex-col gap-6 px-6 py-10 lg:min-w-0 lg:flex-1"
       >
-        <p className="text-body text-accent-soft lg:text-body-l">{form.eyebrow}</p>
-        <h1 id="signup-title" className="text-h4 leading-11 text-cream xl:text-h2 xl:leading-14">
-          {form.title}
-        </h1>
         <SignUpForm content={form} next={next} action={signUpAction} />
-        <AuthSwitch prompt={form.switch.prompt} href={form.switch.href} label={form.switch.label} />
       </GlassCard>
 
       <SignUpBenefits content={benefits} className="lg:order-first lg:w-80 lg:shrink-0 xl:w-130" />

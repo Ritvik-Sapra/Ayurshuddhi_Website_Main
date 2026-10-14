@@ -1,4 +1,5 @@
 import "server-only";
+import type { User } from "@supabase/supabase-js";
 import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@/backend/db/client";
 import { profiles } from "@/backend/db/schema";
@@ -75,17 +76,11 @@ function metadataString(metadata: Record<string, unknown>, key: string): string 
 }
 
 /**
- * The signed-in member, or null. The id used to select the row comes only from the verified
- * `getUser()` result here; this function takes no user id from its callers. Name, email and
- * picture fall back to the auth user's metadata; a missing profiles row is recreated from it.
+ * The member's profiles row for a verified auth user, with a missing row recreated and a missing
+ * phone filled in from the user's metadata, plus the name and picture the metadata carries (used
+ * as fallbacks). `user` must come from a verified `getUser()` / `verifyOtp()` result.
  */
-export async function getCurrentMember(): Promise<CurrentMember | null> {
-  const supabase = await createSupabaseServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return null;
-
+export async function syncProfileFromAuth(user: User) {
   const metadata = user.user_metadata ?? {};
   const fullNameFromAuth =
     metadataString(metadata, "full_name") ?? metadataString(metadata, "name");
@@ -117,6 +112,22 @@ export async function getCurrentMember(): Promise<CurrentMember | null> {
       .where(and(eq(profiles.id, user.id), isNull(profiles.phone)));
     row = { ...row, phone: phoneFromAuth };
   }
+  return { row, fullNameFromAuth, avatarFromAuth };
+}
+
+/**
+ * The signed-in member, or null. The id used to select the row comes only from the verified
+ * `getUser()` result here; this function takes no user id from its callers. Name, email and
+ * picture fall back to the auth user's metadata; a missing profiles row is recreated from it.
+ */
+export async function getCurrentMember(): Promise<CurrentMember | null> {
+  const supabase = await createSupabaseServerClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return null;
+
+  const { row, fullNameFromAuth, avatarFromAuth } = await syncProfileFromAuth(user);
 
   return {
     id: user.id,

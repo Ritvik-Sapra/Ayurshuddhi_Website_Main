@@ -50,3 +50,28 @@ export async function profileRow(userId: string) {
 }
 
 export { PRIVACY_VERSION, TERMS_VERSION };
+
+export async function notificationRows(userId: string) {
+  return sql<
+    {
+      channel: string;
+      template: string;
+      status: string;
+      provider_id: string | null;
+      error: string | null;
+    }[]
+  >`
+    select channel, template, status, provider_id, error
+    from notification_log where user_id = ${userId} order by created_at`;
+}
+
+/** Puts an earlier email in the log, as if it had been sent (or had failed) before. */
+export async function seedNotification(
+  userId: string,
+  status: "sent" | "failed",
+  template = "welcome_email",
+) {
+  await sql`
+    insert into notification_log (user_id, channel, template, status)
+    values (${userId}, 'email', ${template}, ${status})`;
+}

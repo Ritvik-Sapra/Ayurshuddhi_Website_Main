@@ -19,6 +19,18 @@ export const signInPage = {
       prompt: "New here?",
       linkLabel: "Create an account",
     },
+    /** /login?error=confirmation_failed: an emailed sign-up link expired or was already used. */
+    confirmationFailed: {
+      message: "This link expired or was already used",
+      hint: "Enter the email you signed up with and we'll send you a new confirmation link.",
+      emailLabel: "Email",
+      resendLabel: "Resend confirmation email",
+      resending: "Sending…",
+      sentTitle: "Check your email",
+      sentBody:
+        "If that address has an account waiting to be confirmed, we've sent it a new link. It may take a few minutes to arrive.",
+      errorMessage: "We couldn't send a new link. Please try again in a moment.",
+    },
     /** Shown after a failed Google or callback sign-in (/login?error=auth) or any other failure. */
     authErrorMessage: "We couldn't sign you in. Please try again.",
   },

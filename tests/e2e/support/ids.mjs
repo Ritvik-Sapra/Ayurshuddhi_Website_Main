@@ -7,15 +7,25 @@ export function idForEmail(email) {
 }
 
 /** A fake access token the mock accepts (not signed: only the e2e mock reads it). */
-export function fakeAccessToken({ id, email, fullName, provider = "email" }) {
+export function fakeAccessToken({
+  id,
+  email,
+  fullName,
+  provider = "email",
+  createdAt,
+  lastSignInAt,
+  userMetadata,
+}) {
   const b64 = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
   return [
     b64({ alg: "HS256", typ: "JWT" }),
     b64({
       sub: id,
       email,
-      user_metadata: fullName ? { full_name: fullName } : {},
+      user_metadata: userMetadata ?? (fullName ? { full_name: fullName } : {}),
       provider,
+      created_at: createdAt,
+      last_sign_in_at: lastSignInAt,
       exp: Math.floor(Date.now() / 1000) + 3600,
       aud: "authenticated",
       e2e: true,

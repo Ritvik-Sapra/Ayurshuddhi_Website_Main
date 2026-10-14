@@ -22,8 +22,8 @@ export const signUpPage = {
     submitting: "Creating account…",
     dividerLabel: "or",
     checkEmail: {
-      title: "Check your email",
-      body: "We've sent you a link to confirm your address. Open it to finish creating your account.",
+      title: "Check your email to confirm your account",
+      body: "We've sent a confirmation link to that address. Open it to finish creating your account. It may take a few minutes to arrive, so check your spam folder too.",
     },
     complete: {
       eyebrow: "One last step",
