@@ -31,6 +31,36 @@ export const profilePage = {
     confirmed: "Confirmed",
     pending: "Pending",
   },
+  consent: {
+    heading: "Your consent",
+    states: {
+      active: "You have accepted our current Terms & Conditions and Privacy Policy.",
+      withdrawn: "Consent withdrawn. You can't book or contact us until you accept again.",
+      outdated:
+        "Our Terms & Conditions or Privacy Policy have changed since you accepted them. Please review and accept the new versions to keep booking and contacting us.",
+      none: "You haven't accepted our Terms & Conditions and Privacy Policy yet. Accept them to book or contact us.",
+    },
+    versionLabels: { terms: "Terms", privacy: "Privacy Policy" },
+    withdrawLabel: "Withdraw consent",
+    withdrawDialog: {
+      title: "Withdraw your consent?",
+      body: "You'll stay signed in, but you won't be able to book or contact us until you accept again. Your data isn't deleted; to have it deleted, use the request link below.",
+      confirmLabel: "Withdraw consent",
+      cancelLabel: "Keep my consent",
+    },
+    acceptLabel: "Accept again",
+    acceptingLabel: "Saving…",
+    historyHeading: "History",
+    historyEmpty: "No consent changes recorded yet.",
+    historyColumns: { date: "Date", action: "Action", versions: "Versions" },
+    actionLabels: { granted: "Accepted", withdrawn: "Withdrawn" },
+    errorMessage: "We couldn't record that. Please try again.",
+    deletion: {
+      label: "Request deletion of my data",
+      subject: "Request to delete my data",
+      note: "Opens your email app. We'll confirm your identity and reply by email.",
+    },
+  },
 } as const;
 
 export type ProfileCopy = typeof profilePage;

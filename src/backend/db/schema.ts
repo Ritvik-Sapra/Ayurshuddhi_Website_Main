@@ -432,3 +432,26 @@ export const bookingRequests = pgTable("booking_requests", {
 	check("booking_requests_status_check", sql`status = ANY (ARRAY['new'::text, 'contacted'::text, 'confirmed'::text, 'cancelled'::text, 'completed'::text])`),
 	check("booking_requests_time_window_check", sql`time_window = ANY (ARRAY['morning'::text, 'afternoon'::text, 'evening'::text, 'any'::text])`),
 ]);
+
+// Added by hand to match the table created in Supabase SQL (no drizzle-kit). Append-only record of
+// consent to the Terms and Privacy Policy: updates are blocked by trigger trg_consent_logs_no_update
+// (consent_logs_block_update), rows go when the profile is deleted.
+export const consentLogs = pgTable("consent_logs", {
+	id: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity({ name: "consent_logs_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 9223372036854775807, cache: 1 }),
+	userId: uuid("user_id").notNull(),
+	action: text().$type<'granted' | 'withdrawn'>().notNull(),
+	termsVersion: text("terms_version").notNull(),
+	privacyVersion: text("privacy_version").notNull(),
+	source: text().$type<'signup' | 'complete_profile' | 'profile'>().notNull(),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	index("idx_consent_logs_user").using("btree", table.userId.asc().nullsLast().op("uuid_ops"), table.id.desc().nullsFirst().op("int8_ops")),
+	foreignKey({
+			columns: [table.userId],
+			foreignColumns: [profiles.id],
+			name: "consent_logs_user_id_fkey"
+		}).onDelete("cascade"),
+	pgPolicy("consent_logs_select_own", { as: "permissive", for: "select", to: ["authenticated"], using: sql`(( SELECT auth.uid() AS uid) = user_id)` }),
+	check("consent_logs_action_check", sql`action = ANY (ARRAY['granted'::text, 'withdrawn'::text])`),
+	check("consent_logs_source_check", sql`source = ANY (ARRAY['signup'::text, 'complete_profile'::text, 'profile'::text])`),
+]);

@@ -3,6 +3,7 @@ import { blogPosts } from "@/frontend/content/blogs";
 import { bookPage } from "@/frontend/content/book";
 import { contactPage } from "@/frontend/content/contact";
 import { privacyPolicy, termsOfService } from "@/frontend/content/legal";
+import { forgotPasswordPage, resetPasswordPage } from "@/frontend/content/password";
 import { profilePage } from "@/frontend/content/profile";
 import { serviceDetails, services } from "@/frontend/content/services";
 import { signInPage } from "@/frontend/content/signin";
@@ -74,4 +75,14 @@ export async function getProfilePage() {
 export async function getBookPage() {
   await simulateLatency();
   return bookPage;
+}
+
+export async function getForgotPasswordPage() {
+  await simulateLatency();
+  return forgotPasswordPage;
+}
+
+export async function getResetPasswordPage() {
+  await simulateLatency();
+  return resetPasswordPage;
 }

@@ -30,7 +30,7 @@ export const footer = {
   wordmarkSub: "Wellness",
   legal: [
     { label: "Privacy Policy", href: "/privacy-policy" },
-    { label: "Terms of Service", href: "/terms" },
+    { label: "Terms & Conditions", href: "/terms" },
   ] satisfies NavLink[],
   copyright: (year: number) => `© ${year} Ayurshuddhi Wellness. All rights reserved.`,
 };

@@ -1,19 +1,19 @@
 "use server";
 import "server-only";
-import { sql } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { db } from "@/backend/db/client";
 import { dbErrorCode } from "@/backend/db/errors";
 import { profiles } from "@/backend/db/schema";
+import { recordConsent } from "@/backend/services/consent";
 import { createSupabaseServerClient } from "@/backend/supabase/server";
 import { completeProfileSchema } from "@/shared/schemas/completeProfile";
 import type { FormResult } from "@/shared/schemas/result";
 import { safeNextPath } from "@/shared/safeNextPath";
 
 /**
- * Finishes a Google sign-up: saves full name and phone and records agreement to the Terms of
- * Service and Privacy Policy on the signed-in member's own profiles row, then continues to `next`. The row is chosen by the verified `getUser()` id, never by
- * anything the client sends.
+ * Finishes a Google sign-up (or brings back a member whose consent was withdrawn or is for an
+ * older version): saves name and phone and records consent, all for the signed-in member only
+ * (the verified `getUser()` id, never anything the client sends). Then continues to `next`.
  */
 export async function completeProfileAction(input: unknown, next: unknown): Promise<FormResult> {
   const supabase = await createSupabaseServerClient();
@@ -40,17 +40,12 @@ export async function completeProfileAction(input: unknown, next: unknown): Prom
         email: user.email ?? null,
         fullName: parsed.data.fullName,
         phone: parsed.data.phone,
-        termsAcceptedAt: sql`now()`,
       })
       .onConflictDoUpdate({
         target: profiles.id,
-        set: {
-          fullName: parsed.data.fullName,
-          phone: parsed.data.phone,
-          // Keep the first agreement time if there already is one.
-          termsAcceptedAt: sql`coalesce(${profiles.termsAcceptedAt}, now())`,
-        },
+        set: { fullName: parsed.data.fullName, phone: parsed.data.phone },
       });
+    await recordConsent(user.id, "granted", "complete_profile");
   } catch (error) {
     // Code only: drizzle's error message includes the query parameters (name, phone).
     console.error("[complete-profile] update failed:", dbErrorCode(error) ?? "unknown");

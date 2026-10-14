@@ -19,9 +19,18 @@ export default defineConfig({
     { name: "mobile", use: { ...devices["Pixel 7"], viewport: { width: 390, height: 844 } } },
   ],
   // Tests run against the production build.
-  // Nothing reaches the real project: Supabase Auth is a local mock (tests/e2e/support), and the
-  // database URL points at a closed port. These override .env.local for the build and server.
+  // Nothing reaches the real project: Supabase Auth is a local mock and the database is a
+  // throwaway local Postgres (both in tests/e2e/support). These env values override .env.local
+  // for the build and the server.
   webServer: [
+    {
+      command: "node tests/e2e/support/test-db.mjs",
+      port: 54330,
+      reuseExistingServer: false,
+      timeout: 60_000,
+      // Lets the script stop Postgres and delete its temp data directory.
+      gracefulShutdown: { signal: "SIGTERM", timeout: 10_000 },
+    },
     {
       command: "node tests/e2e/support/mock-supabase.mjs",
       url: "http://localhost:54329/health",
@@ -31,7 +40,7 @@ export default defineConfig({
       env: {
         NEXT_PUBLIC_SUPABASE_URL: "http://localhost:54329",
         NEXT_PUBLIC_SUPABASE_ANON_KEY: "sb_publishable_test",
-        DATABASE_URL: "postgres://e2e:e2e@127.0.0.1:1/e2e",
+        DATABASE_URL: "postgres://postgres:postgres@127.0.0.1:54330/postgres",
       },
       command: `npm run build && npm run start -- -p ${PORT}`,
       url: `http://localhost:${PORT}`,

@@ -12,7 +12,8 @@ export async function handleMe(): Promise<Response> {
       fullName: member.fullName,
       email: member.email,
       avatarUrl: member.avatarUrl,
-      profileComplete: member.isComplete,
+      profileComplete: member.profileComplete,
+      hasConsent: member.hasConsent,
     },
     { headers: NO_STORE },
   );

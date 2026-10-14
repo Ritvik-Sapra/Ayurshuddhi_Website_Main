@@ -11,8 +11,8 @@ export function completeProfileHref(next: string) {
 
 /**
  * Gate for forms that need a registered member. Logged out: focus and clicks inside the form are
- * intercepted and a notice is offered instead. Signed in with an incomplete profile: sends the
- * member to finish it, then back here.
+ * intercepted and a notice is offered instead. Signed in but not yet usable (profile incomplete,
+ * or consent missing, withdrawn or outdated): sends the member to sort that out, then back here.
  */
 export function useMemberGate() {
   const { member, loading } = useMember();
@@ -21,7 +21,7 @@ export function useMemberGate() {
   const blocked = !loading && !member;
 
   useEffect(() => {
-    if (member && !member.profileComplete) {
+    if (member && (!member.profileComplete || !member.hasConsent)) {
       router.replace(
         completeProfileHref(
           window.location.pathname + window.location.search + window.location.hash,

@@ -1,11 +1,12 @@
 import "server-only";
 import { db } from "@/backend/db/client";
+import { dbErrorCode } from "@/backend/db/errors";
 import { contactMessages } from "@/backend/db/schema";
 import { contactSchema } from "@/shared/schemas/contact";
 import { sendEmail } from "@/backend/services/email";
 import { clientIp, isRateLimited, verifyTurnstile } from "@/backend/services/spam";
 import { getCurrentMember } from "@/backend/services/profile";
-import { json } from "@/backend/handlers/http";
+import { json, memberAccessDenied } from "@/backend/handlers/http";
 
 /** POST /api/contact: validates a contact message and stores it in `contact_messages`. */
 export async function handleContact(request: Request): Promise<Response> {
@@ -38,16 +39,8 @@ export async function handleContact(request: Request): Promise<Response> {
   if (!member) {
     return json({ ok: false, message: "Please log in to send your details." }, 401);
   }
-  if (!member.isComplete) {
-    return json(
-      {
-        ok: false,
-        code: "profile_incomplete",
-        message: "Please finish your profile to send your details.",
-      },
-      403,
-    );
-  }
+  const denied = memberAccessDenied(member);
+  if (denied) return denied;
   if (!(await verifyTurnstile())) {
     return json({ ok: false, message: "Spam check failed. Please try again." }, 400);
   }
@@ -64,8 +57,8 @@ export async function handleContact(request: Request): Promise<Response> {
       message: message.message,
     });
   } catch (error) {
-    // Message only: the error text never includes the visitor's details.
-    console.error("[api/contact] insert failed:", error instanceof Error ? error.message : error);
+    // Code only: drizzle's error message includes the query parameters (name, email, phone).
+    console.error("[api/contact] insert failed:", dbErrorCode(error) ?? "unknown");
     return json({ ok: false, message: "Something went wrong on our side. Please try again." }, 500);
   }
 
@@ -84,7 +77,8 @@ export async function handleContact(request: Request): Promise<Response> {
       ].join("\n"),
     });
   } catch (error) {
-    console.error("[api/contact] email failed:", error instanceof Error ? error.message : error);
+    // Never the message: a mail provider's error can echo the reply-to address.
+    console.error("[api/contact] email failed:", error instanceof Error ? error.name : "unknown");
   }
 
   return json({ ok: true });

@@ -1,13 +1,14 @@
 import { z } from "zod";
 import { completeProfileSchema } from "@/shared/schemas/completeProfile";
+import { passwordSchema } from "@/shared/schemas/password";
 
-/** Email sign-up: the profile details and terms agreement, plus credentials. */
+/** Email sign-up: the profile details and consent, plus credentials. */
 export const signUpSchema = completeProfileSchema.extend({
   email: z.email("Please enter a valid email address").max(200),
-  password: z
-    .string()
-    .min(8, "Password must be at least 8 characters")
-    .max(128, "Password must be 128 characters or fewer"),
+  password: passwordSchema,
 });
 
-export type SignUpInput = z.infer<typeof signUpSchema>;
+export type SignUpFormValues = Omit<z.input<typeof signUpSchema>, "consent"> & {
+  consent: boolean;
+};
+export type SignUpInput = z.output<typeof signUpSchema>;
