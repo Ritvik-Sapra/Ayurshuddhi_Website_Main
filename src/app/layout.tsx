@@ -6,6 +6,7 @@ import { jsonLdString, localBusinessJsonLd } from "@/frontend/lib/jsonld";
 import { NavBar } from "@/frontend/components/layout/NavBar";
 import { MemberProvider } from "@/frontend/components/layout/MemberProvider";
 import { NavigationTracker } from "@/frontend/components/layout/NavigationTracker";
+import { SmoothScroll } from "@/frontend/components/layout/SmoothScroll";
 import { MotionProvider } from "@/frontend/components/ui/MotionProvider";
 import "@/frontend/styles/globals.css";
 import "@/frontend/styles/motion.css";
@@ -42,6 +43,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           Skip to content
         </a>
         <NavigationTracker />
+        <SmoothScroll />
         <MemberProvider>
           <NavBar signOutAction={signOutAction} />
           <MotionProvider>{children}</MotionProvider>

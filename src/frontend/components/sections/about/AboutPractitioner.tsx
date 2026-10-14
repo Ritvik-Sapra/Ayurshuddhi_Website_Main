@@ -1,6 +1,5 @@
 import type { About, PractitionerCredential } from "@/frontend/content/about";
 import { Reveal } from "@/frontend/components/ui/Reveal";
-import { StaggerGroup, StaggerItem } from "@/frontend/components/ui/Stagger";
 import { MediaPlaceholder } from "@/frontend/components/ui/MediaPlaceholder";
 import { LeafIcon, MountainIcon, ScrollIcon } from "@/frontend/components/ui/icons";
 
@@ -43,8 +42,8 @@ function HangingLeaf() {
 }
 
 /**
- * Figma: Practitioner. Portrait photo beside the practitioner's name, title, bio and credentials,
- * then a white strip of three captioned photos. Stacks on mobile.
+ * Figma: Practitioner. Portrait photo beside the practitioner's name, title, bio and credentials.
+ * Stacks on mobile.
  */
 export function AboutPractitioner({ practitioner }: { practitioner: About["practitioner"] }) {
   return (
@@ -83,21 +82,6 @@ export function AboutPractitioner({ practitioner }: { practitioner: About["pract
           </ul>
         </Reveal>
       </div>
-      <StaggerGroup className="grid grid-cols-1 gap-6 bg-white px-5 md:grid-cols-3 lg:px-10">
-        {practitioner.strip.map((photo) => (
-          <StaggerItem key={photo.caption}>
-            <figure className="flex flex-col gap-3">
-              <MediaPlaceholder
-                label={photo.label}
-                src={photo.src}
-                sizes="(min-width: 768px) 437px, 100vw"
-                className="h-75 w-full rounded-card border border-green"
-              />
-              <figcaption className="text-small">{photo.caption}</figcaption>
-            </figure>
-          </StaggerItem>
-        ))}
-      </StaggerGroup>
     </section>
   );
 }

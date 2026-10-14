@@ -1,0 +1,94 @@
+"use client";
+
+import { m, useScroll, useTransform } from "framer-motion";
+import { useRef } from "react";
+import type { About, GalleryImage } from "@/frontend/content/about";
+import { AboutHeroStory } from "@/frontend/components/sections/about/AboutHeroStory";
+import { MediaPlaceholder } from "@/frontend/components/ui/MediaPlaceholder";
+
+type AboutHeroProps = {
+  hero: About["hero"];
+  story: About["story"];
+};
+
+function Column({ photos, grow }: { photos: GalleryImage[]; grow: number }) {
+  return (
+    <div className="flex min-h-0 flex-col gap-2" style={{ flex: `${grow} 1 0` }}>
+      {photos.map((photo) => (
+        <MediaPlaceholder
+          key={photo.label}
+          label={photo.label}
+          src={photo.src}
+          sizes="(min-width: 768px) 50vw, 50vw"
+          className="min-h-0 flex-1"
+        />
+      ))}
+    </div>
+  );
+}
+
+/**
+ * The About hero. Desktop: a pinned photo collage on the brand orange. After a stretch with no
+ * movement the left and centre columns slide left and the right column slides right (linear,
+ * scroll-linked), and the green story card scrolls up into the gap over the pinned collage; the
+ * collage then unpins. Below 768px, or with reduced motion, a plain stack with no pinning.
+ */
+export function AboutHero({ hero, story }: AboutHeroProps) {
+  const driver = useRef<HTMLDivElement>(null);
+  const { scrollYProgress } = useScroll({
+    target: driver,
+    offset: ["start end", "start start"],
+  });
+  const groupX = useTransform(scrollYProgress, [0, 1], ["0vw", "-14.4vw"]);
+  const rightX = useTransform(scrollYProgress, [0, 1], ["0vw", "13.9vw"]);
+  const all = [...hero.left, ...hero.center, ...hero.right];
+
+  return (
+    <>
+      {/* Desktop: pinned collage that splits open. overflow-x: clip, never hidden, so sticky works. */}
+      <section className="relative hidden overflow-x-clip bg-accent md:block motion-reduce:hidden">
+        <div className="sticky top-0 z-0 h-[1320px]">
+          <div className="flex h-full gap-2">
+            <m.div className="flex gap-2" style={{ x: groupX, flex: "76.5 1 0" }}>
+              <Column photos={hero.left} grow={27.8} />
+              <Column photos={hero.center} grow={48.7} />
+            </m.div>
+            <m.div className="flex" style={{ x: rightX, flex: "22.2 1 0" }}>
+              <Column photos={hero.right} grow={1} />
+            </m.div>
+          </div>
+        </div>
+        <div ref={driver} aria-hidden="true" className="h-screen" />
+        <div className="relative h-[1272px]">
+          <AboutHeroStory
+            story={story}
+            blocks={hero.story}
+            headingId="about-hero-heading"
+            className="absolute left-[63%] top-0 z-10 h-full w-[28%]"
+          />
+        </div>
+      </section>
+
+      {/* Mobile and reduced motion: photos, then the card, no pinning. */}
+      <section className="bg-accent md:hidden motion-reduce:block">
+        <div className="grid grid-cols-2 gap-2">
+          {all.map((photo) => (
+            <MediaPlaceholder
+              key={photo.label}
+              label={photo.label}
+              src={photo.src}
+              sizes="50vw"
+              className="aspect-square"
+            />
+          ))}
+        </div>
+        <AboutHeroStory
+          story={story}
+          blocks={hero.story}
+          headingId="about-hero-heading-static"
+          className="mt-2 px-5 py-10"
+        />
+      </section>
+    </>
+  );
+}

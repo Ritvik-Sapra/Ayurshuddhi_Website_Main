@@ -347,6 +347,7 @@ export function RadialMenu({ signOutAction }: { signOutAction: () => Promise<voi
         */}
         <nav
           aria-label="Menu"
+          data-lenis-prevent
           className="absolute inset-x-0 top-(--nav-height) bottom-44 flex overflow-y-auto overscroll-contain md:bottom-32 short:top-20 short:bottom-22"
         >
           <div className="m-auto grid grid-cols-1 gap-x-16 gap-y-3 px-(--gutter) py-4 text-center md:grid-cols-3 md:items-start short:grid-cols-3 short:gap-x-10 lg:gap-x-24">

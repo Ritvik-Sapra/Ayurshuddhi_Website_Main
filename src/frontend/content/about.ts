@@ -6,9 +6,6 @@ export type GalleryImage = { label: string; src?: string };
 /** A credential line under the practitioner's bio; `icon` picks the line icon. */
 export type PractitionerCredential = { icon: "mountain" | "scroll" | "leaf"; text: string };
 
-/** A captioned photo in the practitioner photo strip. */
-export type PractitionerPhoto = { label: string; caption: string; src: string };
-
 const GALLERY_BASE =
   "https://pub-fe7d6537004a4bd49472a6861a9a1224.r2.dev/images/about_us-page-images/about_us%20";
 
@@ -60,6 +57,31 @@ const galleryDesktopOrder = [2, 11, 4, 13, 14, 15, 5, 10, 3, 1, 6, 16];
 /** Six of the twelve, in the order of the mobile scroll stack. */
 const galleryMobileOrder = [16, 3, 2, 5, 11, 14];
 
+/** The ten photos of the scroll-split hero collage: three columns of 3, 4 and 3, top to bottom. */
+const heroLeft = [2, 4, 1];
+const heroCenter = [11, 13, 14, 15];
+const heroRight = [10, 3, 16];
+
+/** The portraits that fly apart in the "Meet our guides" section. */
+const guidePhotos: GalleryImage[] = [
+  {
+    label: "The practitioner in a backbend yoga pose on a mat beside a lake",
+    src: `${GALLERY_BASE}17.JPG`,
+  },
+  {
+    label: "A guest and the practitioner writing notes at a desk",
+    src: `${GALLERY_BASE}8.JPG`,
+  },
+  {
+    label: "The practitioner receiving a bouquet of red roses from a visitor",
+    src: `${GALLERY_BASE}7.JPG`,
+  },
+  {
+    label: "The practitioner with two guests in a radio studio",
+    src: `${GALLERY_BASE}12.JPG`,
+  },
+];
+
 export const about = {
   story: {
     headline: "Wisdom Passed Down. Wellness Made Personal.",
@@ -81,6 +103,32 @@ export const about = {
       },
     ],
   },
+  hero: {
+    left: heroLeft.map((n) => galleryPhotos[n]),
+    center: heroCenter.map((n) => galleryPhotos[n]),
+    right: heroRight.map((n) => galleryPhotos[n]),
+    // TODO(copy): draft wording for the three story blocks. Replace with the clinic's own.
+    story: [
+      {
+        title: "Our Beginning",
+        text: "AyurshuddhiWellness began with a simple question: why treat the symptom when the cause can be found? We started as a small consultation room built around pulse reading and patient listening.",
+      },
+      {
+        title: "Our Vision",
+        text: "A world where classical Ayurveda is a trusted, everyday part of modern healthcare, practised with precision and explained with care.",
+      },
+      {
+        title: "Our Mission",
+        text: "To give every patient an unhurried consultation, a root-cause diagnosis and a plan built around their own body, routine and life.",
+      },
+    ],
+  },
+  guides: {
+    // TODO(copy): draft wording for the guides section.
+    heading: "Meet Our Guides",
+    body: "The people behind every consultation: trained in classical Ayurveda, patient with questions, and committed to treating you as a whole person.",
+    photos: guidePhotos,
+  },
   practitioner: {
     eyebrow: "Our Practitioner",
     name: "Acharya Abbhiraath Singh",
@@ -95,23 +143,6 @@ export const about = {
       label: "The practitioner seated on a sofa working on a laptop",
       src: `${GALLERY_BASE}9.JPG`,
     },
-    strip: [
-      {
-        label: "The practitioner receiving a bouquet of red roses from a visitor",
-        caption: "Radio interview",
-        src: `${GALLERY_BASE}7.JPG`,
-      },
-      {
-        label: "A guest and the practitioner writing notes at a desk",
-        caption: "Community event",
-        src: `${GALLERY_BASE}8.JPG`,
-      },
-      {
-        label: "The practitioner with two guests in a radio studio",
-        caption: "With a mentor",
-        src: `${GALLERY_BASE}12.JPG`,
-      },
-    ] satisfies PractitionerPhoto[],
   },
   gallery: {
     desktop: galleryDesktopOrder.map((n) => galleryPhotos[n]),

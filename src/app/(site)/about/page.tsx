@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { getAbout } from "@/frontend/content";
-import { AboutGallery } from "@/frontend/components/sections/about/AboutGallery";
+import { AboutHero } from "@/frontend/components/sections/about/AboutHero";
+import { GuidesSection } from "@/frontend/components/sections/about/GuidesSection";
 import { AboutPractitioner } from "@/frontend/components/sections/about/AboutPractitioner";
-import { AboutStory } from "@/frontend/components/sections/about/AboutStory";
 import { AboutTestimonials } from "@/frontend/components/sections/about/AboutTestimonials";
 
 export const metadata: Metadata = {
@@ -12,13 +12,13 @@ export const metadata: Metadata = {
   alternates: { canonical: "/about" },
 };
 
-/** Figma: About. Gallery, story, practitioner and client testimonials. */
+/** Figma: About. Scroll-split hero, guides, practitioner and client testimonials. */
 export default async function AboutPage() {
   const about = await getAbout();
   return (
     <>
-      <AboutGallery desktop={about.gallery.desktop} mobile={about.gallery.mobile} />
-      <AboutStory story={about.story} />
+      <AboutHero hero={about.hero} story={about.story} />
+      <GuidesSection guides={about.guides} />
       <AboutPractitioner practitioner={about.practitioner} />
       <AboutTestimonials testimonials={about.testimonials} intro={about.testimonialsIntro} />
     </>
