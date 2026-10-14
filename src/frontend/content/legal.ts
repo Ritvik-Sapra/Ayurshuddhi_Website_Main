@@ -57,16 +57,16 @@ const RESPONSE_TIME =
   "[CONFIRM: response time for rights requests and grievances, within the maximum set by the DPDP Rules]";
 
 /* ------------------------------------------------------------------------------------------ */
-/* Consent notice and checkbox (sign-up, finishing a Google sign-up, accepting again)          */
+/* Consent notice and checkbox (email sign-up form, finishing the profile, accepting again)   */
 /* ------------------------------------------------------------------------------------------ */
 
-/** Plain-language summary shown above the consent checkbox. The full detail is in the policy. */
+/** Plain-language summary shown above the consent checkbox (and the sign-up agreement line). The full detail is in the policy. */
 export const CONSENT_NOTICE = {
   title: "How we use your information",
   points: [
     "What we collect: your name, email address and phone number, and the booking requests and messages you send us, including any health details you choose to write in them.",
     "Why: to run your account, reply to you and arrange your consultations. Nothing else.",
-    "Who sees it: our clinic team, and the companies that host our website, database and sign-in for us (Vercel, Supabase, and Google if you sign in with Google). We never sell it.",
+    "Who sees it: our clinic team, and the companies that host our website, database and sign-in, and deliver our emails, for us (Vercel, Supabase, Resend, and Google if you sign in with Google). We never sell it.",
     "How long: while your account is open. Our Privacy Policy explains what happens when you close it.",
     "Your rights: see, correct or delete your information, and complain to us or to the Data Protection Board of India.",
     "Changing your mind: withdraw consent at any time from your profile page. You can then no longer book or message us until you accept again.",
@@ -82,6 +82,16 @@ export const CONSENT_CHECKBOX = {
   privacyLabel: "Privacy Policy",
   privacyHref: "/privacy-policy",
   after: "",
+} as const;
+
+/**
+ * Shown under the notice on the email sign-up form instead of a checkbox: "By creating an account,
+ * you agree to our Terms & Conditions and Privacy Policy." The links reuse CONSENT_CHECKBOX.
+ */
+export const SIGNUP_AGREEMENT = {
+  before: "By creating an account, you agree to our ",
+  between: " and ",
+  after: ".",
 } as const;
 
 /* ------------------------------------------------------------------------------------------ */
@@ -124,6 +134,11 @@ export const privacyPolicy: LegalDocument = {
               "While your account is open. Deleted when your account is deleted.",
             ],
             [
+              "Email sign-up details (name, email, phone, and the version of our Terms and Privacy Policy shown to you) before you confirm your email",
+              "To send you the confirmation link, and to record your agreement to the Terms and Privacy Policy when you click it. Nothing else is recorded about you until you click it.",
+              "Held by our sign-in provider (Supabase Auth) until the link is used or the unconfirmed account is removed. [CONFIRM: how long unconfirmed accounts are kept before removal]",
+            ],
+            [
               "Your password (email sign-up only)",
               "To let you sign in",
               "Held by our sign-in provider (Supabase Auth) in hashed form; we never see it. Deleted with your account.",
@@ -134,7 +149,7 @@ export const privacyPolicy: LegalDocument = {
               "While your account is open. Deleted with your account.",
             ],
             [
-              "Consent records: whether you accepted or withdrew consent, which versions of the Terms and this policy, how (sign-up, finishing your profile, or your profile page) and when",
+              "Consent records: whether you accepted or withdrew consent, which versions of the Terms and this policy, how (creating your account by email, finishing your profile after Google sign-in, or your profile page) and when",
               "To show that we have your consent, and to stop using your data for bookings and messages after you withdraw it",
               "While your account is open. Deleted with your account. [CONFIRM: whether consent records must be kept for a period after account deletion as proof of consent]",
             ],
@@ -166,7 +181,7 @@ export const privacyPolicy: LegalDocument = {
           ],
         },
         p(
-          "We do not use analytics, advertising or tracking tools, and we do not build profiles of you for marketing.",
+          "We measure visits with Vercel Web Analytics, which counts page views and visitors without cookies and without following you across websites. We do not use advertising or tracking tools, and we do not build profiles of you for marketing. [CONFIRM: what Vercel Web Analytics records, and whether it needs a separate disclosure or consent]",
         ),
       ],
     },
@@ -190,12 +205,13 @@ export const privacyPolicy: LegalDocument = {
           "Our clinic team, who see your account details, booking requests and messages so they can help you.",
           "Supabase, which provides our sign-in system and database and processes your data on our behalf.",
           "Vercel, which hosts our website and processes requests on our behalf.",
+          "Resend, which delivers the emails we send you, such as your welcome email, and processes your email address on our behalf.",
           "Google, only if you use Google sign-in, to confirm who you are.",
           "Cloudflare, which delivers the images and videos on our pages.",
           "Authorities, courts or others where Indian law requires us to, for example under a lawful order.",
         ),
         p(
-          "These companies act for us under their own terms of service and data protection commitments. [CONFIRM: that data processing agreements are in place with Supabase, Vercel and Cloudflare]",
+          "These companies act for us under their own terms of service and data protection commitments. [CONFIRM: that data processing agreements are in place with Supabase, Vercel, Resend and Cloudflare]",
         ),
       ],
     },

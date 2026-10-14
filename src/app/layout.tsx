@@ -1,3 +1,4 @@
+import { Analytics } from "@vercel/analytics/next";
 import type { Metadata, Viewport } from "next";
 import { signOutAction } from "@/backend/actions/auth";
 import { openSans } from "@/frontend/lib/fonts";
@@ -48,6 +49,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <NavBar signOutAction={signOutAction} />
           <MotionProvider>{children}</MotionProvider>
         </MemberProvider>
+        <Analytics />
         <script
           type="application/ld+json"
           // Static, server-generated data: safe to inline.

@@ -6,14 +6,14 @@ export const passwordSchema = z
   .min(10, "Password must be at least 10 characters")
   .max(72, "Password must be 72 characters or fewer");
 
-export const forgotPasswordSchema = z.object({
-  email: z
-    .string()
-    .trim()
-    .min(1, "Please enter your email address")
-    .max(200)
-    .pipe(z.email("Please enter a valid email address")),
-});
+const emailField = z
+  .string()
+  .trim()
+  .min(1, "Please enter your email address")
+  .max(200)
+  .pipe(z.email("Please enter a valid email address"));
+
+export const forgotPasswordSchema = z.object({ email: emailField });
 export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
 
 export const resetPasswordSchema = z

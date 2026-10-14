@@ -73,6 +73,20 @@ await sql.unsafe(`
   create trigger trg_consent_logs_no_update before update on consent_logs
     for each row execute function consent_logs_block_update();
 
+  create type notification_status as enum ('queued', 'sent', 'failed');
+  create table notification_log (
+    id uuid primary key default gen_random_uuid(),
+    user_id uuid references profiles(id) on delete set null,
+    booking_id uuid,
+    channel text not null,
+    template text not null,
+    status notification_status not null default 'queued',
+    provider_id text,
+    error text,
+    created_at timestamptz not null default now(),
+    unique (booking_id, channel, template)
+  );
+
   create table booking_requests (
     id uuid primary key default gen_random_uuid(),
     reference text not null unique default upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 8)),

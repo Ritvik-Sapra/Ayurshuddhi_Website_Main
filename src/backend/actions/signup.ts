@@ -1,22 +1,31 @@
 "use server";
 import "server-only";
 import { redirect } from "next/navigation";
-import { requestIp, requestOrigin } from "@/backend/requestContext";
-import { recordConsent } from "@/backend/services/consent";
+import { requestIp } from "@/backend/requestContext";
 import { isRateLimited } from "@/backend/services/spam";
 import { createSupabaseServerClient } from "@/backend/supabase/server";
 import type { FormResult } from "@/shared/schemas/result";
 import { signUpSchema } from "@/shared/schemas/signup";
+import { PRIVACY_VERSION, TERMS_VERSION } from "@/shared/constants";
 import { safeNextPath } from "@/shared/safeNextPath";
 
 /** Per IP: 5 sign-up attempts an hour. */
 const SIGNUP_LIMIT = { max: 5, windowMs: 60 * 60 * 1000 };
 
+/** Supabase errors that mean "too many emails or requests" (429 or an over_*_rate_limit code). */
+function isRateLimitError(error: { code?: string; status?: number }): boolean {
+  return error.status === 429 || (error.code?.includes("rate_limit") ?? false);
+}
+
 /**
- * Email sign-up. Consent is checked here on the server (the schema accepts only consent === true)
- * and recorded against the new account. The same "check your email" answer is given whether or
- * not the address already has an account, so the form cannot be used to find out who is
- * registered.
+ * Email sign-up. Supabase emails a confirmation link (its template points at /auth/confirm,
+ * which verifies the token), so no redirect URL is passed. There is no checkbox: the form says
+ * that creating an account means agreeing to the Terms and Privacy Policy, and this action notes
+ * the versions the member was shown in their sign-up metadata (set here from our constants, never
+ * from the request). NOTHING is written to our own tables: until the link is clicked the address
+ * is unproven, and anyone can type anyone's email. /auth/confirm records the consent once it is.
+ * The same "check your email" answer is given whether or not the address already has an account,
+ * so the form cannot be used to find out who is registered.
  */
 export async function signUpAction(input: unknown, next: unknown): Promise<FormResult> {
   const parsed = signUpSchema.safeParse(input);
@@ -27,6 +36,8 @@ export async function signUpAction(input: unknown, next: unknown): Promise<FormR
       fieldErrors: parsed.error.flatten().fieldErrors,
     };
   }
+  // Honeypot filled: a bot. Look successful, and never reach Supabase (no account, no email).
+  if (parsed.data.website) return { ok: true, checkEmail: true };
   if (isRateLimited(`signup:${await requestIp()}`, SIGNUP_LIMIT)) {
     return { ok: false, message: "Too many attempts. Please try again in an hour." };
   }
@@ -38,8 +49,12 @@ export async function signUpAction(input: unknown, next: unknown): Promise<FormR
     email,
     password,
     options: {
-      data: { full_name: fullName, phone },
-      emailRedirectTo: `${await requestOrigin()}/auth/callback?next=${encodeURIComponent(target)}`,
+      data: {
+        full_name: fullName,
+        phone,
+        terms_version: TERMS_VERSION,
+        privacy_version: PRIVACY_VERSION,
+      },
     },
   });
 
@@ -51,6 +66,13 @@ export async function signUpAction(input: unknown, next: unknown): Promise<FormR
         fieldErrors: { password: ["Please choose a stronger password"] },
       };
     }
+    if (isRateLimitError(error)) {
+      return {
+        ok: false,
+        code: "rate_limited",
+        message: "Too many sign-up attempts. Please wait a few minutes and try again.",
+      };
+    }
     // An existing address (when email confirmation is off): answer as if it worked.
     if (error.code === "user_already_exists" || error.code === "email_exists") {
       return { ok: true, checkEmail: true };
@@ -58,14 +80,8 @@ export async function signUpAction(input: unknown, next: unknown): Promise<FormR
     return { ok: false, message: "We couldn't create your account. Please try again." };
   }
 
-  // An already-registered address comes back as a user with no identities and nothing is
-  // created, so there is no account to record consent against.
-  const user = data.user;
-  if (user && (user.identities?.length ?? 0) > 0) {
-    await recordConsent(user.id, "granted", "signup");
-  }
-
-  // Email confirmation off: already signed in.
+  // Email confirmation off in the Supabase dashboard: already signed in. (No consent is recorded
+  // here, so it is still asked for before booking or contacting, like any member without a record.)
   if (data.session) redirect(target);
   return { ok: true, checkEmail: true };
 }

@@ -25,7 +25,7 @@ async function signInAs(
 
 async function fillSignUp(page: Page, email: string) {
   await page.getByLabel("Full Name").fill("Test Person");
-  await page.getByLabel("Phone").fill("+91 98765 43210");
+  await page.getByLabel("Phone").fill(SIGNUP_PHONE);
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill("a-strong-password");
 }
@@ -33,7 +33,7 @@ async function fillSignUp(page: Page, email: string) {
 test.describe("consent rules", () => {
   const profile = { fullName: "Test Person", phone: "+91 98765 43210" };
 
-  test("only an explicit true counts as consent", () => {
+  test("only an explicit true counts as consent (the checkbox)", () => {
     for (const consent of [false, "true", 1, "on", null, undefined]) {
       expect(
         completeProfileSchema.safeParse({ ...profile, consent }).success,
@@ -41,9 +41,11 @@ test.describe("consent rules", () => {
       ).toBe(false);
     }
     expect(completeProfileSchema.safeParse({ ...profile, consent: true }).success).toBe(true);
+    // Email sign-up has no checkbox: creating the account is the agreement, so the schema asks for
+    // no consent field and drops one if it is sent.
     const account = { ...profile, email: "a@example.com", password: "a-strong-password" };
-    expect(signUpSchema.safeParse({ ...account, consent: "true" }).success).toBe(false);
-    expect(signUpSchema.safeParse({ ...account, consent: true }).success).toBe(true);
+    expect(signUpSchema.safeParse(account).success).toBe(true);
+    expect(signUpSchema.parse({ ...account, consent: true })).not.toHaveProperty("consent");
   });
 
   test("passwords are 10 to 72 characters", () => {
@@ -54,53 +56,167 @@ test.describe("consent rules", () => {
   });
 });
 
+const CHECK_EMAIL_HEADING = "Check your email to confirm your account";
+const SIGNUP_PHONE = "+91 98765 43210";
+
 test.describe("email sign-up", () => {
-  test("the consent box starts unticked and sign-up is blocked without it", async ({ page }) => {
+  // Sign-ups are limited to 5 an hour per IP: give each test its own.
+  test.beforeEach(async ({ page }) => {
+    await page.setExtraHTTPHeaders({
+      "x-forwarded-for": `10.4.${Math.floor(Math.random() * 255)}.1`,
+    });
+  });
+
+  async function submitSignUp(page: Page, email: string) {
+    await page.goto("/signup");
+    await fillSignUp(page, email);
+    await page.getByRole("button", { name: "Create Account" }).click();
+    await expect(page.getByRole("heading", { name: CHECK_EMAIL_HEADING })).toBeVisible();
+  }
+
+  function confirmUrl(id: string, email: string) {
+    return `/auth/confirm?token_hash=${encodeURIComponent(`valid:${id}:${email}`)}&type=email`;
+  }
+
+  test("has no checkbox: creating an account is the agreement", async ({ page }) => {
     await page.goto("/signup?consent=true&consent=1");
-    const box = page.getByRole("checkbox", { name: CONSENT_LABEL });
-    // Not pre-ticked, and not settable from the URL.
-    await expect(box).not.toBeChecked();
+    await expect(page.getByRole("checkbox")).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "How we use your information" })).toBeVisible();
 
-    const email = `blocked-${Date.now()}@example.com`;
-    await fillSignUp(page, email);
-    await page.getByRole("button", { name: "Create Account" }).click();
-    await expect(page.getByText("Please tick the box to accept")).toBeVisible();
-    expect(await consentRows(idForEmail(email))).toEqual([]);
+    // By role: while a page streams in, React holds a hidden copy of it (hidden from roles).
+    const agreement = page
+      .getByRole("region", { name: "Create your account" })
+      .locator("#signup-agreement");
+    await expect(agreement).toContainText("By creating an account, you agree to our");
+    await expect(agreement.getByRole("link", { name: /Terms & Conditions/ })).toHaveAttribute(
+      "href",
+      "/terms",
+    );
+    await expect(agreement.getByRole("link", { name: /Privacy Policy/ })).toHaveAttribute(
+      "href",
+      "/privacy-policy",
+    );
   });
 
-  test("the server rejects consent that is not exactly true", async ({ page }) => {
-    // Tamper with the Server Action request after the browser's own check has passed.
-    await page.route("**/signup**", async (route) => {
-      const request = route.request();
-      if (request.method() === "POST" && request.headers()["next-action"]) {
-        const body = request.postData() ?? "";
-        expect(body).toContain('"consent":true');
-        return route.continue({ postData: body.replace('"consent":true', '"consent":"true"') });
-      }
-      return route.continue();
+  test("signing up without ticking anything notes the terms version the server showed", async ({
+    page,
+  }) => {
+    const email = `agreed-${Date.now()}@example.com`;
+    await submitSignUp(page, email);
+
+    const response = await fetch(
+      `${MOCK_SUPABASE_URL}/__signup-data?email=${encodeURIComponent(email)}`,
+    );
+    const { data } = await response.json();
+    // The versions come from the server's constants, not from the browser.
+    expect(data).toEqual({
+      full_name: "Test Person",
+      phone: SIGNUP_PHONE,
+      terms_version: TERMS_VERSION,
+      privacy_version: PRIVACY_VERSION,
     });
-    const email = `tampered-${Date.now()}@example.com`;
-    await page.goto("/signup");
-    await fillSignUp(page, email);
-    await page.getByRole("checkbox", { name: CONSENT_LABEL }).check();
-    await page.getByRole("button", { name: "Create Account" }).click();
-    await expect(page.getByText("Please tick the box to accept")).toBeVisible();
-    await expect(page.getByText("Check your email")).toHaveCount(0);
-    expect(await consentRows(idForEmail(email))).toEqual([]);
   });
 
-  test("records consent against the new account, then asks to check email", async ({ page }) => {
+  test("an unconfirmed sign-up leaves nothing in our tables", async ({ page }) => {
+    // Anyone can type anyone's email: until the link is clicked, no profile or consent is stored.
     const email = `new-${Date.now()}@example.com`;
-    await page.goto("/signup");
-    await fillSignUp(page, email);
-    await page.getByRole("checkbox", { name: CONSENT_LABEL }).check();
-    await page.getByRole("button", { name: "Create Account" }).click();
-    await expect(page.getByText("Check your email")).toBeVisible();
-    expect(await consentRows(idForEmail(email))).toEqual([
+    await submitSignUp(page, email);
+    expect(await consentRows(idForEmail(email))).toEqual([]);
+    expect(await profileRow(idForEmail(email))).toBeUndefined();
+  });
+
+  test("confirming the email records the agreement and signs the member straight in", async ({
+    page,
+  }) => {
+    const email = `confirmed-${Date.now()}@example.com`;
+    const id = idForEmail(email);
+    await submitSignUp(page, email);
+    expect(await consentRows(id)).toEqual([]);
+
+    await page.goto(confirmUrl(id, email));
+    // No extra step: signed in and on the profile page.
+    await expect(page).toHaveURL(/\/profile$/);
+    expect((await page.request.get("/api/me")).status()).toBe(200);
+    expect(await consentRows(id)).toEqual([
       {
         action: "granted",
         source: "signup",
+        terms_version: TERMS_VERSION,
+        privacy_version: PRIVACY_VERSION,
+      },
+    ]);
+    expect(await profileRow(id)).toMatchObject({
+      full_name: "Test Person",
+      phone: SIGNUP_PHONE,
+    });
+    expect((await profileRow(id))?.terms_accepted_at).not.toBeNull();
+  });
+
+  test("the member can book straight after confirming", async ({ page }) => {
+    const email = `booker-${Date.now()}@example.com`;
+    await submitSignUp(page, email);
+    await page.goto(confirmUrl(idForEmail(email), email));
+    await expect(page).toHaveURL(/\/profile$/);
+
+    // A real booking request goes through: the consent gate (403) is not in the way.
+    const response = await page.request.post("/api/book", {
+      data: {
+        service: "ayurveda",
+        preferredDate: new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10),
+        timeWindow: "any",
+        consultationType: "in_person",
+        contactName: "Test Person",
+        contactPhone: "9876543210",
+      },
+    });
+    expect(response.status()).toBe(200);
+    expect((await response.json()).reference).toBeTruthy();
+  });
+
+  test("an account made under older terms is asked again", async ({ page }) => {
+    // E.g. the terms changed between sign-up and confirmation.
+    const email = `older-${Date.now()}@example.com`;
+    const id = idForEmail(email);
+    await fetch(`${MOCK_SUPABASE_URL}/auth/v1/signup`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email,
+        password: "a-strong-password",
+        data: {
+          full_name: "Test Person",
+          phone: SIGNUP_PHONE,
+          terms_version: "2000-01-01",
+          privacy_version: "2000-01-01",
+        },
+      }),
+    });
+
+    await page.goto(confirmUrl(id, email));
+    await expect(page).toHaveURL(/\/signup\?complete=1&next=%2Fprofile$/);
+    await expect(page.getByRole("checkbox", { name: CONSENT_LABEL })).not.toBeChecked();
+    expect(await consentRows(id)).toEqual([]);
+  });
+
+  test("a confirmation with no sign-up consent on record still asks for it", async ({ page }) => {
+    // An account made some other way: no versions in its metadata.
+    const email = `confirmed-other-${Date.now()}@example.com`;
+    const id = idForEmail(email);
+    await page.goto(confirmUrl(id, email));
+    // Email proven, no consent yet: straight to the one step that records it.
+    await expect(page).toHaveURL(/\/signup\?complete=1&next=%2Fprofile$/);
+    expect(await consentRows(id)).toEqual([]);
+
+    await page.getByLabel("Phone").fill(SIGNUP_PHONE);
+    const box = page.getByRole("checkbox", { name: CONSENT_LABEL });
+    await expect(box).not.toBeChecked();
+    await box.check();
+    await page.getByRole("button", { name: "Save and continue" }).click();
+    await expect(page).toHaveURL(/\/profile$/);
+    expect(await consentRows(id)).toEqual([
+      {
+        action: "granted",
+        source: "complete_profile",
         terms_version: TERMS_VERSION,
         privacy_version: PRIVACY_VERSION,
       },
@@ -109,11 +225,7 @@ test.describe("email sign-up", () => {
 
   test("an already-registered email gets the same answer and no consent row", async ({ page }) => {
     const email = `existing-${Date.now()}@example.com`;
-    await page.goto("/signup");
-    await fillSignUp(page, email);
-    await page.getByRole("checkbox", { name: CONSENT_LABEL }).check();
-    await page.getByRole("button", { name: "Create Account" }).click();
-    await expect(page.getByText("Check your email")).toBeVisible();
+    await submitSignUp(page, email);
     expect(await consentRows(idForEmail(email))).toEqual([]);
   });
 });

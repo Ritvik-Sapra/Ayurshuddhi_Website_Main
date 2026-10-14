@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { resendConfirmationAction } from "@/backend/actions/confirmation";
+import { ResendConfirmation } from "@/frontend/components/forms/ResendConfirmation";
 import { AuthSwitch } from "@/frontend/components/forms/AuthSwitch";
 import { SignInForm } from "@/frontend/components/forms/SignInForm";
 import { AccountShell } from "@/frontend/components/layout/AccountShell";
@@ -30,6 +32,12 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           {page.title}
         </h1>
         <p className="text-body">{page.intro}</p>
+        {error === "confirmation_failed" ? (
+          <ResendConfirmation
+            copy={page.form.confirmationFailed}
+            action={resendConfirmationAction}
+          />
+        ) : null}
         <SignInForm copy={page.form} next={safeNext} authFailed={error === "auth"} />
         <AuthSwitch
           prompt={page.switchPrompt.prompt}

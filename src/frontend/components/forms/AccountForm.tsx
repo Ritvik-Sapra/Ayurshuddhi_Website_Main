@@ -1,9 +1,8 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useState } from "react";
 import { useForm, type FieldPath, type Resolver } from "react-hook-form";
-import { ConsentField } from "@/frontend/components/forms/ConsentField";
+import { ConsentField, SignUpAgreement } from "@/frontend/components/forms/ConsentField";
 import { Button } from "@/frontend/components/ui/Button";
 import { FormField, controlClass } from "@/frontend/components/ui/FormField";
 import type { SignUpPageContent } from "@/frontend/content/signup";
@@ -12,7 +11,7 @@ import type { FormResult } from "@/shared/schemas/result";
 import { signUpSchema, type SignUpFormValues } from "@/shared/schemas/signup";
 
 type Mode =
-  /** Email sign-up: credentials, profile details and consent; the server action calls signUp. */
+  /** Email sign-up: credentials and profile details; the server action calls signUp. */
   | { mode: "signup" }
   /** Finishing a Google sign-up (or a withdrawn / outdated consent): email is read-only. */
   | { mode: "complete"; defaults: { fullName: string; email: string; phone: string } };
@@ -23,9 +22,14 @@ type AccountFormProps = Mode & {
   next: string;
   /** Server Action. Redirects on success, or returns a failure (or "check your email"). */
   action: (input: unknown, next: string) => Promise<FormResult>;
+  /** Called when the server asks the member to check their email (sign-up mode); the parent shows that state. */
+  onCheckEmail?: () => void;
 };
 
-const FIELDS: readonly FieldPath<SignUpFormValues>[] = [
+/** The sign-up fields plus the consent checkbox, which only the complete-profile step shows. */
+type AccountFormValues = SignUpFormValues & { consent?: boolean };
+
+const FIELDS: readonly FieldPath<AccountFormValues>[] = [
   "fullName",
   "phone",
   "email",
@@ -35,32 +39,34 @@ const FIELDS: readonly FieldPath<SignUpFormValues>[] = [
 
 /**
  * One form for both ways into an account: the email sign-up form and the step that finishes a
- * Google sign-up. Both ask for name, phone and consent (the checkbox starts unticked).
+ * Google sign-up. Both ask for name and phone. Consent differs: email sign-up states that
+ * creating the account means agreeing to the terms (recorded when the email is confirmed), while
+ * the Google step has a checkbox that starts unticked.
  */
 export function AccountForm(props: AccountFormProps) {
-  const { content, next, action } = props;
-  const { fields, complete, checkEmail, authErrorMessage } = content;
+  const { content, next, action, onCheckEmail } = props;
+  const { fields, complete, authErrorMessage } = content;
   const signup = props.mode === "signup";
-  const [checkYourEmail, setCheckYourEmail] = useState(false);
 
   const {
     register,
     handleSubmit,
     setError,
     formState: { errors, isSubmitting },
-  } = useForm<SignUpFormValues>({
-    // The schemas type the checkbox as `true` (the only valid answer); the form holds a boolean
-    // that starts false, hence the cast.
+  } = useForm<AccountFormValues>({
+    // The complete-profile schema types the checkbox as `true` (the only valid answer); the form
+    // holds a boolean that starts false, hence the cast.
     resolver: (signup
       ? zodResolver(signUpSchema)
-      : zodResolver(completeProfileSchema)) as unknown as Resolver<SignUpFormValues>,
+      : zodResolver(completeProfileSchema)) as unknown as Resolver<AccountFormValues>,
     defaultValues: {
       fullName: signup ? "" : props.defaults.fullName,
       phone: signup ? "" : props.defaults.phone,
       email: signup ? "" : props.defaults.email,
       password: "",
-      // Never pre-ticked, and never taken from the URL.
-      consent: false,
+      website: "",
+      // Never pre-ticked, and never taken from the URL. Email sign-up has no checkbox.
+      ...(signup ? {} : { consent: false }),
     },
   });
 
@@ -68,26 +74,17 @@ export function AccountForm(props: AccountFormProps) {
     // On success the action redirects (or asks the member to check their email).
     const result = await action(values, next);
     if (result.ok) {
-      if (result.checkEmail) setCheckYourEmail(true);
+      if (result.checkEmail) onCheckEmail?.();
       return;
     }
     for (const [field, messages] of Object.entries(result.fieldErrors ?? {})) {
       const message = messages?.[0];
       if (message && (FIELDS as readonly string[]).includes(field)) {
-        setError(field as FieldPath<SignUpFormValues>, { message });
+        setError(field as FieldPath<AccountFormValues>, { message });
       }
     }
     setError("root", { message: result.message || authErrorMessage });
   });
-
-  if (checkYourEmail) {
-    return (
-      <div role="status" className="flex flex-col gap-2 text-cream">
-        <p className="text-h5">{checkEmail.title}</p>
-        <p className="text-body">{checkEmail.body}</p>
-      </div>
-    );
-  }
 
   const id = (name: string) => `${props.mode}-${name}`;
   return (
@@ -170,7 +167,26 @@ export function AccountForm(props: AccountFormProps) {
         </FormField>
       )}
 
-      <ConsentField id={id("consent")} error={errors.consent?.message} {...register("consent")} />
+      {signup ? (
+        <SignUpAgreement id={id("agreement")} />
+      ) : (
+        <ConsentField id={id("consent")} error={errors.consent?.message} {...register("consent")} />
+      )}
+
+      {signup ? (
+        // Honeypot: hidden from people and assistive tech; bots fill it in. The server then
+        // answers as if it worked, without ever contacting Supabase (so no junk account or email).
+        <div aria-hidden="true" className="absolute -left-[9999px] h-0 w-0 overflow-hidden">
+          <label htmlFor={id("website")}>Website</label>
+          <input
+            id={id("website")}
+            type="text"
+            tabIndex={-1}
+            autoComplete="off"
+            {...register("website")}
+          />
+        </div>
+      ) : null}
 
       {errors.root?.message ? (
         <p role="alert" className="text-small text-accent-soft">

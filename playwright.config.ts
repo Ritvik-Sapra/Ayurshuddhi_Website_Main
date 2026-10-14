@@ -41,6 +41,9 @@ export default defineConfig({
         NEXT_PUBLIC_SUPABASE_URL: "http://localhost:54329",
         NEXT_PUBLIC_SUPABASE_ANON_KEY: "sb_publishable_test",
         DATABASE_URL: "postgres://postgres:postgres@127.0.0.1:54330/postgres",
+        // The welcome email goes to the mock (it stands in for Resend), never to the real API.
+        RESEND_API_KEY: "re_test_key",
+        RESEND_BASE_URL: "http://localhost:54329",
       },
       command: `npm run build && npm run start -- -p ${PORT}`,
       url: `http://localhost:${PORT}`,
