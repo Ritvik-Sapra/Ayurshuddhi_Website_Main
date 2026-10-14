@@ -43,7 +43,7 @@ export function UpcomingConsultations({
       ) : (
         <p className="text-body">{copy.emptyMessage}</p>
       )}
-      <Button href="/ayurveda#book" className="self-start">
+      <Button href="/book" className="self-start">
         {copy.bookLabel}
       </Button>
     </ProfileCard>

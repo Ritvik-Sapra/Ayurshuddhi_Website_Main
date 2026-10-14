@@ -12,6 +12,16 @@ export const signInPage = {
     forgotHref: "/maintenance",
     submitLabel: "Log In",
     submittingLabel: "Logging in…",
+    googleLabel: "Continue with Google",
+    dividerLabel: "or",
+    /** Shown for a failed email or password (never says which one was wrong). */
+    invalidCredentials: {
+      message: "Incorrect email or password.",
+      prompt: "New here?",
+      linkLabel: "Create an account",
+    },
+    /** Shown after a failed Google or callback sign-in (/login?error=auth) or any other failure. */
+    authErrorMessage: "We couldn't sign you in. Please try again.",
   },
   switchPrompt: {
     prompt: "New to Ayurshuddhi?",

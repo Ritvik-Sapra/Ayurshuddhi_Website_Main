@@ -22,7 +22,7 @@ export const footer = {
       links: [
         { label: "Blogs", href: MAINTENANCE },
         { label: "About Us", href: "/about" },
-        { label: "Book a consultation", href: "/ayurveda#book" },
+        { label: "Book a consultation", href: "/book" },
       ],
     },
   ] satisfies FooterGroup[],

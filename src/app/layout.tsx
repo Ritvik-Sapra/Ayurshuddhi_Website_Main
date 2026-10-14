@@ -1,8 +1,11 @@
 import type { Metadata, Viewport } from "next";
+import { signOutAction } from "@/backend/actions/auth";
 import { openSans } from "@/frontend/lib/fonts";
 import { site } from "@/frontend/content/site";
 import { jsonLdString, localBusinessJsonLd } from "@/frontend/lib/jsonld";
 import { NavBar } from "@/frontend/components/layout/NavBar";
+import { MemberProvider } from "@/frontend/components/layout/MemberProvider";
+import { NavigationTracker } from "@/frontend/components/layout/NavigationTracker";
 import { MotionProvider } from "@/frontend/components/ui/MotionProvider";
 import "@/frontend/styles/globals.css";
 import "@/frontend/styles/motion.css";
@@ -38,8 +41,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <a href="#main" className="skip-link">
           Skip to content
         </a>
-        <NavBar />
-        <MotionProvider>{children}</MotionProvider>
+        <NavigationTracker />
+        <MemberProvider>
+          <NavBar signOutAction={signOutAction} />
+          <MotionProvider>{children}</MotionProvider>
+        </MemberProvider>
         <script
           type="application/ld+json"
           // Static, server-generated data: safe to inline.

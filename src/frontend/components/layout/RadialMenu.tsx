@@ -12,6 +12,8 @@ import {
   type NavLink,
 } from "@/frontend/content/nav";
 import { site } from "@/frontend/content/site";
+import { useMember } from "@/frontend/components/layout/MemberProvider";
+import { Avatar } from "@/frontend/components/ui/Avatar";
 import { LogoChip } from "@/frontend/components/layout/LogoChip";
 import { CloseIcon, MenuLinesIcon } from "@/frontend/components/ui/icons";
 import { MenuBotanicals } from "@/frontend/components/ui/MenuBotanicals";
@@ -94,7 +96,8 @@ function MenuLink({ link, pathname }: { link: NavLink; pathname: string }) {
  * menu button afterwards. Page scroll is locked by the `html:has(dialog[open])` rule in
  * globals.css. With reduced motion everything is a short opacity fade.
  */
-export function RadialMenu() {
+export function RadialMenu({ signOutAction }: { signOutAction: () => Promise<void> }) {
+  const { member } = useMember();
   const [scope, animate] = useAnimate<HTMLDialogElement>();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const geometry = useRef<Geometry | null>(null);
@@ -359,15 +362,39 @@ export function RadialMenu() {
                     <p className="text-h6 font-semibold uppercase tracking-wide text-cream short:text-body-l">
                       {menuPortal.title}
                     </p>
-                    <ul className="mt-3 flex flex-col items-center gap-2 text-small uppercase tracking-wide">
-                      {menuPortal.links.map((link) => (
-                        <li key={link.label}>
-                          <Link href={link.href} className="link-underline block py-1 text-cream">
-                            {link.label}
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
+                    {member ? (
+                      <div className="mt-3 flex flex-col items-center gap-2 text-small uppercase tracking-wide">
+                        <Avatar
+                          avatarUrl={member.avatarUrl}
+                          fullName={member.fullName}
+                          email={member.email}
+                        />
+                        <p className="max-w-48 break-words text-cream normal-case">
+                          {member.fullName ?? member.email}
+                        </p>
+                        <Link href="/profile" className="link-underline block py-1 text-cream">
+                          Profile
+                        </Link>
+                        <form action={signOutAction}>
+                          <button
+                            type="submit"
+                            className="link-underline block py-1 uppercase text-cream"
+                          >
+                            Sign out
+                          </button>
+                        </form>
+                      </div>
+                    ) : (
+                      <ul className="mt-3 flex flex-col items-center gap-2 text-small uppercase tracking-wide">
+                        {menuPortal.links.map((link) => (
+                          <li key={link.label}>
+                            <Link href={link.href} className="link-underline block py-1 text-cream">
+                              {link.label}
+                            </Link>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                   </li>
                 ) : null}
               </ul>

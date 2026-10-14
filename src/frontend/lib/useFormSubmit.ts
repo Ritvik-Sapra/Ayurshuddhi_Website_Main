@@ -20,6 +20,7 @@ const MESSAGES = {
 export function useFormSubmit<T extends FieldValues>(
   endpoint: string,
   setError: UseFormSetError<T>,
+  handlers: { onUnauthorized?: () => void; onProfileIncomplete?: () => void } = {},
 ) {
   const [status, setStatus] = useState<"idle" | "sent">("idle");
   const [serverError, setServerError] = useState<string | null>(null);
@@ -39,6 +40,19 @@ export function useFormSubmit<T extends FieldValues>(
       const result = (await response.json().catch(() => null)) as FormResult | null;
       if (result?.ok) {
         setStatus("sent");
+        return;
+      }
+      if (response.status === 401 && handlers.onUnauthorized) {
+        handlers.onUnauthorized();
+        return;
+      }
+      if (
+        response.status === 403 &&
+        !result?.ok &&
+        result?.code === "profile_incomplete" &&
+        handlers.onProfileIncomplete
+      ) {
+        handlers.onProfileIncomplete();
         return;
       }
       for (const [field, messages] of Object.entries(result?.fieldErrors ?? {})) {

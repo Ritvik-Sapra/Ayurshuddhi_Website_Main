@@ -4,6 +4,7 @@ import { SignInForm } from "@/frontend/components/forms/SignInForm";
 import { AccountShell } from "@/frontend/components/layout/AccountShell";
 import { GlassCard } from "@/frontend/components/ui/GlassCard";
 import { getSignInPage } from "@/frontend/content";
+import { safeNextPath } from "@/shared/safeNextPath";
 
 export const metadata: Metadata = {
   title: "Log In",
@@ -14,8 +15,9 @@ export const metadata: Metadata = {
 };
 
 /** Sign In (Figma: Sign In, desktop 218:1639 / mobile 219:1581): one glass card centred over the photo. */
-export default async function LoginPage() {
-  const page = await getSignInPage();
+export default async function LoginPage({ searchParams }: PageProps<"/login">) {
+  const [page, { error, next }] = await Promise.all([getSignInPage(), searchParams]);
+  const safeNext = safeNextPath(typeof next === "string" ? next : null);
   return (
     <AccountShell className="items-center px-6 py-16 lg:py-40">
       <GlassCard
@@ -28,7 +30,7 @@ export default async function LoginPage() {
           {page.title}
         </h1>
         <p className="text-body">{page.intro}</p>
-        <SignInForm copy={page.form} />
+        <SignInForm copy={page.form} next={safeNext} authFailed={error === "auth"} />
         <AuthSwitch
           prompt={page.switchPrompt.prompt}
           href={page.switchPrompt.href}

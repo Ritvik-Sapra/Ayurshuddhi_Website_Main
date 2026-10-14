@@ -1,4 +1,4 @@
-import { pgTable, index, foreignKey, check, uuid, timestamp, text, jsonb, boolean, unique, bigint, pgPolicy, integer, smallint, time, date, primaryKey, pgEnum } from "drizzle-orm/pg-core"
+import { pgTable, index, foreignKey, check, uuid, timestamp, text, jsonb, boolean, unique, bigint, pgPolicy, integer, smallint, time, date, primaryKey, pgEnum, uniqueIndex } from "drizzle-orm/pg-core"
 import { sql } from "drizzle-orm"
 
 export const bookingStatus = pgEnum("booking_status", ['pending_payment', 'confirmed', 'cancelled', 'completed', 'no_show'])
@@ -396,4 +396,39 @@ export const practitionerServices = pgTable("practitioner_services", {
 	}).onDelete("cascade"),
 	primaryKey({ columns: [table.practitionerId, table.serviceId], name: "practitioner_services_pkey" }),
 	pgPolicy("practitioner_services_public_read", { as: "permissive", for: "select", to: ["public"], using: sql`true` }),
+]);
+// Added by hand to match the table created in Supabase SQL (no drizzle-kit). A booking REQUEST:
+// the clinic confirms it by phone or email; one open (new/contacted) request per user, service and date.
+export const bookingRequests = pgTable("booking_requests", {
+	id: uuid().defaultRandom().primaryKey().notNull(),
+	reference: text().notNull().default(sql`upper(substr(replace((gen_random_uuid())::text, '-'::text, ''::text), 1, 8))`),
+	userId: uuid("user_id").notNull(),
+	serviceSlug: text("service_slug").notNull(),
+	preferredDate: date("preferred_date", { mode: 'string' }).notNull(),
+	timeWindow: text("time_window").$type<'morning' | 'afternoon' | 'evening' | 'any'>().notNull(),
+	consultationType: consultationType("consultation_type").notNull(),
+	contactName: text("contact_name").notNull(),
+	contactPhone: text("contact_phone").notNull(),
+	contactEmail: text("contact_email").notNull(),
+	notes: text(),
+	status: text().$type<'new' | 'contacted' | 'confirmed' | 'cancelled' | 'completed'>().default('new').notNull(),
+	clinicNotes: text("clinic_notes"),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	index("idx_booking_requests_user").using("btree", table.userId.asc().nullsLast().op("uuid_ops"), table.createdAt.desc().nullsFirst().op("timestamptz_ops")),
+	index("idx_booking_requests_queue").using("btree", table.status.asc().nullsLast().op("text_ops"), table.createdAt.desc().nullsFirst().op("timestamptz_ops")),
+	uniqueIndex("uq_booking_requests_open").using("btree", table.userId.asc().nullsLast().op("uuid_ops"), table.serviceSlug.asc().nullsLast().op("text_ops"), table.preferredDate.asc().nullsLast().op("date_ops")).where(sql`(status = ANY (ARRAY['new'::text, 'contacted'::text]))`),
+	foreignKey({
+			columns: [table.userId],
+			foreignColumns: [profiles.id],
+			name: "booking_requests_user_id_fkey"
+		}).onDelete("cascade"),
+	unique("booking_requests_reference_key").on(table.reference),
+	pgPolicy("booking_requests_select_own", { as: "permissive", for: "select", to: ["public"], using: sql`(( SELECT auth.uid() AS uid) = user_id)` }),
+	check("booking_requests_contact_name_check", sql`(char_length(contact_name) >= 2) AND (char_length(contact_name) <= 80)`),
+	check("booking_requests_contact_phone_check", sql`contact_phone ~ '^\\+91[6-9][0-9]{9}$'::text`),
+	check("booking_requests_notes_check", sql`char_length(notes) <= 500`),
+	check("booking_requests_status_check", sql`status = ANY (ARRAY['new'::text, 'contacted'::text, 'confirmed'::text, 'cancelled'::text, 'completed'::text])`),
+	check("booking_requests_time_window_check", sql`time_window = ANY (ARRAY['morning'::text, 'afternoon'::text, 'evening'::text, 'any'::text])`),
 ]);

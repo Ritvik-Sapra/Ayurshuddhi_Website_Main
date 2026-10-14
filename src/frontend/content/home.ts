@@ -11,7 +11,7 @@ export const home = {
   subhead: "Ayurvedic consultations and therapies, booked online.",
   cta: {
     label: "Book Now",
-    href: "/ayurveda#book",
+    href: "/book",
   },
   hero: {
     /**

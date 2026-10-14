@@ -12,13 +12,6 @@ export const signUpPage = {
   form: {
     eyebrow: "User Portal",
     title: "Create your account",
-    fields: {
-      fullName: { label: "Full Name", placeholder: "Your full name" },
-      phone: { label: "Phone", placeholder: "+91 98765 43210" },
-      email: { label: "Email", placeholder: "you@example.com" },
-      password: { label: "Password", placeholder: "At least 8 characters" },
-      confirmPassword: { label: "Confirm Password", placeholder: "Re-enter your password" },
-    },
     terms: {
       before: "I agree to the ",
       termsLabel: "Terms of Service",
@@ -28,7 +21,30 @@ export const signUpPage = {
       privacyHref: "/privacy-policy",
       after: ".",
     },
+    fields: {
+      fullName: { label: "Full Name", placeholder: "Your full name" },
+      phone: { label: "Phone", placeholder: "+91 98765 43210" },
+      email: { label: "Email", placeholder: "you@example.com" },
+      password: { label: "Password", placeholder: "At least 8 characters" },
+    },
     submit: "Create Account",
+    submitting: "Creating account…",
+    dividerLabel: "or",
+    checkEmail: {
+      title: "Check your email",
+      body: "We've sent you a link to confirm your address. Open it to finish creating your account.",
+    },
+    complete: {
+      eyebrow: "One last step",
+      title: "Finish your profile",
+      intro:
+        "Add your phone number so we can reach you about your consultations, and agree to our terms to finish creating your account.",
+      emailNote: "From your Google account",
+      submit: "Save and continue",
+      submitting: "Saving…",
+    },
+    googleLabel: "Continue with Google",
+    authErrorMessage: "We couldn't sign you in. Please try again.",
     switch: {
       prompt: "Already have an account?",
       label: "Log in",

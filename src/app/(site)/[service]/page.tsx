@@ -1,16 +1,17 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getServiceDetail } from "@/frontend/content";
-import { bookingImageSrc, serviceSlugs, serviceStripSrc } from "@/frontend/content/services";
-import { BookingSection } from "@/frontend/components/sections/service/BookingSection";
+import { bookingImageSrc, serviceStripSrc } from "@/frontend/content/services";
+import { SERVICE_SLUGS } from "@/shared/services";
+import { BookingStarter } from "@/frontend/components/sections/service/BookingStarter";
 import { ServiceFaq } from "@/frontend/components/sections/service/ServiceFaq";
 import { ServiceIntro } from "@/frontend/components/sections/service/ServiceIntro";
 
-// Only the services in content/services.ts exist; anything else is a 404.
+// Only the services in src/shared/services.ts exist; anything else is a 404.
 export const dynamicParams = false;
 
 export function generateStaticParams() {
-  return serviceSlugs.map((service) => ({ service }));
+  return SERVICE_SLUGS.map((service) => ({ service }));
 }
 
 export async function generateMetadata({ params }: PageProps<"/[service]">): Promise<Metadata> {
@@ -39,7 +40,7 @@ export default async function ServicePage({ params }: PageProps<"/[service]">) {
         imageLabel={`Herbs, oils and a mortar and pestle for ${detail.title}`}
       />
       <ServiceFaq items={detail.faq} />
-      <BookingSection
+      <BookingStarter
         service={detail.slug}
         imageLabel={`${detail.title} consultation room`}
         imageSrc={bookingImageSrc}

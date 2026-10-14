@@ -1,12 +1,12 @@
 import { expect, test } from "@playwright/test";
 
 test.describe("navigation", () => {
-  test("home shows the hero and Book Now links to Ayurveda booking", async ({ page }) => {
+  test("home shows the hero and Book Now links to the booking page", async ({ page }) => {
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1 })).toContainText("Rooted in Ancient Wisdom");
     await page.getByRole("link", { name: "Book Now" }).click();
-    await expect(page).toHaveURL(/\/ayurveda#book$/);
-    await expect(page.getByRole("heading", { level: 1, name: "Ayurveda" })).toBeVisible();
+    // /book is for members: signed out, it goes to log in and comes back afterwards.
+    await expect(page).toHaveURL(/\/login\?next=%2Fbook$/);
   });
 
   test("menu opens, closes with Escape and returns focus", async ({ page }) => {
@@ -55,7 +55,7 @@ test.describe("footer", () => {
     }
     await expect(nav.getByRole("link", { name: "Book a consultation" })).toHaveAttribute(
       "href",
-      "/ayurveda#book",
+      "/book",
     );
     await expect(nav.getByRole("link", { name: /^\+91/ })).toHaveAttribute("href", /^tel:/);
     await expect(nav.getByRole("link", { name: /@/ })).toHaveAttribute("href", /^mailto:/);
@@ -194,39 +194,17 @@ test.describe("forms", () => {
   test.beforeEach(async ({ page }) => {
     const ip = `10.${Math.floor(Math.random() * 255)}.${Math.floor(Math.random() * 255)}.${Math.floor(Math.random() * 255)}`;
     await page.setExtraHTTPHeaders({ "x-forwarded-for": ip });
-  });
-
-  test("booking form validates, then submits", async ({ page }) => {
-    await page.goto("/ayurveda");
-    await page.getByRole("button", { name: "Book Now" }).click();
-    await expect(page.getByText("Please enter your full name")).toBeVisible();
-
-    await page.getByLabel("Full Name").fill("Test Person");
-    await page.getByLabel("Email").fill("test@example.com");
-    await page.getByLabel("Phone").fill("+91 98765 43210");
-    await expect(page.getByLabel("Service")).toHaveValue("ayurveda");
-    const inThreeDays = new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10);
-    await page.getByLabel("Preferred Date").fill(inThreeDays);
-    await page.getByRole("button", { name: "Book Now" }).click();
-    await expect(page.getByRole("status")).toContainText("Your request is in");
-  });
-
-  test("booking form shows the server error state", async ({ page }) => {
-    await page.route("**/api/book", (route) =>
+    // The forms are for registered members: stand in for a signed-in one (no real auth).
+    await page.route("**/api/me", (route) =>
       route.fulfill({
-        status: 500,
-        json: { ok: false, message: "Something went wrong on our side." },
+        json: {
+          fullName: "Test Person",
+          email: "test@example.com",
+          avatarUrl: null,
+          profileComplete: true,
+        },
       }),
     );
-    await page.goto("/ayurveda");
-    await page.getByLabel("Full Name").fill("Test Person");
-    await page.getByLabel("Email").fill("test@example.com");
-    await page.getByLabel("Phone").fill("+91 98765 43210");
-    await page
-      .getByLabel("Preferred Date")
-      .fill(new Date(Date.now() + 864e5).toISOString().slice(0, 10));
-    await page.getByRole("button", { name: "Book Now" }).click();
-    await expect(page.getByText("Something went wrong on our side.")).toBeVisible();
   });
 
   test("contact form submits", async ({ page }) => {

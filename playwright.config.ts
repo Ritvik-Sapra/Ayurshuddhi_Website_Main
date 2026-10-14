@@ -19,10 +19,24 @@ export default defineConfig({
     { name: "mobile", use: { ...devices["Pixel 7"], viewport: { width: 390, height: 844 } } },
   ],
   // Tests run against the production build.
-  webServer: {
-    command: `npm run build && npm run start -- -p ${PORT}`,
-    url: `http://localhost:${PORT}`,
-    reuseExistingServer: !process.env.CI,
-    timeout: 300_000,
-  },
+  // Nothing reaches the real project: Supabase Auth is a local mock (tests/e2e/support), and the
+  // database URL points at a closed port. These override .env.local for the build and server.
+  webServer: [
+    {
+      command: "node tests/e2e/support/mock-supabase.mjs",
+      url: "http://localhost:54329/health",
+      reuseExistingServer: !process.env.CI,
+    },
+    {
+      env: {
+        NEXT_PUBLIC_SUPABASE_URL: "http://localhost:54329",
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: "sb_publishable_test",
+        DATABASE_URL: "postgres://e2e:e2e@127.0.0.1:1/e2e",
+      },
+      command: `npm run build && npm run start -- -p ${PORT}`,
+      url: `http://localhost:${PORT}`,
+      reuseExistingServer: !process.env.CI,
+      timeout: 300_000,
+    },
+  ],
 });
