@@ -3,7 +3,8 @@ import { addDays, clinicToday } from "../../src/shared/dates";
 import { bookingDateRange, bookingRequestSchema } from "../../src/shared/schemas/bookingRequest";
 import { normaliseIndianMobile } from "../../src/shared/schemas/phone";
 import { SERVICES } from "../../src/shared/services";
-import { signInAsMember } from "./support/session";
+import { seedMember } from "./support/db";
+import { newTestUser, signIn, type TestUser } from "./support/session";
 
 // The server's Supabase Auth is the local mock (tests/e2e/support/mock-supabase.mjs) and its
 // database is unreachable, so these tests never touch the real project. POST /api/book is mocked
@@ -19,6 +20,7 @@ test.beforeEach(async ({ page }) => {
         email: "member@example.com",
         avatarUrl: null,
         profileComplete: true,
+        hasConsent: true,
       },
     }),
   );
@@ -72,8 +74,12 @@ test.describe("/book signed out", () => {
 });
 
 test.describe("/book signed in", () => {
+  let user: TestUser;
   test.beforeEach(async ({ context, baseURL }) => {
-    await signInAsMember(context, baseURL!);
+    // A member who can book: complete profile and current consent (in the test database).
+    user = newTestUser();
+    await seedMember(user);
+    await signIn(context, baseURL!, user);
   });
 
   async function open(page: Page, query = "") {
@@ -90,7 +96,7 @@ test.describe("/book signed in", () => {
     await expect(page.getByLabel("Preferred date")).toHaveValue(date);
     await expect(page.getByLabel("Full Name")).toHaveValue("Test Member");
     const email = page.getByLabel("Email");
-    await expect(email).toHaveValue("member@example.com");
+    await expect(email).toHaveValue(user.email);
     await expect(email).toHaveAttribute("readonly", "");
     await expect(page.getByRole("radio", { name: "No preference" })).toBeChecked();
     await expect(page.getByRole("radio", { name: "In person" })).toBeChecked();
@@ -109,6 +115,8 @@ test.describe("/book signed in", () => {
       return route.fulfill({ json: { ok: true, reference: "AB12CD34" } });
     });
     await open(page, "?service=panchakarma");
+    // The seeded profile prefills the phone; clear it to see the validation.
+    await page.getByLabel("Mobile number").fill("");
     await page.getByRole("button", { name: "Send request" }).click();
     await expect(page.getByText("Please choose a preferred date")).toBeVisible();
     await expect(page.getByText("Please enter a 10-digit Indian mobile number")).toBeVisible();
@@ -262,7 +270,9 @@ test.describe("service page booking card", () => {
     context,
     baseURL,
   }) => {
-    await signInAsMember(context, baseURL!);
+    const user = newTestUser();
+    await seedMember(user);
+    await signIn(context, baseURL!, user);
     await page.goto("/agni-karma");
     const chosen = addDays(clinicToday(), 5);
     await page.locator("main #book").getByLabel("Preferred date").fill(chosen);

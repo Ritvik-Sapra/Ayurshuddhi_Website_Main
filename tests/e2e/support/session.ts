@@ -1,24 +1,38 @@
 import type { BrowserContext } from "@playwright/test";
+import { randomUUID } from "node:crypto";
+import { fakeAccessToken } from "./ids.mjs";
 
-/** Must match the user in mock-supabase.mjs and the URL the web server is given in playwright.config.ts. */
+/** Must match the URL the web server is given in playwright.config.ts. */
 export const MOCK_SUPABASE_URL = "http://localhost:54329";
-const TEST_USER_ID = "00000000-0000-4000-8000-000000000001";
+
+export type TestUser = {
+  id: string;
+  email: string;
+  fullName?: string;
+  provider?: "email" | "google";
+};
 
 const base64url = (value: string) => Buffer.from(value).toString("base64url");
 
+/** A new user for one test, so tests never share rows in the test database. */
+export function newTestUser(overrides: Partial<TestUser> = {}): TestUser {
+  const id = randomUUID();
+  return {
+    id,
+    email: `member-${id.slice(0, 8)}@example.com`,
+    fullName: "Test Member",
+    ...overrides,
+  };
+}
+
 /**
- * Signs the browser in as the mock member: writes the @supabase/ssr session cookie the server
- * reads. The token is a fake JWT that only tests/e2e/support/mock-supabase.mjs accepts.
+ * Signs the browser in as `user`: writes the @supabase/ssr session cookie the server reads. The
+ * token is a fake JWT that only tests/e2e/support/mock-supabase.mjs accepts.
  */
-export async function signInAsMember(context: BrowserContext, baseURL: string) {
+export async function signIn(context: BrowserContext, baseURL: string, user: TestUser) {
   const expiresAt = Math.floor(Date.now() / 1000) + 3600;
-  const accessToken = [
-    base64url(JSON.stringify({ alg: "HS256", typ: "JWT" })),
-    base64url(
-      JSON.stringify({ sub: TEST_USER_ID, exp: expiresAt, aud: "authenticated", e2e: true }),
-    ),
-    "e2e-signature",
-  ].join(".");
+  const userMetadata = user.fullName ? { full_name: user.fullName } : {};
+  const accessToken = fakeAccessToken(user);
   const session = {
     access_token: accessToken,
     token_type: "bearer",
@@ -26,11 +40,11 @@ export async function signInAsMember(context: BrowserContext, baseURL: string) {
     expires_at: expiresAt,
     refresh_token: "e2e-refresh-token",
     user: {
-      id: TEST_USER_ID,
+      id: user.id,
       aud: "authenticated",
-      email: "member@example.com",
-      user_metadata: { full_name: "Test Member" },
-      app_metadata: { provider: "email" },
+      email: user.email,
+      user_metadata: userMetadata,
+      app_metadata: { provider: user.provider ?? "email" },
       created_at: "2026-01-01T00:00:00Z",
     },
   };

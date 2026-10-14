@@ -1,10 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { safeNextPath } from "../../src/shared/safeNextPath";
-import { completeProfileSchema } from "../../src/shared/schemas/completeProfile";
-import { signUpSchema } from "../../src/shared/schemas/signup";
 
-// The web server runs with a dummy Supabase URL (see playwright.config.ts), and every browser
-// request to Supabase Auth is fulfilled here, so nothing in this file reaches a real project.
+// The web server talks to a local Supabase Auth mock (see playwright.config.ts), and every
+// browser request to Supabase Auth is fulfilled here, so nothing in this file reaches a real project.
 test.beforeEach(async ({ page }) => {
   await page.route("**/auth/v1/**", (route) =>
     route.fulfill({ status: 400, json: { code: 400, error_code: "unexpected", msg: "mocked" } }),
@@ -16,6 +14,7 @@ const member = {
   email: "priya@example.com",
   avatarUrl: null,
   profileComplete: true,
+  hasConsent: true,
 };
 
 /** Stands in for GET /api/me: a signed-in member, or null for logged out (401). */
@@ -155,43 +154,6 @@ test.describe("contact gate", () => {
 });
 
 test.describe("sign up", () => {
-  test("email sign-up sends the name and phone as metadata, then asks to confirm", async ({
-    page,
-  }) => {
-    await mockMe(page, null);
-    let body: {
-      email?: string;
-      data?: { full_name?: string; phone?: string; terms_accepted_at?: string };
-    } = {};
-    await page.route("**/auth/v1/signup**", (route) => {
-      body = route.request().postDataJSON();
-      return route.fulfill({
-        json: {
-          id: "00000000-0000-0000-0000-000000000000",
-          aud: "authenticated",
-          email: "test@example.com",
-          user_metadata: {},
-          app_metadata: {},
-          created_at: "2026-01-01T00:00:00Z",
-        },
-      });
-    });
-    await page.goto("/signup");
-    await page.getByRole("button", { name: "Create Account" }).click();
-    await expect(page.getByText("Please accept the Terms of Service")).toBeVisible();
-    await page.getByLabel("Full Name").fill("Test Person");
-    await page.getByLabel("Phone").fill("+91 98765 43210");
-    await page.getByLabel("Email").fill("test@example.com");
-    await page.getByLabel("Password").fill("a-long-password");
-    await page.getByLabel(/I agree to the/).check();
-    await page.getByRole("button", { name: "Create Account" }).click();
-    await expect(page.getByText("Check your email")).toBeVisible();
-    expect(body.email).toBe("test@example.com");
-    expect(body.data).toMatchObject({ full_name: "Test Person", phone: "+91 98765 43210" });
-    // The ticked terms box is recorded, so the profile can carry the agreement time.
-    expect(Number.isNaN(Date.parse(body.data?.terms_accepted_at ?? ""))).toBe(false);
-  });
-
   test("finishing a profile needs a session", async ({ page }) => {
     await page.goto("/signup?complete=1&next=/ayurveda");
     await expect(page).toHaveURL(/\/login\?next=%2Fayurveda$/);
@@ -222,24 +184,4 @@ test.describe("back button", () => {
       await expect(page).toHaveURL(/\/$/);
     });
   }
-});
-
-test.describe("terms agreement", () => {
-  const profile = { fullName: "Test Person", phone: "+91 98765 43210" };
-
-  test("finishing a Google sign-up requires agreeing to the terms", () => {
-    const refused = completeProfileSchema.safeParse({ ...profile, terms: false });
-    expect(refused.success).toBe(false);
-    expect(refused.error?.flatten().fieldErrors.terms).toEqual([
-      "Please accept the Terms of Service and Privacy Policy",
-    ]);
-    expect(completeProfileSchema.safeParse(profile).success).toBe(false);
-    expect(completeProfileSchema.safeParse({ ...profile, terms: true }).success).toBe(true);
-  });
-
-  test("email sign-up requires it too", () => {
-    const account = { ...profile, email: "test@example.com", password: "a-long-password" };
-    expect(signUpSchema.safeParse({ ...account, terms: false }).success).toBe(false);
-    expect(signUpSchema.safeParse({ ...account, terms: true }).success).toBe(true);
-  });
 });

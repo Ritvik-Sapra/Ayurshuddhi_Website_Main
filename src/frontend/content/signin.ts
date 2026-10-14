@@ -8,8 +8,7 @@ export const signInPage = {
     passwordLabel: "Password",
     passwordPlaceholder: "••••••••",
     forgotLabel: "Forgot password?",
-    /** No reset page yet, so this points at the shared placeholder. */
-    forgotHref: "/maintenance",
+    forgotHref: "/forgot-password",
     submitLabel: "Log In",
     submittingLabel: "Logging in…",
     googleLabel: "Continue with Google",

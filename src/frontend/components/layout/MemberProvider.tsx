@@ -15,7 +15,10 @@ export type Member = {
   fullName: string | null;
   email: string | null;
   avatarUrl: string | null;
+  /** Name and phone are set. */
   profileComplete: boolean;
+  /** Has accepted the current Terms & Conditions and Privacy Policy. */
+  hasConsent: boolean;
 };
 
 type MemberState = { member: Member | null; loading: boolean };

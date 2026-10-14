@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { getBookingPrefill } from "@/backend/services/profile";
+import { getCurrentMember, isUsable } from "@/backend/services/profile";
 import { BookRequestForm } from "@/frontend/components/forms/BookRequestForm";
 import { AccountShell } from "@/frontend/components/layout/AccountShell";
 import { GlassCard } from "@/frontend/components/ui/GlassCard";
@@ -35,10 +35,10 @@ export default async function BookPage({ searchParams }: PageProps<"/book">) {
   if (date) query.set("date", date);
   const here = encodeURIComponent(query.size ? `/book?${query}` : "/book");
 
-  const member = await getBookingPrefill();
+  const member = await getCurrentMember();
   if (!member) redirect(`/login?next=${here}`);
-  // Not agreed to the terms yet (a Google sign-up that skipped the last step): finish that first.
-  if (member.termsAccepted === false) redirect(`/signup?complete=1&next=${here}`);
+  // Profile incomplete or consent missing, withdrawn or for an older version: sort that out first.
+  if (!isUsable(member)) redirect(`/signup?complete=1&next=${here}`);
 
   const content = await getBookPage();
   const dateRange = bookingDateRange();

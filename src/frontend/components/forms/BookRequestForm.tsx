@@ -84,7 +84,10 @@ export function BookRequestForm({ content, defaults, email, dateRange }: BookReq
         router.push(`/login?next=${encodeURIComponent(here)}`);
         return;
       }
-      if (response.status === 403 && result?.code === "profile_incomplete") {
+      if (
+        response.status === 403 &&
+        (result?.code === "profile_incomplete" || result?.code === "consent_required")
+      ) {
         router.push(`/signup?complete=1&next=${encodeURIComponent(here)}`);
         return;
       }

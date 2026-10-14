@@ -1,5 +1,6 @@
 import { addDays, clinicToday } from "../../src/shared/dates";
-import { signInAsMember } from "./support/session";
+import { seedMember } from "./support/db";
+import { newTestUser, signIn } from "./support/session";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 /**
@@ -461,14 +462,17 @@ test.describe("boundaries: forms under bad network conditions", () => {
           email: "test@example.com",
           avatarUrl: null,
           profileComplete: true,
+          hasConsent: true,
         },
       }),
     );
   });
 
-  /** Signs in as the mock member, opens /book and fills the fields that have no default. */
+  /** Signs in as a new member who can book, opens /book and fills the fields that have no default. */
   async function openFilledBooking(page: Page, baseURL: string | undefined) {
-    await signInAsMember(page.context(), baseURL!);
+    const user = newTestUser();
+    await seedMember(user);
+    await signIn(page.context(), baseURL!, user);
     await page.goto("/book");
     await page.getByLabel("Mobile number").fill("98765 43210");
     await page.getByLabel("Preferred date").fill(addDays(clinicToday(), 3));

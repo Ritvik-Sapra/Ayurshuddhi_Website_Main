@@ -1,4 +1,5 @@
 import "server-only";
+import type { MemberStatus } from "@/backend/services/profile";
 import type { FormResult } from "@/shared/schemas/result";
 
 export function json(body: FormResult, status = 200): Response {
@@ -17,4 +18,32 @@ export function catalogError(): Response {
     { error: "Could not load the catalog" },
     { status: 500, headers: { "Cache-Control": "no-store" } },
   );
+}
+
+/**
+ * 403 for a signed-in member who may not book or contact the clinic yet, or null when they may.
+ * Clients send the member to /signup?complete=1 for either code.
+ */
+export function memberAccessDenied(status: MemberStatus): Response | null {
+  if (!status.profileComplete) {
+    return json(
+      {
+        ok: false,
+        code: "profile_incomplete",
+        message: "Please add your name and phone number to your profile first.",
+      },
+      403,
+    );
+  }
+  if (!status.hasConsent) {
+    return json(
+      {
+        ok: false,
+        code: "consent_required",
+        message: "Please accept our Terms & Conditions and Privacy Policy to continue.",
+      },
+      403,
+    );
+  }
+  return null;
 }

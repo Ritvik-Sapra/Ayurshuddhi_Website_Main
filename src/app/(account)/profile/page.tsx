@@ -1,13 +1,20 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { signOutAction } from "@/backend/actions/auth";
+import { grantConsentAction, withdrawConsentAction } from "@/backend/actions/consent";
+import { getConsentHistory, isActiveConsent } from "@/backend/services/consent";
 import { getCurrentMember } from "@/backend/services/profile";
 import { getProfilePage } from "@/frontend/content";
 import type { ProfileData } from "@/frontend/content/profile";
+import {
+  ConsentSection,
+  type ConsentState,
+} from "@/frontend/components/sections/profile/ConsentSection";
 import { ProfileContent } from "@/frontend/components/sections/profile/ProfileContent";
 import { ProfileHero } from "@/frontend/components/sections/profile/ProfileHero";
 import { BackButton } from "@/frontend/components/ui/BackButton";
 import { MenuBotanicals } from "@/frontend/components/ui/MenuBotanicals";
+import { CLINIC_TIME_ZONE } from "@/shared/constants";
 
 export const metadata: Metadata = {
   title: "Your Profile",
@@ -24,11 +31,34 @@ function formatMemberSince(createdAt: string | null): string {
   return date.toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
 }
 
+/** "14 Oct 2026, 3:05 pm" in clinic time. */
+function formatWhen(iso: string): string {
+  return new Date(iso).toLocaleString("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: CLINIC_TIME_ZONE,
+  });
+}
+
 /** Profile page (Figma: Profile, desktop and mobile). The signed-in member's own row; bookings stay empty for now. */
 export default async function ProfilePage() {
   const [profilePage, member] = await Promise.all([getProfilePage(), getCurrentMember()]);
+  // Only a session is needed: a member who withdrew consent comes here to accept again.
   if (!member) redirect("/login?next=%2Fprofile");
-  if (!member.isComplete) redirect("/signup?complete=1&next=%2Fprofile");
+
+  // member.id comes from the verified session (getCurrentMember), never from the request.
+  const history = await getConsentHistory(member.id, 10);
+  const latest = history[0] ?? null;
+  const consentState: ConsentState = !latest
+    ? "none"
+    : isActiveConsent(latest)
+      ? "active"
+      : latest.action === "withdrawn"
+        ? "withdrawn"
+        : "outdated";
 
   const profile: ProfileData = {
     name: member.fullName ?? member.email ?? "",
@@ -52,7 +82,26 @@ export default async function ProfilePage() {
         name={profile.name}
         intro={profilePage.intro}
       />
-      <ProfileContent profile={profile} copy={profilePage} signOutAction={signOutAction} />
+      <ProfileContent
+        profile={profile}
+        copy={profilePage}
+        signOutAction={signOutAction}
+        consent={
+          <ConsentSection
+            state={consentState}
+            history={history.map((entry) => ({
+              date: formatWhen(entry.createdAt),
+              iso: new Date(entry.createdAt).toISOString(),
+              action: entry.action,
+              termsVersion: entry.termsVersion,
+              privacyVersion: entry.privacyVersion,
+            }))}
+            copy={profilePage.consent}
+            withdrawAction={withdrawConsentAction}
+            grantAction={grantConsentAction}
+          />
+        }
+      />
     </div>
   );
 }

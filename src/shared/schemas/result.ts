@@ -4,6 +4,8 @@ export type FormResult =
       ok: true;
       /** Booking requests: the reference the clinic quotes back. */
       reference?: string;
+      /** Email sign-up: confirmation link sent (or the neutral answer for a known address). */
+      checkEmail?: boolean;
     }
   | {
       ok: false;

@@ -49,7 +49,7 @@ export function useFormSubmit<T extends FieldValues>(
       if (
         response.status === 403 &&
         !result?.ok &&
-        result?.code === "profile_incomplete" &&
+        (result?.code === "profile_incomplete" || result?.code === "consent_required") &&
         handlers.onProfileIncomplete
       ) {
         handlers.onProfileIncomplete();

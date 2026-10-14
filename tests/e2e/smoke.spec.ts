@@ -64,7 +64,7 @@ test.describe("footer", () => {
       "href",
       "/privacy-policy",
     );
-    await expect(legal.getByRole("link", { name: "Terms of Service" })).toHaveAttribute(
+    await expect(legal.getByRole("link", { name: "Terms & Conditions" })).toHaveAttribute(
       "href",
       "/terms",
     );
@@ -202,6 +202,7 @@ test.describe("forms", () => {
           email: "test@example.com",
           avatarUrl: null,
           profileComplete: true,
+          hasConsent: true,
         },
       }),
     );

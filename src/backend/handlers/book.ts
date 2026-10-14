@@ -1,9 +1,10 @@
 import "server-only";
-import { and, count, eq, inArray, sql } from "drizzle-orm";
+import { and, count, eq, inArray } from "drizzle-orm";
 import { db } from "@/backend/db/client";
 import { dbErrorCode } from "@/backend/db/errors";
-import { bookingRequests, profiles } from "@/backend/db/schema";
-import { json } from "@/backend/handlers/http";
+import { bookingRequests } from "@/backend/db/schema";
+import { json, memberAccessDenied } from "@/backend/handlers/http";
+import { getMemberStatus } from "@/backend/services/profile";
 import { isRateLimited } from "@/backend/services/spam";
 import { createSupabaseServerClient } from "@/backend/supabase/server";
 import { bookingRequestSchema } from "@/shared/schemas/bookingRequest";
@@ -58,6 +59,9 @@ export async function handleBooking(request: Request): Promise<Response> {
   // Honeypot filled: look successful to the bot, store nothing.
   if (website) return json({ ok: true });
 
+  const denied = memberAccessDenied(await getMemberStatus(user.id));
+  if (denied) return denied;
+
   if (isRateLimited(`book:${user.id}`, BOOKING_LIMIT)) {
     return json(
       {
@@ -70,24 +74,6 @@ export async function handleBooking(request: Request): Promise<Response> {
   }
 
   try {
-    // Members agree to the terms when signing up (Google sign-ups on the complete-profile step).
-    const [profile] = await db
-      .select({ termsAcceptedAt: profiles.termsAcceptedAt })
-      .from(profiles)
-      .where(eq(profiles.id, user.id))
-      .limit(1);
-    if (!profile?.termsAcceptedAt) {
-      return json(
-        {
-          ok: false,
-          code: "profile_incomplete",
-          message:
-            "Please agree to our Terms of Service and Privacy Policy to request a consultation.",
-        },
-        403,
-      );
-    }
-
     const [open] = await db
       .select({ n: count() })
       .from(bookingRequests)
@@ -107,24 +93,6 @@ export async function handleBooking(request: Request): Promise<Response> {
         429,
       );
     }
-
-    // booking_requests.user_id references profiles. Fill name and phone only where they are
-    // still empty (the insert is a guard in case the row disappears in between).
-    await db
-      .insert(profiles)
-      .values({
-        id: user.id,
-        email: user.email,
-        fullName: booking.contactName,
-        phone: booking.contactPhone,
-      })
-      .onConflictDoUpdate({
-        target: profiles.id,
-        set: {
-          fullName: sql`coalesce(nullif(trim(${profiles.fullName}), ''), excluded.full_name)`,
-          phone: sql`coalesce(nullif(trim(${profiles.phone}), ''), excluded.phone)`,
-        },
-      });
 
     const [created] = await db
       .insert(bookingRequests)
