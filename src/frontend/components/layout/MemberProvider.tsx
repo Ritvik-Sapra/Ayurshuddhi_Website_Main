@@ -25,6 +25,13 @@ type MemberState = { member: Member | null; loading: boolean };
 
 const MemberContext = createContext<MemberState>({ member: null, loading: true });
 
+const MEMBER_CHANGED = "member:changed";
+
+/** Tells the provider the signed-in member's details changed (e.g. a new name): ask /api/me again. */
+export function notifyMemberChanged() {
+  window.dispatchEvent(new Event(MEMBER_CHANGED));
+}
+
 /** Pages where signing in or out changes who the visitor is: re-ask /api/me after landing on them. */
 const ACCOUNT_PATHS = new Set(["/login", "/signup", "/profile"]);
 
@@ -36,6 +43,13 @@ export function MemberProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [state, setState] = useState<MemberState>({ member: null, loading: true });
   const firstRun = useRef(true);
+  const [version, setVersion] = useState(0);
+
+  useEffect(() => {
+    const onChanged = () => setVersion((current) => current + 1);
+    window.addEventListener(MEMBER_CHANGED, onChanged);
+    return () => window.removeEventListener(MEMBER_CHANGED, onChanged);
+  }, []);
 
   useEffect(() => {
     if (!firstRun.current && !ACCOUNT_PATHS.has(pathname)) return;
@@ -52,7 +66,7 @@ export function MemberProvider({ children }: { children: ReactNode }) {
         if (!controller.signal.aborted) setState({ member: null, loading: false });
       });
     return () => controller.abort();
-  }, [pathname]);
+  }, [pathname, version]);
 
   const value = useMemo(() => state, [state]);
   return <MemberContext value={value}>{children}</MemberContext>;

@@ -13,7 +13,6 @@ export default function MaintenancePage() {
   return (
     <StatusScreen
       title="Under Maintenance"
-      // TODO(copy): confirm final wording
       message="This part of the site isn’t ready yet. Please check back soon."
     >
       <Link href="/" className={statusActionClass}>

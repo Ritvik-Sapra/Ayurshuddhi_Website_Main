@@ -31,6 +31,12 @@ const eslintConfig = defineConfig([
       "Shared code (schemas, constants) must stay free of frontend, backend and app imports.",
     ),
   },
+  {
+    // Mirror of the live tables, edited by hand to match the Supabase SQL: its policy callbacks
+    // take a `table` argument the code never uses.
+    files: ["src/backend/db/schema.ts"],
+    rules: { "@typescript-eslint/no-unused-vars": "off" },
+  },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:

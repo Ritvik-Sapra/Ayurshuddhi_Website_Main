@@ -1,18 +1,27 @@
+import { EditDetailsDialog } from "@/frontend/components/forms/EditDetailsDialog";
 import { Avatar } from "@/frontend/components/ui/Avatar";
-import { Button } from "@/frontend/components/ui/Button";
 import { inlineActionClass } from "@/frontend/components/sections/profile/InlineAction";
 import { ProfileCard } from "@/frontend/components/sections/profile/ProfileCard";
 import type { ProfileCopy, ProfileData } from "@/frontend/content/profile";
+import type { FormResult } from "@/shared/schemas/result";
 
 type ProfileDetailsCardProps = {
   profile: ProfileData;
   copy: ProfileCopy["details"];
-  /** Server Action that ends the session; passed in from the page so this layer never imports the backend. */
+  editCopy: ProfileCopy["edit"];
+  /** Server Actions, passed in from the page so this layer never imports the backend. */
   signOutAction: () => Promise<void>;
+  updateDetailsAction: (input: unknown) => Promise<FormResult>;
 };
 
 /** Figma: Your details. The member's contact details with Edit Details and Log out. */
-export function ProfileDetailsCard({ profile, copy, signOutAction }: ProfileDetailsCardProps) {
+export function ProfileDetailsCard({
+  profile,
+  copy,
+  editCopy,
+  signOutAction,
+  updateDetailsAction,
+}: ProfileDetailsCardProps) {
   const fields = [
     { label: copy.labels.name, value: profile.name },
     { label: copy.labels.email, value: profile.email },
@@ -36,8 +45,13 @@ export function ProfileDetailsCard({ profile, copy, signOutAction }: ProfileDeta
         ))}
       </dl>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-        {/* TODO(backend): open the edit-details flow once accounts exist; no destination yet. */}
-        <Button>{copy.editLabel}</Button>
+        <EditDetailsDialog
+          action={updateDetailsAction}
+          initial={{ fullName: profile.name, phone: profile.phone }}
+          email={profile.email}
+          triggerLabel={copy.editLabel}
+          copy={editCopy}
+        />
         <form action={signOutAction}>
           <button type="submit" className={inlineActionClass}>
             {copy.logOutLabel}

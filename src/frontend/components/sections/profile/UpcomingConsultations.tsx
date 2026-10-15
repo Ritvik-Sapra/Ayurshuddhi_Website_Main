@@ -9,6 +9,8 @@ type UpcomingConsultationsProps = {
   bookings: readonly UpcomingBooking[];
   copy: ProfileCopy["upcoming"];
   statusLabels: ProfileCopy["statusLabels"];
+  /** The bookings could not be loaded: say so instead of showing an empty list. */
+  unavailable: boolean;
 };
 
 /** Figma: Upcoming consultations. Booking rows with status and Reschedule, then Book a Consultation. */
@@ -16,10 +18,13 @@ export function UpcomingConsultations({
   bookings,
   copy,
   statusLabels,
+  unavailable,
 }: UpcomingConsultationsProps) {
   return (
     <ProfileCard id="profile-upcoming-heading" heading={copy.heading}>
-      {bookings.length > 0 ? (
+      {unavailable ? (
+        <p className="text-body">{copy.loadError}</p>
+      ) : bookings.length > 0 ? (
         <ul className="flex flex-col gap-6">
           {bookings.map((booking) => (
             <BookingRow

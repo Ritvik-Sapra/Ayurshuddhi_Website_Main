@@ -15,7 +15,6 @@ export default function PageError({
   return (
     <StatusScreen
       title="Something Went Wrong"
-      // TODO(copy): confirm final wording
       message="This page hit a problem while loading. Please try again."
     >
       <button type="button" className={statusActionClass} onClick={() => retry()}>

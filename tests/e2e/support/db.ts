@@ -75,3 +75,28 @@ export async function seedNotification(
     insert into notification_log (user_id, channel, template, status)
     values (${userId}, 'email', ${template}, ${status})`;
 }
+
+type SeedBooking = {
+  serviceSlug?: string;
+  preferredDate: string;
+  timeWindow?: "morning" | "afternoon" | "evening" | "any";
+  consultationType?: "in_person" | "online_video";
+  status?: "new" | "contacted" | "confirmed" | "cancelled" | "completed";
+  notes?: string | null;
+  clinicNotes?: string | null;
+};
+
+/** Puts a booking request in the test database for `userId`; returns its reference. */
+export async function seedBooking(userId: string, booking: SeedBooking) {
+  const [row] = await sql<{ reference: string }[]>`
+    insert into booking_requests
+      (user_id, service_slug, preferred_date, time_window, consultation_type,
+       contact_name, contact_phone, contact_email, notes, status, clinic_notes)
+    values
+      (${userId}, ${booking.serviceSlug ?? "ayurveda"}, ${booking.preferredDate},
+       ${booking.timeWindow ?? "morning"}, ${booking.consultationType ?? "in_person"},
+       'Test Member', '+919876543210', 'member@example.com',
+       ${booking.notes ?? null}, ${booking.status ?? "new"}, ${booking.clinicNotes ?? null})
+    returning reference`;
+  return row.reference;
+}

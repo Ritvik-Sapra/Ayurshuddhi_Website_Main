@@ -1,18 +1,23 @@
 import { BookingRow } from "@/frontend/components/cards/BookingRow";
-import { InlineActionButton } from "@/frontend/components/sections/profile/InlineAction";
 import { ProfileCard } from "@/frontend/components/sections/profile/ProfileCard";
+import { VisitNotes } from "@/frontend/components/sections/profile/VisitNotes";
 import type { PastVisit, ProfileCopy } from "@/frontend/content/profile";
 
 type PastVisitsProps = {
   visits: readonly PastVisit[];
   copy: ProfileCopy["past"];
+  notesCopy: ProfileCopy["visitNotes"];
+  /** The bookings could not be loaded: say so instead of showing an empty list. */
+  unavailable: boolean;
 };
 
 /** Figma: Past visits. Completed visits with a View notes action. */
-export function PastVisits({ visits, copy }: PastVisitsProps) {
+export function PastVisits({ visits, copy, notesCopy, unavailable }: PastVisitsProps) {
   return (
     <ProfileCard id="profile-past-heading" heading={copy.heading}>
-      {visits.length > 0 ? (
+      {unavailable ? (
+        <p className="text-body">{copy.loadError}</p>
+      ) : visits.length > 0 ? (
         <ul className="flex flex-col gap-6">
           {visits.map((visit) => (
             <BookingRow
@@ -20,12 +25,7 @@ export function PastVisits({ visits, copy }: PastVisitsProps) {
               title={visit.title}
               meta={`${visit.date} · ${copy.completedLabel}`}
               actions={
-                /* TODO(backend): open the visit notes once they exist; no destination yet. */
-                <InlineActionButton
-                  aria-label={`${copy.viewNotesLabel}: ${visit.title}, ${visit.date}`}
-                >
-                  {copy.viewNotesLabel}
-                </InlineActionButton>
+                <VisitNotes visit={visit} copy={notesCopy} triggerLabel={copy.viewNotesLabel} />
               }
             />
           ))}

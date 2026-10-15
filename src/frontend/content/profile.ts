@@ -1,3 +1,5 @@
+import type { ConsultationType, TimeWindow } from "@/shared/schemas/bookingRequest";
+
 export const profilePage = {
   eyebrow: "User Portal",
   welcome: "Welcome back,",
@@ -13,23 +15,63 @@ export const profilePage = {
     editLabel: "Edit Details",
     logOutLabel: "Log out",
   },
+  edit: {
+    title: "Edit your details",
+    intro: "Your email is your sign-in, so it can't be changed here.",
+    emailLabel: "Email",
+    nameLabel: "Full Name",
+    namePlaceholder: "Your full name",
+    phoneLabel: "Phone",
+    phonePlaceholder: "+91 98765 43210",
+    saveLabel: "Save changes",
+    savingLabel: "Saving…",
+    cancelLabel: "Cancel",
+    errorMessage: "We couldn't save your details. Please try again.",
+  },
   upcoming: {
     heading: "Upcoming consultations",
     rescheduleLabel: "Reschedule",
     bookLabel: "Book a Consultation",
-    // TODO(copy): shown when there are no upcoming bookings
-    emptyMessage: "You have no upcoming consultations.",
+    emptyMessage: "You have no upcoming consultations. Request one whenever you're ready.",
+    loadError: "We couldn't load your consultations. Please refresh the page to try again.",
   },
   past: {
     heading: "Past visits",
     completedLabel: "Completed",
     viewNotesLabel: "View notes",
-    // TODO(copy): shown when there are no past visits
     emptyMessage: "Your completed visits will appear here.",
+    loadError: "We couldn't load your visits. Please refresh the page to try again.",
+  },
+  visitNotes: {
+    title: "Visit notes",
+    detailLabels: {
+      date: "Date",
+      reference: "Reference",
+      timeOfDay: "Time of day",
+      consultation: "Consultation",
+    },
+    yourNotesHeading: "Your notes",
+    noNotes: "No notes were added to this visit.",
+    closeLabel: "Close",
   },
   statusLabels: {
     confirmed: "Confirmed",
     pending: "Pending",
+  },
+  /** How a booking request's time of day and consultation type read on a row. */
+  bookingLabels: {
+    timeWindows: {
+      morning: "Morning",
+      afternoon: "Afternoon",
+      evening: "Evening",
+      any: "Any time",
+    } satisfies Record<TimeWindow, string>,
+    consultationTypes: {
+      in_person: "In clinic",
+      online_video: "Online",
+    } satisfies Record<ConsultationType, string>,
+    /** Used when a request names a service that is no longer listed. */
+    fallbackTitle: "Consultation",
   },
   consent: {
     heading: "Your consent",
@@ -72,10 +114,20 @@ export type UpcomingBooking = {
   title: string;
   /** Display-ready, e.g. "15 Oct 2026". */
   date: string;
-  /** Display-ready, e.g. "11:00 AM". */
+  /** The time of day the member asked for, e.g. "Morning"; the clinic confirms the exact time. */
   time: string;
+  /** "In clinic" or "Online". */
   location: string;
   status: BookingStatus;
+};
+
+/** What the "View notes" dialog shows for a completed visit. */
+export type VisitDetails = {
+  reference: string;
+  timeOfDay: string;
+  consultation: string;
+  /** What the member wrote in their request, or null when they wrote nothing. */
+  notes: string | null;
 };
 
 export type PastVisit = {
@@ -83,6 +135,7 @@ export type PastVisit = {
   title: string;
   /** Display-ready, e.g. "12 Sep 2026". */
   date: string;
+  details: VisitDetails;
 };
 
 export type ProfileData = {
@@ -95,4 +148,6 @@ export type ProfileData = {
   memberSince: string;
   upcoming: readonly UpcomingBooking[];
   past: readonly PastVisit[];
+  /** The bookings could not be loaded: show a notice instead of an empty list. */
+  bookingsUnavailable: boolean;
 };

@@ -19,13 +19,17 @@ npm run dev          # http://localhost:3000
 | `npm run format` | Prettier |
 | `npm run test:e2e` | Builds the site and runs the Playwright tests (navigation, forms, reduced motion, axe accessibility checks). First time: `npx playwright install chromium` |
 
-Copy `.env.example` to `.env.local` to configure email, spam protection and lead storage. Every key is optional.
+Copy `.env.example` to `.env.local` and fill it in. `DATABASE_URL`, `RESEND_API_KEY` and the `NEXT_PUBLIC_SUPABASE_*` keys are required; every other key is optional (its service logs instead of acting until the key is set).
 
 ## Routes
 
-`/` · `/ayurveda` · `/panchakarma` (one `[service]` template) · `/services` · `/about` · `/blogs` · `/blogs/dinacharya-daily-routine` · `/contact` · `/privacy-policy` · `/terms` · 404 page
+Site: `/` · `/ayurveda` · `/panchakarma` (one `[service]` template) · `/services` · `/about` · `/blogs` · `/blogs/dinacharya-daily-routine` · `/contact` · `/privacy-policy` · `/terms` · 404 page
 
-API: `POST /api/book` (consultation booking) and `POST /api/contact` (contact message).
+Accounts: `/login` · `/signup` · `/forgot-password` · `/reset-password` · `/book` (request a consultation) · `/profile` (your details, consent, upcoming and past consultations). Sign-in runs through Supabase Auth (`/auth/callback`, `/auth/confirm`).
+
+API: `POST /api/book` (consultation request, signed-in members) · `POST /api/contact` (contact message) · `GET /api/me` · `GET /api/services` · `GET /api/practitioners` · `GET /api/availability`.
+
+The profile reads the member's own rows from `booking_requests`: open and confirmed requests dated today or later under _Upcoming consultations_, requests the clinic marked `completed` under _Past visits_. _View notes_ shows that visit's details and the notes the member wrote; the clinic's internal notes are never sent to the browser. _Edit Details_ changes the name and phone (the email is the sign-in and stays fixed).
 
 ## How the code is organised
 
@@ -38,8 +42,9 @@ src/
     components/  layout (nav, menu, footer), ui, cards, sections, forms, skeletons
     content/     typed data files: site.ts, services.ts, blogs.ts, about.ts, legal.ts, home.ts
     styles/      globals.css (design tokens), motion.css, skeleton.css
-  backend/    server-only code: handlers (book, contact), services (email, leads, spam), env.ts
-  shared/     Zod schemas and constants used by both the forms and the API
+  backend/    server-only code: handlers (API routes), actions (Server Actions), services (profile, consent,
+              bookings, email, spam), db (Drizzle client and schema), supabase (auth client), env.ts
+  shared/     Zod schemas, constants and types used by both the forms and the API
 ```
 
 - **Design tokens** (colours, type scale, radius, motion) are defined once in `src/frontend/styles/globals.css` under `@theme`.
@@ -56,11 +61,15 @@ pages are static, so skeletons only appear on slow connections or once content c
 
 ## Before launch (TODO)
 
-- Photography and licensed videos (see `public/ASSETS.md`); the Framer template videos referenced in Figma are **not** included.
-- Real testimonials, article text, and privacy / terms copy (currently placeholders marked `TODO(copy)` / `TODO(legal)`).
-- Set `NEXT_PUBLIC_SITE_URL` to the production domain.
-- Wire email (Resend), lead storage (Supabase) and spam protection (Turnstile / a shared rate limiter) in `src/backend/services/`.
-- Home page: add the practitioner, featured services and blog teaser sections from the live site.
+Search the code for `TODO(` to see every open item. What is left:
+
+- **Clinic content** (`TODO(copy)`): reviewed service intros and FAQ answers, the about-page story blocks and guides, real consented testimonials, the blog article text.
+- **Legal** (`TODO(legal)`): privacy policy and terms reviewed for your jurisdiction (`docs/legal-review-checklist.md`).
+- **Media** (`TODO(media)`, `TODO(asset)`): compressed hero video with a poster, and the source and licence of every external asset in `public/ASSETS.md`.
+- **Email** (`TODO(email)`): contact-form notifications through Resend (`CONTACT_TO_EMAIL`, `CONTACT_FROM_EMAIL`, a verified sending domain).
+- **Spam** (`TODO(spam)`): Cloudflare Turnstile verification and a rate limiter shared between serverless instances.
+- **SEO** (`TODO(seo)`, `TODO(domain)`): geo coordinates, logo and social profiles in the JSON-LD; set `NEXT_PUBLIC_SITE_URL` to the production domain.
+- **Reschedule** (`TODO(backend)`): the _Reschedule_ action on upcoming consultations has no flow yet.
 
 ## Deploy
 
