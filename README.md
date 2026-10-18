@@ -10,59 +10,78 @@ npm install
 npm run dev          # http://localhost:3000
 ```
 
+Run every command from the repo root (npm workspaces + Turborepo; Turbo runs each task in every workspace that has it).
+
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Development server |
-| `npm run build` / `npm run start` | Production build and server |
-| `npm run typecheck` | TypeScript check |
-| `npm run lint` | ESLint (also enforces the frontend / backend / shared boundaries) |
+| `npm run build` / `npm run start -w @ayurshuddhi/web` | Production build and server |
+| `npm run typecheck` | TypeScript check (generates Next's route types first) |
+| `npm run lint` | ESLint (also enforces the frontend / backend / shared / database boundaries) |
 | `npm run format` | Prettier |
-| `npm run test:e2e` | Builds the site and runs the Playwright tests (navigation, forms, reduced motion, axe accessibility checks). First time: `npx playwright install chromium` |
+| `npm run test:e2e` | Builds the site and runs the Playwright tests (navigation, forms, reduced motion, axe accessibility checks). First time: `npx playwright install chromium`. Selected specs: `npm run test:e2e -w @ayurshuddhi/web -- auth book` |
+| `npm run check:legal` | Fails while the legal copy is still a draft |
 
-Copy `.env.example` to `.env.local` to configure email, spam protection and lead storage. Every key is optional.
+Copy `apps/web/.env.example` to `apps/web/.env.local` and fill it in. `DATABASE_URL`, `RESEND_API_KEY` and the `NEXT_PUBLIC_SUPABASE_*` keys are required; every other key is optional (its service logs instead of acting until the key is set).
 
 ## Routes
 
-`/` · `/ayurveda` · `/panchakarma` (one `[service]` template) · `/services` · `/about` · `/blogs` · `/blogs/dinacharya-daily-routine` · `/contact` · `/privacy-policy` · `/terms` · 404 page
+Site: `/` · `/ayurveda` · `/panchakarma` (one `[service]` template) · `/services` · `/about` · `/blogs` · `/blogs/dinacharya-daily-routine` · `/contact` · `/privacy-policy` · `/terms` · 404 page
 
-API: `POST /api/book` (consultation booking) and `POST /api/contact` (contact message).
+Accounts: `/login` · `/signup` · `/forgot-password` · `/reset-password` · `/book` (request a consultation) · `/profile` (your details, consent, upcoming and past consultations). Sign-in runs through Supabase Auth (`/auth/callback`, `/auth/confirm`).
+
+API: `POST /api/book` (consultation request, signed-in members) · `POST /api/contact` (contact message) · `GET /api/me` · `GET /api/services` · `GET /api/practitioners` · `GET /api/availability`.
+
+The profile reads the member's own rows from `booking_requests`: open and confirmed requests dated today or later under _Upcoming consultations_, requests the clinic marked `completed` under _Past visits_. _View notes_ shows that visit's details and the notes the member wrote; the clinic's internal notes are never sent to the browser. _Edit Details_ changes the name and phone (the email is the sign-in and stays fixed).
 
 ## How the code is organised
 
-One Next.js app, split by responsibility:
+An npm-workspaces monorepo: one Next.js app and two internal packages, split by responsibility:
 
 ```
-src/
-  app/        routing only: thin page / layout / loading / route files
-  frontend/   what visitors see
-    components/  layout (nav, menu, footer), ui, cards, sections, forms, skeletons
-    content/     typed data files: site.ts, services.ts, blogs.ts, about.ts, legal.ts, home.ts
-    styles/      globals.css (design tokens), motion.css, skeleton.css
-  backend/    server-only code: handlers (book, contact), services (email, leads, spam), env.ts
-  shared/     Zod schemas and constants used by both the forms and the API
+apps/web/            @ayurshuddhi/web, the Next.js site
+  src/
+    app/        routing only: thin page / layout / loading / route files
+    frontend/   what visitors see
+      components/  layout (nav, menu, footer), ui, cards, sections, forms, skeletons
+      content/     typed data files: site.ts, services.ts, blogs.ts, about.ts, legal.ts, home.ts
+      styles/      globals.css (design tokens), motion.css, skeleton.css
+    backend/    server-only code: handlers (API routes), actions (Server Actions), services (profile, consent,
+                bookings, email, spam), db/client.ts (the app's Drizzle client), supabase (auth client), env.ts
+    shared/     publicEnv.ts (public configuration read by both sides)
+  public/  tests/  scripts/
+packages/
+  db/                @ayurshuddhi/db: Drizzle schema, createDb(url), DB error helpers, drizzle.config.ts
+  shared/            @ayurshuddhi/shared: Zod schemas, constants and types used by both the forms and the API
 ```
 
-- **Design tokens** (colours, type scale, radius, motion) are defined once in `src/frontend/styles/globals.css` under `@theme`.
-- **Content** lives in `src/frontend/content/*.ts`, not in the components. Pages read it through `content/index.ts`, so a CMS can replace it later.
-- **Adding a service page**: add an entry to `serviceDetails` in `content/services.ts` and its slug to `SERVICE_SLUGS` in `shared/constants.ts`. The `[service]` route picks it up.
-- **Adding photos or videos**: put licensed files in `public/media/`, set `src` / `videoSrc` in the content files, and record them in `public/ASSETS.md`.
+- **Packages** are imported by subpath (`@ayurshuddhi/shared/schemas/signin`, `@ayurshuddhi/db/schema`) and compiled by Next from their TypeScript source. Inside a package, use relative imports only. Frontend code must never import `@ayurshuddhi/db` (ESLint enforces it).
+- **Design tokens** (colours, type scale, radius, motion) are defined once in `apps/web/src/frontend/styles/globals.css` under `@theme`.
+- **Content** lives in `apps/web/src/frontend/content/*.ts`, not in the components. Pages read it through `content/index.ts`, so a CMS can replace it later.
+- **Adding a service page**: add an entry to `serviceDetails` in `content/services.ts` and its slug to `SERVICE_SLUGS` in `packages/shared/src/constants.ts`. The `[service]` route picks it up.
+- **Adding photos or videos**: put licensed files in `apps/web/public/media/`, set `src` / `videoSrc` in the content files, and record them in `apps/web/public/ASSETS.md`.
 
 ## Loading skeletons
 
 Each route has a `loading.tsx` that renders a plain HTML skeleton (`components/skeletons/Skeletons.tsx`) styled by
 `styles/skeleton.css` (no JavaScript, reduced-motion safe). Image slots shimmer until the image loads.
-To see them in development, set `SKELETON_DEMO_DELAY_MS=1500` in `.env.local` and navigate between pages. In production the
+To see them in development, set `SKELETON_DEMO_DELAY_MS=1500` in `apps/web/.env.local` and navigate between pages. In production the
 pages are static, so skeletons only appear on slow connections or once content comes from a CMS.
 
 ## Before launch (TODO)
 
-- Photography and licensed videos (see `public/ASSETS.md`); the Framer template videos referenced in Figma are **not** included.
-- Real testimonials, article text, and privacy / terms copy (currently placeholders marked `TODO(copy)` / `TODO(legal)`).
-- Set `NEXT_PUBLIC_SITE_URL` to the production domain.
-- Wire email (Resend), lead storage (Supabase) and spam protection (Turnstile / a shared rate limiter) in `src/backend/services/`.
-- Home page: add the practitioner, featured services and blog teaser sections from the live site.
+Search the code for `TODO(` to see every open item. What is left:
+
+- **Clinic content** (`TODO(copy)`): reviewed service intros and FAQ answers, the about-page story blocks and guides, real consented testimonials, the blog article text.
+- **Legal** (`TODO(legal)`): privacy policy and terms reviewed for your jurisdiction (`docs/legal-review-checklist.md`).
+- **Media** (`TODO(media)`, `TODO(asset)`): compressed hero video with a poster, and the source and licence of every external asset in `apps/web/public/ASSETS.md`.
+- **Email** (`TODO(email)`): contact-form notifications through Resend (`CONTACT_TO_EMAIL`, `CONTACT_FROM_EMAIL`, a verified sending domain).
+- **Spam** (`TODO(spam)`): Cloudflare Turnstile verification and a rate limiter shared between serverless instances.
+- **SEO** (`TODO(seo)`, `TODO(domain)`): geo coordinates, logo and social profiles in the JSON-LD; set `NEXT_PUBLIC_SITE_URL` to the production domain.
+- **Reschedule** (`TODO(backend)`): the _Reschedule_ action on upcoming consultations has no flow yet.
 
 ## Deploy
 
-Deploys to Vercel as-is (one project, no extra services). Set the variables from `.env.example` in the project settings.
+Deploys to Vercel (one project, no extra services) with the project's Root Directory set to `apps/web`; Vercel installs from the
+repo root and builds the workspace packages with it. Set the variables from `apps/web/.env.example` in the project settings.
 Cloudflare Pages works as a fallback. Note that Vercel's free Hobby plan is for non-commercial use.
