@@ -1,0 +1,20 @@
+{
+  "name": "@ayurshuddhi/db",
+  "version": "0.0.0",
+  "private": true,
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "drizzle-orm": "^0.45.4",
+    "postgres": "^3.4.9",
+    "server-only": "^0.0.1"
+  },
+  "devDependencies": {
+    "dotenv": "^18.0.7",
+    "drizzle-kit": "^0.31.11"
+  }
+}

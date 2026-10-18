@@ -1,0 +1,26 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "envMode": "loose",
+  "tasks": {
+    "build": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", ".env*"],
+      "env": ["NEXT_PUBLIC_*"],
+      "outputs": [".next/**", "!.next/cache/**"]
+    },
+    "dev": {
+      "cache": false,
+      "persistent": true
+    },
+    "lint": {},
+    "typegen": {
+      "outputs": [".next/types/**", "next-env.d.ts"]
+    },
+    "typecheck": {
+      "dependsOn": ["typegen"]
+    },
+    "test:e2e": {
+      "cache": false
+    }
+  }
+}
