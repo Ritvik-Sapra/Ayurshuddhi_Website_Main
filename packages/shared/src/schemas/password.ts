@@ -1,10 +1,22 @@
 import { z } from "zod";
 
-/** 10 to 72 characters (72 is bcrypt's limit, which Supabase Auth uses). */
+const encoder = new TextEncoder();
+
+/**
+ * The one password rule, used by the sign-up and reset forms (browser) and their server actions.
+ * 10 to 72 characters, and at most 72 BYTES: bcrypt, which Supabase Auth uses, only reads the
+ * first 72 bytes, and Supabase rejects anything longer, so a password in Hindi or with emoji
+ * (3 to 4 bytes per character) can be too long well before 72 characters. Never trimmed: spaces
+ * are part of the password. (Sign-in does not use this: older passwords must still work.)
+ */
 export const passwordSchema = z
   .string()
   .min(10, "Password must be at least 10 characters")
-  .max(72, "Password must be 72 characters or fewer");
+  .max(72, "Password must be 72 characters or fewer")
+  .refine(
+    (value) => value.length > 72 || encoder.encode(value).length <= 72,
+    "Password is too long: it can be at most 72 bytes, and some characters take more than one",
+  );
 
 const emailField = z
   .string()

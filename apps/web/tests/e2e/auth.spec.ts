@@ -70,7 +70,7 @@ test.describe("auth routes", () => {
     await page.getByLabel("Email").fill("test@example.com");
     await page.getByLabel("Password").fill("wrong-password");
     await page.getByRole("button", { name: "Log In" }).click();
-    await expect(page.getByText("Incorrect email or password.")).toBeVisible();
+    await expect(page.getByText("Invalid email or password.")).toBeVisible();
     await expect(page).toHaveURL(/\/login$/);
   });
 });
