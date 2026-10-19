@@ -15,7 +15,7 @@ export const signInPage = {
     dividerLabel: "or",
     /** Shown for a failed email or password (never says which one was wrong). */
     invalidCredentials: {
-      message: "Incorrect email or password.",
+      message: "Invalid email or password.",
       prompt: "New here?",
       linkLabel: "Create an account",
     },

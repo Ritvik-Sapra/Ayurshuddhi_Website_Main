@@ -10,6 +10,9 @@ const PORT = Number(process.env.MOCK_SUPABASE_PORT ?? 54329);
 const signupsSeen = new Set();
 const signupMetadata = new Map();
 
+/** Every request URL (path and query) this mock received, to prove no password was put in one. */
+const urlsSeen = [];
+
 /** Emails the app asked Resend to send, newest last. */
 const emailsSent = [];
 
@@ -53,14 +56,28 @@ async function readJson(request) {
 }
 
 const server = createServer(async (request, response) => {
+  // The browser calls this mock directly for password sign-in (from the app's origin), so it
+  // needs CORS, as the real Supabase has.
+  const cors = {
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Headers": "*",
+    "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
+  };
   const send = (status, body) => {
-    response.writeHead(status, { "Content-Type": "application/json" });
+    response.writeHead(status, { "Content-Type": "application/json", ...cors });
     response.end(body === undefined ? "" : JSON.stringify(body));
   };
   const url = new URL(request.url ?? "/", `http://localhost:${PORT}`);
   const path = url.pathname;
 
+  if (request.method === "OPTIONS") {
+    response.writeHead(204, cors);
+    return response.end();
+  }
+  urlsSeen.push(request.url ?? "");
   if (path === "/health") return send(200, { ok: true });
+  // Tests ask which request URLs (paths and query strings) reached this mock.
+  if (path === "/__urls-seen") return send(200, { urls: urlsSeen });
   // Tests ask whether a sign-up for this address ever reached "Supabase".
   if (path === "/__signup-seen") {
     return send(200, { seen: signupsSeen.has(url.searchParams.get("email") ?? "") });
@@ -142,6 +159,30 @@ const server = createServer(async (request, response) => {
       app_metadata: { provider: "email", providers: ["email"] },
       identities: existing ? [] : [{ id: idForEmail(email), provider: "email" }],
       created_at: "2026-01-01T00:00:00Z",
+    });
+  }
+
+  // Password sign-in. Only addresses starting "login-ok" succeed; every other address, and a wrong
+  // password, gets the same answer, as Supabase gives (it never says which one was wrong).
+  if (path === "/auth/v1/token" && url.searchParams.get("grant_type") === "password") {
+    const body = await readJson(request);
+    const email = String(body.email ?? "");
+    if (!email.startsWith("login-ok") || body.password !== "a-strong-password") {
+      return send(400, {
+        code: 400,
+        error_code: "invalid_credentials",
+        msg: "Invalid login credentials",
+      });
+    }
+    const id = idForEmail(email);
+    const token = fakeAccessToken({ id, email, fullName: "Login Member" });
+    return send(200, {
+      access_token: token,
+      token_type: "bearer",
+      expires_in: 3600,
+      expires_at: Math.floor(Date.now() / 1000) + 3600,
+      refresh_token: "e2e-refresh-token",
+      user: userFromToken(`Bearer ${token}`),
     });
   }
 
