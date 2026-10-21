@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { textLinkClass } from "@/frontend/components/ui/FormField";
 
 type AuthSwitchProps = {
   prompt: string;
@@ -13,7 +14,7 @@ export function AuthSwitch({ prompt, href, label }: AuthSwitchProps) {
       <hr className="border-t border-card-border" />
       <p className="text-small text-cream">
         {prompt}{" "}
-        <Link href={href} className="underline underline-offset-2">
+        <Link href={href} className={textLinkClass}>
           {label}
         </Link>
       </p>

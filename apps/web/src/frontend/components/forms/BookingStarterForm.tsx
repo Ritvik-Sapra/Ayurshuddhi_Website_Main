@@ -47,7 +47,7 @@ export function BookingStarterForm({ service }: { service: ServiceSlug }) {
           className={controlClass}
         />
       </FormField>
-      <Button type="submit" className="w-fit">
+      <Button type="submit" className="w-full md:w-fit">
         Continue to booking
       </Button>
     </form>

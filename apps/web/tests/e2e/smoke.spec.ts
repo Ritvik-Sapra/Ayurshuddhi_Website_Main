@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 test.describe("navigation", () => {
   test("home shows the hero and Book Now links to the booking page", async ({ page }) => {
     await page.goto("/");
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("Rooted in Ancient Wisdom");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Rooted in ancient wisdom");
     await page.getByRole("link", { name: "Book Now" }).click();
     // Guests book too: no log-in step.
     await expect(page).toHaveURL(/\/book$/);
@@ -168,10 +168,10 @@ test.describe("footer", () => {
 });
 
 test.describe("404", () => {
-  test("clicking anywhere goes home", async ({ page }) => {
+  test("the Back to Home link goes home", async ({ page }) => {
     await page.goto("/no-such-page");
     await expect(page.getByRole("heading", { level: 1 })).toContainText("Oops");
-    await page.mouse.click(200, 500);
+    await page.getByRole("link", { name: "Back to Home" }).click();
     await expect(page).toHaveURL(/\/$/);
   });
 

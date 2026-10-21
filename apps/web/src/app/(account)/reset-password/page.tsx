@@ -49,7 +49,7 @@ export default async function ResetPasswordPage() {
               {page.expired.title}
             </h1>
             <p className="text-body">{page.expired.body}</p>
-            <Button href={page.expired.action.href} className="w-fit">
+            <Button href={page.expired.action.href} className="w-full md:w-fit">
               {page.expired.action.label}
             </Button>
           </>

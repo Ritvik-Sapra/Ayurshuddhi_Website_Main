@@ -4,6 +4,7 @@ import { m, useScroll, useTransform } from "framer-motion";
 import { useRef } from "react";
 import type { About, GalleryImage } from "@/frontend/content/about";
 import { AboutHeroStory } from "@/frontend/components/sections/about/AboutHeroStory";
+import { DragScroll } from "@/frontend/components/ui/DragScroll";
 import { MediaPlaceholder } from "@/frontend/components/ui/MediaPlaceholder";
 
 type AboutHeroProps = {
@@ -69,19 +70,26 @@ export function AboutHero({ hero, story }: AboutHeroProps) {
         </div>
       </section>
 
-      {/* Mobile and reduced motion: photos, then the card, no pinning. */}
+      {/*
+        Mobile and reduced motion: photos, then the card, no pinning. On phones the photos are one
+        swipeable row (under a screen tall), so the heading shows on the first screen; from md up
+        (reduced motion) a two-column grid.
+      */}
       <section className="bg-accent md:hidden motion-reduce:block">
-        <div className="grid grid-cols-2 gap-2">
+        <DragScroll
+          label="Photo gallery"
+          className="flex snap-x snap-mandatory gap-2 overflow-x-auto md:grid md:grid-cols-2 md:overflow-visible"
+        >
           {all.map((photo) => (
             <MediaPlaceholder
               key={photo.label}
               label={photo.label}
               src={photo.src}
-              sizes="50vw"
-              className="aspect-square"
+              sizes="(min-width: 768px) 50vw, 75vw"
+              className="aspect-square w-3/4 shrink-0 snap-start md:w-auto"
             />
           ))}
-        </div>
+        </DragScroll>
         <AboutHeroStory
           story={story}
           blocks={hero.story}

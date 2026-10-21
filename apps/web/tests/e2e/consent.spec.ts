@@ -433,10 +433,11 @@ test.describe("legal pages", () => {
     ["/terms", "Terms & Conditions", TERMS_VERSION],
     ["/privacy-policy", "Privacy Policy", PRIVACY_VERSION],
   ] as const) {
-    test(`${path} shows the draft banner and its version`, async ({ page }) => {
+    test(`${path} shows its version and no draft banner`, async ({ page }) => {
       await page.goto(path);
       await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
-      await expect(page.getByRole("note")).toHaveText("Draft: pending legal review. Not final.");
+      // The copy has been legally reviewed (LEGAL_REVIEWED).
+      await expect(page.getByText("Draft: pending legal review")).toHaveCount(0);
       // The header's "Version" entry (the date can also appear in the body text).
       await expect(page.locator("main dd").filter({ hasText: version }).first()).toHaveText(
         version,

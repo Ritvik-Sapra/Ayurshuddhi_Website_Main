@@ -29,7 +29,8 @@ export const home = {
       "https://pub-fe7d6537004a4bd49472a6861a9a1224.r2.dev/videos/landing-page-videos/videos_video2.mp4",
       "https://pub-fe7d6537004a4bd49472a6861a9a1224.r2.dev/videos/landing-page-videos/videos_AdobeStock_2185762968.mp4",
     ] as readonly string[],
-    posterSrc: undefined as string | undefined,
+    /** A frame from 9s into the first clip (videos_video2.mp4); shown until the video plays. */
+    posterSrc: "/media/home/hero-poster.jpg" as string | undefined,
     posterAlt: "Sunlight streaming through a green forest",
   },
 };

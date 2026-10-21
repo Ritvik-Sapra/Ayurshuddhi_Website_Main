@@ -44,7 +44,11 @@ export default async function ContactPage() {
               </div>
               <div className="flex flex-col gap-1">
                 <p className="text-card text-accent-soft">Phone</p>
-                <a href={site.phoneHref} className="link-underline w-fit text-body">
+                {/* The ::before grows each link's tap target to 44px tall without moving it. */}
+                <a
+                  href={site.phoneHref}
+                  className="link-underline w-fit text-body before:absolute before:inset-x-0 before:-inset-y-2.5 before:content-['']"
+                >
                   {site.phone}
                 </a>
               </div>
@@ -52,7 +56,7 @@ export default async function ContactPage() {
                 <p className="text-card text-accent-soft">Email</p>
                 <a
                   href={`mailto:${site.email}`}
-                  className="link-underline w-fit break-all text-body"
+                  className="link-underline w-fit break-all text-body before:absolute before:inset-x-0 before:-inset-y-2.5 before:content-['']"
                 >
                   {site.email}
                 </a>

@@ -13,8 +13,34 @@ function Block({ block }: { block: LegalBlock }) {
     );
   }
   return (
-    // Scrolls sideways on narrow screens instead of squeezing the columns.
-    <div className="overflow-x-auto rounded-sm border border-card-border" tabIndex={0}>
+    <>
+      {/* Phones: one card per row, each cell under its column heading. Same words as the table. */}
+      <ul aria-label={block.caption} className="flex flex-col gap-3 text-small md:hidden">
+        {block.rows.map((row) => (
+          <li key={row[0]} className="rounded-sm border border-card-border px-4 py-3">
+            <dl className="flex flex-col gap-3">
+              {row.map((cell, index) => (
+                <div key={block.head[index]} className="flex flex-col gap-0.5">
+                  <dt className="font-semibold text-white">{block.head[index]}</dt>
+                  <dd>{cell}</dd>
+                </div>
+              ))}
+            </dl>
+          </li>
+        ))}
+      </ul>
+      <Table block={block} />
+    </>
+  );
+}
+
+function Table({ block }: { block: Extract<LegalBlock, { type: "table" }> }) {
+  return (
+    // From md up. Scrolls sideways if the columns ever outgrow the page instead of squeezing them.
+    <div
+      className="hidden overflow-x-auto rounded-sm border border-card-border md:block"
+      tabIndex={0}
+    >
       <table className="w-full min-w-[480px] border-collapse text-left text-small">
         <caption className="sr-only">{block.caption}</caption>
         <thead>

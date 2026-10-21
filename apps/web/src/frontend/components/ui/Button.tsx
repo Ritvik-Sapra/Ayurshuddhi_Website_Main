@@ -3,8 +3,9 @@ import type { ComponentProps } from "react";
 import { cn } from "@/frontend/lib/cn";
 import { ArrowTile } from "@/frontend/components/ui/icons";
 
+// Below md a full 44px tall (forms make it full width there, label left and arrow right).
 const base =
-  "group/btn relative inline-flex items-center gap-4 rounded-sm bg-green py-1 pl-4 pr-1 text-small text-cream " +
+  "group/btn relative inline-flex min-h-11 items-center justify-between gap-4 rounded-sm bg-green py-1 pl-4 pr-1 text-small text-cream md:min-h-0 " +
   "transition-[background-color,transform] duration-150 ease-out hover:bg-green-dark active:scale-[0.98] " +
   "disabled:pointer-events-none disabled:opacity-60 " +
   // Extends the hit area to 44px without changing the 40px Figma size.

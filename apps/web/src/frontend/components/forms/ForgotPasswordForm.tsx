@@ -69,7 +69,12 @@ export function ForgotPasswordForm({ content, action }: ForgotPasswordFormProps)
           {errors.root.message}
         </p>
       ) : null}
-      <Button type="submit" disabled={isSubmitting} aria-busy={isSubmitting} className="w-fit">
+      <Button
+        type="submit"
+        disabled={isSubmitting}
+        aria-busy={isSubmitting}
+        className="w-full md:w-fit"
+      >
         {isSubmitting ? content.submitting : content.submit}
       </Button>
     </form>

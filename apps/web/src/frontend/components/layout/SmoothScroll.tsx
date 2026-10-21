@@ -11,13 +11,20 @@ import { useEffect } from "react";
  */
 export function SmoothScroll() {
   useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const lenis = new Lenis({
-      lerp: 0.1,
-      duration: 2,
-      smoothWheel: true,
-      prevent: () => document.querySelector("dialog[open]") !== null,
-    });
+    let lenis: Lenis;
+    try {
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      lenis = new Lenis({
+        lerp: 0.1,
+        duration: 2,
+        smoothWheel: true,
+        prevent: () => document.querySelector("dialog[open]") !== null,
+      });
+    } catch {
+      // matchMedia missing or blocked (Lenis reads it too): keep native scrolling rather than
+      // take down the root layout, nav included.
+      return;
+    }
     let frame = requestAnimationFrame(function raf(time) {
       lenis.raf(time);
       frame = requestAnimationFrame(raf);

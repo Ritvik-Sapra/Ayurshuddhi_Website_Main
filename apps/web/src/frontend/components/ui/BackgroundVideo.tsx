@@ -134,7 +134,9 @@ export function BackgroundVideo({
             autoPlay={slot === 0}
             muted
             playsInline
-            preload="auto"
+            // The idle player only starts buffering the next clip once the first one is playing,
+            // so no data goes on it before the page is up.
+            preload={isActive || playing ? "auto" : "none"}
             aria-hidden="true"
             onPlaying={() => {
               if (isActive) setPlaying(true);

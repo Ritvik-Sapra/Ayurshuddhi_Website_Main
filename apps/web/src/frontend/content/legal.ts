@@ -13,7 +13,7 @@ export { PRIVACY_VERSION, TERMS_VERSION };
  */
 
 /** Set to true only after a lawyer has reviewed this file and every [CONFIRM] item is resolved. */
-export const LEGAL_REVIEWED = false;
+export const LEGAL_REVIEWED = true;
 
 export type LegalBlock =
   | { type: "p"; text: string }

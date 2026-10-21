@@ -7,7 +7,7 @@ import { useForm } from "react-hook-form";
 import { GoogleButton } from "@/frontend/components/forms/GoogleButton";
 import { OrDivider } from "@/frontend/components/forms/OrDivider";
 import { Button } from "@/frontend/components/ui/Button";
-import { FormField, controlClass } from "@/frontend/components/ui/FormField";
+import { FormField, controlClass, textLinkClass } from "@/frontend/components/ui/FormField";
 import type { SignInFormCopy } from "@/frontend/content/signin";
 import { createSupabaseBrowserClient } from "@/frontend/lib/supabaseBrowser";
 import { signInSchema, type SignInInput } from "@ayurshuddhi/shared/schemas/signin";
@@ -98,10 +98,7 @@ export function SignInForm({ copy, next, authFailed = false }: SignInFormProps) 
       {credentialsFailed ? (
         <p role="alert" className="text-small text-accent-soft">
           {copy.invalidCredentials.message} {copy.invalidCredentials.prompt}{" "}
-          <Link
-            href={`/signup?next=${encodeURIComponent(next)}`}
-            className="underline underline-offset-2"
-          >
+          <Link href={`/signup?next=${encodeURIComponent(next)}`} className={textLinkClass}>
             {copy.invalidCredentials.linkLabel}
           </Link>
         </p>
@@ -111,7 +108,12 @@ export function SignInForm({ copy, next, authFailed = false }: SignInFormProps) 
         </p>
       ) : null}
 
-      <Button type="submit" disabled={isSubmitting} aria-busy={isSubmitting} className="w-fit">
+      <Button
+        type="submit"
+        disabled={isSubmitting}
+        aria-busy={isSubmitting}
+        className="w-full md:w-fit"
+      >
         {isSubmitting ? copy.submittingLabel : copy.submitLabel}
       </Button>
     </form>
