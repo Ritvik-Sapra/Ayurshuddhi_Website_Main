@@ -12,3 +12,17 @@ export function dbErrorCode(error: unknown): string | undefined {
   }
   return undefined;
 }
+
+/**
+ * The constraint behind a Postgres violation, e.g. "bookings_idempotency_key_key". Like
+ * `dbErrorCode`, it follows `cause`; names are schema identifiers, so they are safe to log too.
+ */
+export function dbErrorConstraint(error: unknown): string | undefined {
+  for (let current = error; current && typeof current === "object";) {
+    if ("constraint_name" in current && typeof current.constraint_name === "string") {
+      return current.constraint_name;
+    }
+    current = "cause" in current ? current.cause : undefined;
+  }
+  return undefined;
+}
