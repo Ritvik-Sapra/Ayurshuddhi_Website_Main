@@ -2,9 +2,7 @@ import { NextResponse } from "next/server";
 import { sql } from "drizzle-orm";
 import { db } from "@/backend/db/client";
 import { availabilityQuerySchema } from "@ayurshuddhi/shared/schemas/availability";
-
-const istDate = (ms: number) =>
-  new Date(ms).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+import { bookingDateRange } from "@ayurshuddhi/shared/schemas/bookingRequest";
 
 export async function getAvailability(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -19,10 +17,9 @@ export async function getAvailability(request: Request) {
 
   const { practitionerId, serviceId, date } = parsed.data;
 
-  // Only today (IST) up to 60 days ahead
-  const today = istDate(Date.now());
-  const maxDate = istDate(Date.now() + 60 * 24 * 60 * 60 * 1000);
-  if (date < today || date > maxDate) {
+  // Only today (IST) up to BOOKING_MAX_DAYS_AHEAD, the range /book and POST /api/book accept.
+  const { min, max } = bookingDateRange();
+  if (date < min || date > max) {
     return NextResponse.json({ error: "Date out of range" }, { status: 400 });
   }
 
@@ -34,9 +31,10 @@ export async function getAvailability(request: Request) {
       from get_available_slots(${practitionerId}::uuid, ${serviceId}::uuid, ${date}::date)
     `);
 
+    // Never cached: after a 409 SLOT_TAKEN, /book reloads the slots and must see the booking.
     return NextResponse.json(
       { slots: Array.from(rows) },
-      { headers: { "Cache-Control": "public, s-maxage=30, stale-while-revalidate=60" } },
+      { headers: { "Cache-Control": "no-store" } },
     );
   } catch (error) {
     console.error("availability failed", error);

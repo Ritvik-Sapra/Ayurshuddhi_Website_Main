@@ -4,4 +4,6 @@ export function fakeAccessToken(user: {
   email: string;
   fullName?: string;
   provider?: "email" | "google";
+  /** False for an account whose email address is not confirmed yet. */
+  emailConfirmed?: boolean;
 }): string;

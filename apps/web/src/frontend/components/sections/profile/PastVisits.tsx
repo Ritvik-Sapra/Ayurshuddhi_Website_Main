@@ -11,7 +11,7 @@ type PastVisitsProps = {
   unavailable: boolean;
 };
 
-/** Figma: Past visits. Completed visits with a View notes action. */
+/** Figma: Past visits. Past bookings with their outcome and a View notes action. */
 export function PastVisits({ visits, copy, notesCopy, unavailable }: PastVisitsProps) {
   return (
     <ProfileCard id="profile-past-heading" heading={copy.heading}>
@@ -23,7 +23,7 @@ export function PastVisits({ visits, copy, notesCopy, unavailable }: PastVisitsP
             <BookingRow
               key={visit.id}
               title={visit.title}
-              meta={`${visit.date} · ${copy.completedLabel}`}
+              meta={`${visit.date} · ${visit.statusLabel}`}
               actions={
                 <VisitNotes visit={visit} copy={notesCopy} triggerLabel={copy.viewNotesLabel} />
               }

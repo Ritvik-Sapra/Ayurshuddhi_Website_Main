@@ -47,7 +47,7 @@ function formatWhen(iso: string): string {
   });
 }
 
-/** Profile page (Figma: Profile, desktop and mobile). The signed-in member's own row, consent history and booking requests. */
+/** Profile page (Figma: Profile, desktop and mobile). The signed-in member's own row, consent history and bookings. */
 export default async function ProfilePage() {
   const [profilePage, member] = await Promise.all([getProfilePage(), getCurrentMember()]);
   // Only a session is needed: a member who withdrew consent comes here to accept again.

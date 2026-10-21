@@ -1,8 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type BrowserContext } from "@playwright/test";
-import { addDays, clinicToday } from "@ayurshuddhi/shared/dates";
-import { formatBookingDay } from "../../src/frontend/lib/profileBookings";
-import { profileRow, seedBooking, seedMember } from "./support/db";
+import { addDays, clinicToday, formatClinicDay } from "@ayurshuddhi/shared/dates";
+import { profileRow, seedBookableService, seedBookingRow, seedMember } from "./support/db";
 import { newTestUser, signIn, type TestUser } from "./support/session";
 
 // Server: local Supabase Auth mock and a throwaway Postgres (tests/e2e/support). Nothing here
@@ -19,11 +18,13 @@ async function signInAs(
   return user;
 }
 
-const today = () => clinicToday();
-const inDays = (days: number) => addDays(today(), days);
+/** `time` (HH:MM, IST) on the clinic day `days` from today. */
+const at = (days: number, time: string) =>
+  new Date(`${addDays(clinicToday(), days)}T${time}:00+05:30`);
+const dayLabel = (days: number) => formatClinicDay(addDays(clinicToday(), days));
 
 test.describe("profile bookings", () => {
-  test("shows the member's own upcoming and past consultations, and no one else's", async ({
+  test("shows the member's own upcoming and past bookings, and no one else's", async ({
     page,
     context,
     baseURL,
@@ -31,82 +32,68 @@ test.describe("profile bookings", () => {
     const user = await signInAs(context, baseURL);
     const other = newTestUser();
     await seedMember(other);
+    const first = await seedBookableService();
+    const second = await seedBookableService();
 
-    await seedBooking(user.id, {
-      serviceSlug: "panchakarma",
-      preferredDate: inDays(5),
-      timeWindow: "afternoon",
-      consultationType: "online_video",
-      status: "confirmed",
+    await seedBookingRow(second, { patientId: user.id, startsAt: at(5, "15:00") });
+    await seedBookingRow(first, { patientId: user.id, startsAt: at(1, "10:00") });
+    // Not upcoming: cancelled, and someone else's booking (or a guest's with the same phone).
+    await seedBookingRow(first, {
+      patientId: user.id,
+      startsAt: at(2, "10:00"),
+      status: "cancelled",
     });
-    await seedBooking(user.id, {
-      serviceSlug: "ayurveda",
-      preferredDate: today(),
-      timeWindow: "any",
-      status: "new",
-    });
-    // Not shown: cancelled, a request whose date has passed, and another member's request.
-    await seedBooking(user.id, { preferredDate: inDays(2), status: "cancelled" });
-    await seedBooking(user.id, {
-      serviceSlug: "agni-karma",
-      preferredDate: inDays(-3),
-      status: "new",
-    });
-    await seedBooking(other.id, {
-      serviceSlug: "naturopathy",
-      preferredDate: inDays(4),
-      status: "confirmed",
-    });
+    await seedBookingRow(first, { patientId: other.id, startsAt: at(3, "10:00") });
+    await seedBookingRow(first, { startsAt: at(4, "10:00"), email: user.email });
+    // Confirmed but already past: under past visits until the clinic updates it.
+    await seedBookingRow(second, { patientId: user.id, startsAt: at(-3, "09:00") });
 
     await page.goto("/profile");
     const upcoming = page.getByRole("region", { name: "Upcoming consultations" });
     const rows = upcoming.getByRole("listitem");
     await expect(rows).toHaveCount(2);
-    // Soonest first: today's pending Ayurveda request, then the confirmed Panchakarma one.
-    await expect(rows.nth(0)).toContainText("Ayurveda");
-    await expect(rows.nth(0)).toContainText(formatBookingDay(today()));
-    await expect(rows.nth(0)).toContainText("Any time · In clinic");
-    await expect(rows.nth(0)).toContainText("Pending");
-    await expect(rows.nth(1)).toContainText("Panchakarma");
-    await expect(rows.nth(1)).toContainText(`${formatBookingDay(inDays(5))} · Afternoon · Online`);
-    await expect(rows.nth(1)).toContainText("Confirmed");
-    await expect(page.getByText("Naturopathy")).toHaveCount(0);
-    await expect(page.getByText("Agni Karma")).toHaveCount(0);
-    await expect(page.getByRole("region", { name: "Past visits" })).toContainText(
-      "Your completed visits will appear here.",
-    );
+    // Soonest first.
+    await expect(rows.nth(0)).toContainText(first.name);
+    await expect(rows.nth(0)).toContainText(`${dayLabel(1)} · 10:00 am · In clinic`);
+    await expect(rows.nth(0)).toContainText("Confirmed");
+    await expect(rows.nth(1)).toContainText(second.name);
+    await expect(rows.nth(1)).toContainText(`${dayLabel(5)} · 3:00 pm · In clinic`);
+
+    const past = page.getByRole("region", { name: "Past visits" }).getByRole("listitem");
+    await expect(past).toHaveCount(1);
+    await expect(past.nth(0)).toContainText(`${dayLabel(-3)} · Awaiting update`);
   });
 
   test("shows the empty states when there are no bookings", async ({ page, context, baseURL }) => {
     await signInAs(context, baseURL);
     await page.goto("/profile");
     await expect(page.getByRole("region", { name: "Upcoming consultations" })).toContainText(
-      "You have no upcoming consultations. Request one whenever you're ready.",
+      "You have no upcoming consultations. Book one whenever you're ready.",
     );
     await expect(page.getByRole("region", { name: "Past visits" })).toContainText(
       "Your completed visits will appear here.",
     );
   });
 
-  test("View notes opens that visit's details and the member's own notes, never the clinic's", async ({
+  test("View notes opens that visit's details and the member's own notes, never their contact details", async ({
     page,
     context,
     baseURL,
   }) => {
     const user = await signInAs(context, baseURL);
-    const secret = "INTERNAL-CLINIC-ONLY-7f3a";
-    const withNotes = await seedBooking(user.id, {
-      serviceSlug: "pulse-diagnosis",
-      preferredDate: inDays(-10),
-      timeWindow: "evening",
+    const service = await seedBookableService();
+    const snapshot = "snapshot-7f3a@example.com";
+    const withNotes = await seedBookingRow(service, {
+      patientId: user.id,
+      startsAt: at(-10, "18:15"),
       status: "completed",
       notes: "Recurring headaches.\nWorse in the evening <b>not bold</b>.",
-      clinicNotes: secret,
+      email: snapshot,
     });
-    await seedBooking(user.id, {
-      serviceSlug: "yoga-pranayama-meditation",
-      preferredDate: inDays(-20),
-      status: "completed",
+    await seedBookingRow(service, {
+      patientId: user.id,
+      startsAt: at(-20, "09:00"),
+      status: "no_show",
     });
 
     await page.goto("/profile");
@@ -114,8 +101,9 @@ test.describe("profile bookings", () => {
     const rows = past.getByRole("listitem");
     await expect(rows).toHaveCount(2);
     // Most recent first.
-    await expect(rows.nth(0)).toContainText("Pulse Diagnosis");
-    await expect(rows.nth(0)).toContainText(`${formatBookingDay(inDays(-10))} · Completed`);
+    await expect(rows.nth(0)).toContainText(service.name);
+    await expect(rows.nth(0)).toContainText(`${dayLabel(-10)} · Completed`);
+    await expect(rows.nth(1)).toContainText(`${dayLabel(-20)} · Missed`);
 
     await rows
       .nth(0)
@@ -123,9 +111,9 @@ test.describe("profile bookings", () => {
       .click();
     const dialog = page.getByRole("dialog", { name: "Visit notes" });
     await expect(dialog).toBeVisible();
-    await expect(dialog).toContainText("Pulse Diagnosis");
-    await expect(dialog).toContainText("Evening");
-    await expect(dialog).toContainText(withNotes);
+    await expect(dialog).toContainText(service.name);
+    await expect(dialog).toContainText("6:15 pm");
+    await expect(dialog).toContainText(withNotes.reference);
     await expect(dialog).toContainText("Recurring headaches.");
     // The text is shown as text, not as markup.
     await expect(dialog).toContainText("<b>not bold</b>");
@@ -141,8 +129,8 @@ test.describe("profile bookings", () => {
       "No notes were added to this visit.",
     );
 
-    // The clinic's internal notes never reach the browser.
-    expect(await page.content()).not.toContain(secret);
+    // The contact details snapshotted at booking never reach the profile page.
+    expect(await page.content()).not.toContain(snapshot);
   });
 });
 
@@ -244,9 +232,11 @@ test.describe("profile accessibility", () => {
     baseURL,
   }) => {
     const user = await signInAs(context, baseURL);
-    await seedBooking(user.id, { preferredDate: inDays(3), status: "confirmed" });
-    await seedBooking(user.id, {
-      preferredDate: inDays(-4),
+    const service = await seedBookableService();
+    await seedBookingRow(service, { patientId: user.id, startsAt: at(3, "10:00") });
+    await seedBookingRow(service, {
+      patientId: user.id,
+      startsAt: at(-4, "10:00"),
       status: "completed",
       notes: "Sleep has been poor.",
     });

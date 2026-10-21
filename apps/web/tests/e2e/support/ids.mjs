@@ -15,6 +15,7 @@ export function fakeAccessToken({
   createdAt,
   lastSignInAt,
   userMetadata,
+  emailConfirmed = true,
 }) {
   const b64 = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
   return [
@@ -26,6 +27,7 @@ export function fakeAccessToken({
       provider,
       created_at: createdAt,
       last_sign_in_at: lastSignInAt,
+      email_confirmed: emailConfirmed,
       exp: Math.floor(Date.now() / 1000) + 3600,
       aud: "authenticated",
       e2e: true,
