@@ -4,6 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useForm, useWatch, type FieldPath, type Resolver } from "react-hook-form";
+import { BookingConfirmed, BookingSummary } from "@/frontend/components/forms/BookingConfirmed";
 import { CheckboxField } from "@/frontend/components/forms/CheckboxField";
 import { ChoiceChips } from "@/frontend/components/forms/ChoiceChips";
 import { Button } from "@/frontend/components/ui/Button";
@@ -11,8 +12,7 @@ import { FormField, controlClass } from "@/frontend/components/ui/FormField";
 import { SelectControl } from "@/frontend/components/ui/SelectControl";
 import type { BookPageContent } from "@/frontend/content/book";
 import { cn } from "@/frontend/lib/cn";
-import { formatClinicDay, formatClinicTime, isIsoDate } from "@ayurshuddhi/shared/dates";
-import { formatRupees } from "@ayurshuddhi/shared/money";
+import { formatClinicDayChip, formatClinicTime, isIsoDate } from "@ayurshuddhi/shared/dates";
 import {
   NOTES_MAX,
   SLOT_TAKEN,
@@ -34,10 +34,10 @@ export type BookingServiceOption = {
   /** The practitioner whose slots are shown; the server books with the same one. */
   practitionerId: string;
   durationMinutes: number;
-  pricePaise: number;
 };
 
 type Slot = { starts_at: string; ends_at: string };
+type Day = { date: string; hasSlots: boolean };
 
 type BookingFormProps = {
   content: BookPageContent;
@@ -71,13 +71,38 @@ type CodedError = (typeof CODED_ERRORS)[number];
 const isCodedError = (code: string | undefined): code is CodedError =>
   (CODED_ERRORS as readonly (string | undefined)[]).includes(code);
 
+/** GETs `url` as JSON, again whenever `reloads` changes; "idle" while there is no url. */
+function useJson<T>(url: string | null, reloads: number) {
+  const key = url ? `${url}#${reloads}` : "";
+  const [state, setState] = useState<{ key: string; data: T | null }>({ key: "", data: null });
+  useEffect(() => {
+    if (!url) return;
+    const controller = new AbortController();
+    fetch(url, { cache: "no-store", signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error(url);
+        setState({ key, data: (await response.json()) as T });
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setState({ key, data: null });
+      });
+    return () => controller.abort();
+  }, [url, key]);
+  if (!url) return { status: "idle", data: null } as const;
+  if (state.key !== key) return { status: "loading", data: null } as const;
+  return state.data
+    ? ({ status: "ready", data: state.data } as const)
+    : ({ status: "error", data: null } as const);
+}
+
 /**
- * The booking form on /book, for guests and signed-in members alike. Slots come from
- * GET /api/availability for the chosen service and date; the form posts to /api/book.
+ * The booking form on /book, for guests and signed-in members alike. The next 14 days come from
+ * GET /api/availability/days, the chosen day's times from GET /api/availability; the form posts
+ * to /api/book.
  *
  * Every submission carries an idempotency key, made once and reused for every retry of that
  * submission (a double click or a network retry books once). After "That slot was just taken"
- * the patient's details stay, the day's slots reload and the next attempt gets a new key.
+ * the patient's details stay, the days and times reload and the next attempt gets a new key.
  */
 export function BookingForm({
   content,
@@ -86,13 +111,9 @@ export function BookingForm({
   dateRange,
   signedIn,
 }: BookingFormProps) {
-  const { fields, slots: slotCopy, errors: copy, confirmation } = content;
+  const { fields, slots: slotCopy, errors: copy } = content;
   const [booked, setBooked] = useState<BookingConfirmation | null>(null);
   const [reloads, setReloads] = useState(0);
-  const [slotState, setSlotState] = useState<{ key: string; slots: Slot[] | null }>({
-    key: "",
-    slots: null,
-  });
   const idempotencyKey = useRef<string | null>(null);
   const inFlight = useRef(false);
 
@@ -116,47 +137,43 @@ export function BookingForm({
   });
   const serviceSlug = useWatch({ control, name: "serviceSlug" });
   const date = useWatch({ control, name: "date" });
+  const startsAt = useWatch({ control, name: "startsAt" });
   const notesLength = (useWatch({ control, name: "notes" }) ?? "").length;
   const service = services.find((option) => option.slug === serviceSlug);
 
-  // Which slots to show: one request per service, date and reload.
-  const query =
-    service && isIsoDate(date) && date >= dateRange.min && date <= dateRange.max
-      ? new URLSearchParams({
-          practitionerId: service.practitionerId,
-          serviceId: service.serviceId,
-          date,
-        }).toString()
-      : null;
-  const slotsKey = query ? `${query}#${reloads}` : null;
+  const catalog = service
+    ? new URLSearchParams({ practitionerId: service.practitionerId, serviceId: service.serviceId })
+    : null;
+  const dateOk = isIsoDate(date) && date >= dateRange.min && date <= dateRange.max;
+  const days = useJson<{ days: Day[] }>(
+    catalog ? `/api/availability/days?${catalog}` : null,
+    reloads,
+  );
+  const slots = useJson<{ slots: Slot[] }>(
+    catalog && dateOk ? `/api/availability?${catalog}&date=${date}` : null,
+    reloads,
+  );
+  const slot = slots.data?.slots.find((option) => option.starts_at === startsAt);
 
+  // Start on the earliest day with an open slot, unless a day was already chosen.
+  const firstOpen = days.data?.days.find((day) => day.hasSlots)?.date;
   useEffect(() => {
-    if (!query || !slotsKey) return;
-    const controller = new AbortController();
-    fetch(`/api/availability?${query}`, { cache: "no-store", signal: controller.signal })
-      .then(async (response) => {
-        const body = (await response.json().catch(() => null)) as { slots?: unknown } | null;
-        if (!response.ok || !Array.isArray(body?.slots)) throw new Error("availability");
-        setSlotState({ key: slotsKey, slots: body.slots as Slot[] });
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setSlotState({ key: slotsKey, slots: null });
-      });
-    return () => controller.abort();
-  }, [query, slotsKey]);
-
-  const slotsStatus = !slotsKey
-    ? "idle"
-    : slotState.key !== slotsKey
-      ? "loading"
-      : slotState.slots === null
-        ? "error"
-        : slotState.slots.length > 0
-          ? "ready"
-          : "empty";
+    if (firstOpen && !date) setValue("date", firstOpen);
+  }, [firstOpen, date, setValue]);
 
   /** A new choice of service or date invalidates the chosen time. */
   const clearSlot = () => setValue("startsAt", "");
+
+  const slotsAnnouncement =
+    slots.status === "loading"
+      ? slotCopy.loading
+      : slots.status === "error"
+        ? slotCopy.error
+        : slots.data?.slots.length
+          ? `${slots.data.slots.length} ${slotCopy.available}`
+          : slots.status === "ready"
+            ? `${slotCopy.empty.before}${content.clinic.phone}${slotCopy.empty.after}`
+            : "";
 
   async function submitBooking(values: BookingFields) {
     if (inFlight.current) return;
@@ -181,7 +198,7 @@ export function BookingForm({
       }
       const code = result && !result.ok ? result.code : undefined;
       if (response.status === 409 && code === SLOT_TAKEN.code) {
-        // Keep everything typed; offer the day's remaining times with a fresh key.
+        // Keep everything typed; offer the remaining days and times with a fresh key.
         idempotencyKey.current = null;
         clearSlot();
         setReloads((count) => count + 1);
@@ -194,7 +211,7 @@ export function BookingForm({
       )) {
         const message = messages?.[0];
         if (message && (FIELDS as readonly string[]).includes(field)) {
-          setError(field as FieldPath<BookingFormValues>, { message });
+          setError(field as FieldPath<BookingFormValues>, { message }, { shouldFocus: true });
         }
       }
       const message = isCodedError(code)
@@ -214,49 +231,18 @@ export function BookingForm({
 
   if (booked) {
     return (
-      <div role="status" className="flex flex-col gap-6 text-cream">
-        <p className="text-h5">{confirmation.title}</p>
-        <dl className="grid gap-4 sm:grid-cols-2">
-          {[
-            { label: confirmation.referenceLabel, value: booked.reference, strong: true },
-            { label: confirmation.serviceLabel, value: booked.serviceName },
-            {
-              label: confirmation.whenLabel,
-              value: `${formatClinicDay(booked.startsAt)}, ${formatClinicTime(booked.startsAt)}`,
-            },
-            { label: confirmation.amountLabel, value: formatRupees(booked.pricePaise) },
-          ].map((item) => (
-            <div key={item.label} className="flex min-w-0 flex-col gap-1">
-              <dt className="text-small text-cream/85">{item.label}</dt>
-              <dd
-                className={cn(
-                  "wrap-break-word text-body-l",
-                  item.strong && "font-semibold tracking-wide",
-                )}
-              >
-                {item.value}
-              </dd>
-            </div>
-          ))}
-        </dl>
-        <p className="text-body">{confirmation.note}</p>
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-          {signedIn ? <Button href="/profile">{confirmation.profileLabel}</Button> : null}
-          <button
-            type="button"
-            className="link-underline min-h-11 text-small text-accent-soft"
-            onClick={() => {
-              // A new booking: same patient details, new time.
-              const { name, phone, email } = getValues();
-              reset({ ...defaults, name, phone, email, date: "", startsAt: "", consent: false });
-              setReloads((count) => count + 1);
-              setBooked(null);
-            }}
-          >
-            {confirmation.anotherLabel}
-          </button>
-        </div>
-      </div>
+      <BookingConfirmed
+        booking={booked}
+        content={content}
+        signedIn={signedIn}
+        onAnother={() => {
+          // A new booking: same patient details, new time.
+          const { name, phone, email } = getValues();
+          reset({ ...defaults, name, phone, email, date: "", startsAt: "", consent: false });
+          setReloads((count) => count + 1);
+          setBooked(null);
+        }}
+      />
     );
   }
 
@@ -264,13 +250,27 @@ export function BookingForm({
     return <p className="text-body">{content.noServices}</p>;
   }
 
+  const phoneLink = (
+    <a href={content.clinic.phoneHref} className="underline underline-offset-2">
+      {content.clinic.phone}
+    </a>
+  );
+
   return (
     <form
       noValidate
+      // Failed validation focuses the first invalid field (react-hook-form's shouldFocusError).
       onSubmit={(event) => handleSubmit(submitBooking)(event)}
       className="flex flex-col gap-6"
     >
-      <div className="grid gap-6 md:grid-cols-2">
+      {services.length === 1 && service ? (
+        <div className="flex flex-col gap-1">
+          <p className="text-body text-cream">{fields.service}</p>
+          <p className="text-body-l">
+            {service.name} · {service.durationMinutes} {fields.minutes}
+          </p>
+        </div>
+      ) : (
         <FormField
           label={fields.service}
           htmlFor="book-service"
@@ -279,82 +279,111 @@ export function BookingForm({
           <SelectControl
             id="book-service"
             aria-invalid={errors.serviceSlug ? true : undefined}
-            aria-describedby={cn("book-price", errors.serviceSlug && "book-service-error")}
+            aria-describedby={errors.serviceSlug ? "book-service-error" : undefined}
             {...register("serviceSlug", { onChange: clearSlot })}
           >
-            {services.length > 1 ? (
-              <option value="" className="bg-ink text-cream">
-                {fields.servicePlaceholder}
-              </option>
-            ) : null}
+            <option value="" className="bg-ink text-cream">
+              {fields.servicePlaceholder}
+            </option>
             {services.map((option) => (
               <option key={option.slug} value={option.slug} className="bg-ink text-cream">
-                {option.name}
+                {option.name} · {option.durationMinutes} {fields.minutes}
               </option>
             ))}
           </SelectControl>
-          <p id="book-price" className="text-small text-cream/85" aria-live="polite">
-            {service
-              ? `${formatRupees(service.pricePaise)} · ${content.price.payableAtClinic} · ${service.durationMinutes} minutes`
-              : content.price.payableAtClinic}
-          </p>
         </FormField>
-
-        <FormField label={fields.date} htmlFor="book-date" error={errors.date?.message}>
-          <input
-            id="book-date"
-            type="date"
-            min={dateRange.min}
-            max={dateRange.max}
-            aria-invalid={errors.date ? true : undefined}
-            aria-describedby={errors.date ? "book-date-error" : undefined}
-            className={controlClass}
-            {...register("date", { onChange: clearSlot })}
-          />
-        </FormField>
-      </div>
-
-      {slotsStatus === "ready" ? (
-        <ChoiceChips
-          legend={fields.slots}
-          name="book-slot"
-          options={(slotState.slots ?? []).map((slot) => ({
-            value: slot.starts_at,
-            label: formatClinicTime(slot.starts_at),
-          }))}
-          registration={register("startsAt")}
-          error={errors.startsAt?.message}
-        />
-      ) : (
-        <div className="flex flex-col gap-2" aria-live="polite">
-          <p className="text-body text-cream">{fields.slots}</p>
-          <p className="text-small text-cream/85">
-            {slotsStatus === "loading"
-              ? slotCopy.loading
-              : slotsStatus === "empty"
-                ? slotCopy.empty
-                : slotsStatus === "error"
-                  ? slotCopy.error
-                  : slotCopy.chooseFirst}
-          </p>
-          {slotsStatus === "error" ? (
-            <button
-              type="button"
-              className="link-underline min-h-11 self-start text-small text-accent-soft"
-              onClick={() => setReloads((count) => count + 1)}
-            >
-              {slotCopy.retry}
-            </button>
-          ) : null}
-          {errors.startsAt?.message ? (
-            <p id="book-slot-error" role="alert" className="text-small text-accent-soft">
-              {errors.startsAt.message}
-            </p>
-          ) : null}
-        </div>
       )}
 
-      <div className="grid gap-6 md:grid-cols-2">
+      {days.status === "ready" ? (
+        <ChoiceChips
+          legend={fields.date}
+          name="book-day"
+          options={days.data.days.map((day) => ({
+            value: day.date,
+            label: formatClinicDayChip(day.date),
+            disabled: !day.hasSlots,
+            note: day.hasSlots ? undefined : fields.unavailable,
+          }))}
+          registration={register("date", { onChange: clearSlot })}
+        />
+      ) : days.status === "loading" ? (
+        <p className="text-small text-cream/85">{content.days.loading}</p>
+      ) : null}
+
+      <FormField
+        label={fields.otherDate}
+        htmlFor="book-date"
+        error={errors.date?.message}
+        className="sm:max-w-xs"
+      >
+        <input
+          id="book-date"
+          type="date"
+          min={dateRange.min}
+          max={dateRange.max}
+          value={date}
+          onChange={(event) => {
+            setValue("date", event.target.value, { shouldValidate: Boolean(errors.date) });
+            clearSlot();
+          }}
+          aria-invalid={errors.date ? true : undefined}
+          aria-describedby={errors.date ? "book-date-error" : undefined}
+          className={controlClass}
+        />
+      </FormField>
+
+      <div className="flex flex-col gap-2">
+        {slots.status === "ready" && slots.data.slots.length > 0 ? (
+          <ChoiceChips
+            legend={fields.slots}
+            name="book-slot"
+            options={slots.data.slots.map((option) => ({
+              value: option.starts_at,
+              label: formatClinicTime(option.starts_at),
+            }))}
+            registration={register("startsAt")}
+            error={errors.startsAt?.message}
+          />
+        ) : (
+          <>
+            <p className="text-body text-cream">{fields.slots}</p>
+            <p className="text-small text-cream/85">
+              {slots.status === "loading" ? (
+                slotCopy.loading
+              ) : slots.status === "error" ? (
+                slotCopy.error
+              ) : slots.status === "ready" ? (
+                <>
+                  {slotCopy.empty.before}
+                  {phoneLink}
+                  {slotCopy.empty.after}
+                </>
+              ) : (
+                slotCopy.chooseFirst
+              )}
+            </p>
+            {slots.status === "error" ? (
+              <button
+                type="button"
+                className="link-underline min-h-11 self-start text-small text-accent-soft"
+                onClick={() => setReloads((count) => count + 1)}
+              >
+                {slotCopy.retry}
+              </button>
+            ) : null}
+            {errors.startsAt?.message ? (
+              <p id="book-slot-error" role="alert" className="text-small text-accent-soft">
+                {errors.startsAt.message}
+              </p>
+            ) : null}
+          </>
+        )}
+        <p className="sr-only" aria-live="polite">
+          {slotsAnnouncement}
+        </p>
+      </div>
+
+      <div className="grid gap-6 sm:grid-cols-2">
         <FormField label={fields.name.label} htmlFor="book-name" error={errors.name?.message}>
           <input
             id="book-name"
@@ -369,17 +398,25 @@ export function BookingForm({
         </FormField>
 
         <FormField label={fields.phone.label} htmlFor="book-phone" error={errors.phone?.message}>
-          <input
-            id="book-phone"
-            type="tel"
-            autoComplete="tel"
-            inputMode="tel"
-            placeholder={fields.phone.placeholder}
-            aria-invalid={errors.phone ? true : undefined}
-            aria-describedby={errors.phone ? "book-phone-error" : undefined}
-            className={controlClass}
-            {...register("phone")}
-          />
+          <div className="relative">
+            <span
+              id="book-phone-prefix"
+              className="pointer-events-none absolute left-6 top-1/2 -translate-y-1/2 text-small text-white"
+            >
+              {fields.phone.prefix}
+            </span>
+            <input
+              id="book-phone"
+              type="tel"
+              inputMode="tel"
+              autoComplete="tel-national"
+              placeholder={fields.phone.placeholder}
+              aria-invalid={errors.phone ? true : undefined}
+              aria-describedby={cn("book-phone-prefix", errors.phone && "book-phone-error")}
+              className={cn(controlClass, "pl-16")}
+              {...register("phone")}
+            />
+          </div>
         </FormField>
       </div>
 
@@ -457,6 +494,17 @@ export function BookingForm({
         />
       </div>
 
+      <div aria-live="polite">
+        {service && slot ? (
+          <BookingSummary
+            serviceName={service.name}
+            startsAt={slot.starts_at}
+            endsAt={slot.ends_at}
+            content={content}
+          />
+        ) : null}
+      </div>
+
       {errors.root?.message ? (
         <p role="alert" className="text-small text-accent-soft">
           {errors.root.message}
@@ -464,7 +512,7 @@ export function BookingForm({
             <>
               {" "}
               <Link href="/profile" className="underline underline-offset-2">
-                {confirmation.profileLabel}
+                {content.confirmation.profileLabel}
               </Link>
             </>
           ) : null}

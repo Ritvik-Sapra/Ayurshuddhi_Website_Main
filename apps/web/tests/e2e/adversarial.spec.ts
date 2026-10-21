@@ -1,4 +1,5 @@
 import { addDays, clinicToday } from "@ayurshuddhi/shared/dates";
+import { mockAvailability } from "./support/availability";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 /**
@@ -473,24 +474,19 @@ test.describe("boundaries: forms under bad network conditions", () => {
       serviceName: "Ayurveda",
       startsAt: `${addDays(clinicToday(), 3)}T03:30:00Z`,
       endsAt: `${addDays(clinicToday(), 3)}T04:15:00Z`,
-      pricePaise: 80000,
     },
   };
 
-  /** Opens /book as a guest and fills every field, with the slots mocked. */
+  /** Opens /book as a guest and fills every field, with the availability mocked. */
   async function openFilledBooking(page: Page) {
-    const date = addDays(clinicToday(), 3);
-    await page.route("**/api/availability?*", (route) =>
-      route.fulfill({
-        json: { slots: [{ starts_at: `${date}T03:30:00Z`, ends_at: `${date}T04:15:00Z` }] },
-      }),
-    );
+    await mockAvailability(page);
     await page.goto("/book?service=ayurveda");
-    await page.getByLabel("Date").fill(date);
-    await page.getByRole("radio", { name: "9:00 am" }).check();
-    await page.getByLabel("Full Name").fill("Test Person");
-    await page.getByLabel("Mobile number").fill("98765 43210");
-    await page.getByRole("checkbox", { name: /^I agree that AyurshuddhiWellness/ }).check();
+    // The visible <main>: while the page streams in, React keeps a hidden copy of it.
+    const main = page.getByRole("main");
+    await main.getByText("9:00 AM", { exact: true }).click();
+    await main.getByLabel("Full Name").fill("Test Person");
+    await main.getByLabel("Mobile number").fill("98765 43210");
+    await main.getByText(/^I agree that AyurshuddhiWellness/).click();
   }
 
   test("triple-clicking Book consultation sends exactly one request", async ({ page }) => {
@@ -501,9 +497,12 @@ test.describe("boundaries: forms under bad network conditions", () => {
       await route.fulfill({ status: 201, json: booked });
     });
     await openFilledBooking(page);
-    await page.getByRole("button", { name: "Book consultation" }).click({ clickCount: 3 });
+    await page
+      .locator("main")
+      .getByRole("button", { name: "Book consultation" })
+      .click({ clickCount: 3 });
     await page.keyboard.press("Enter");
-    await expect(page.getByRole("status")).toContainText("You're booked");
+    await expect(page.getByRole("main").getByRole("status")).toContainText("You're booked");
     expect(requests).toBe(1);
   });
 
@@ -546,7 +545,7 @@ test.describe("boundaries: forms under bad network conditions", () => {
         return route.fulfill(failure);
       });
       await openFilledBooking(page);
-      const submit = page.getByRole("button", { name: "Book consultation" });
+      const submit = page.getByRole("main").getByRole("button", { name: "Book consultation" });
       await submit.click();
 
       const alert = page.locator("form [role='alert']");
@@ -555,7 +554,7 @@ test.describe("boundaries: forms under bad network conditions", () => {
       await expect(submit).toBeEnabled();
 
       await submit.click();
-      await expect(page.getByRole("status")).toContainText("You're booked");
+      await expect(page.getByRole("main").getByRole("status")).toContainText("You're booked");
       expect(errors.filter((e) => !e.includes("Failed to load resource"))).toEqual([]);
     });
   }
@@ -566,9 +565,9 @@ test.describe("boundaries: forms under bad network conditions", () => {
       // Never fulfilled.
     });
     await openFilledBooking(page);
-    const submit = page.getByRole("button", { name: "Book consultation" });
+    const submit = page.getByRole("main").getByRole("button", { name: "Book consultation" });
     await submit.click();
-    await expect(page.getByRole("button", { name: "Booking…" })).toBeDisabled();
+    await expect(page.getByRole("main").getByRole("button", { name: "Booking…" })).toBeDisabled();
     await page.clock.runFor(30_000);
     await expect(page.locator("form [role='alert']")).toBeVisible();
     await expect(submit).toBeEnabled();

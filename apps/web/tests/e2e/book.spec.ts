@@ -1,63 +1,64 @@
+import { readFile } from "node:fs/promises";
 import { expect, test, type Page, type Request } from "@playwright/test";
-import { addDays, clinicToday, formatClinicDay } from "@ayurshuddhi/shared/dates";
+import {
+  addDays,
+  clinicToday,
+  formatClinicDay,
+  formatClinicDayChip,
+  formatClinicWeekday,
+} from "@ayurshuddhi/shared/dates";
 import { bookingDateRange, bookingRequestSchema } from "@ayurshuddhi/shared/schemas/bookingRequest";
 import { normaliseIndianMobile } from "@ayurshuddhi/shared/schemas/phone";
 import { SERVICES } from "@ayurshuddhi/shared/services";
+import { mockAvailability, tomorrow } from "./support/availability";
 import { seedMember } from "./support/db";
 import { newTestUser, signIn } from "./support/session";
 
 // The server's Supabase Auth is the local mock and its database the throwaway local Postgres
-// (tests/e2e/support), seeded with the services "ayurveda" (₹800, 45 min) and "panchakarma"
-// (₹1,500, 60 min). Here GET /api/availability and POST /api/book are mocked; book-api.spec.ts
-// sends real bookings to the test database.
+// (tests/e2e/support), seeded with the services "ayurveda" (45 min) and "panchakarma" (60 min).
+// Here both availability endpoints and POST /api/book are mocked; book-api.spec.ts sends real
+// bookings to the test database.
 
-const inThreeDays = () => addDays(clinicToday(), 3);
-/** 9:00 and 9:45 am IST on `date`. */
-const slotsFor = (date: string) => [
-  { starts_at: `${date}T03:30:00Z`, ends_at: `${date}T04:15:00Z` },
-  { starts_at: `${date}T04:15:00Z`, ends_at: `${date}T05:00:00Z` },
-];
 const CONSENT = /^I agree that AyurshuddhiWellness may use these details/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+/** "Thu 22 Oct 2026, 9:00 – 9:45 AM" for tomorrow's first mocked slot. */
+const whenTomorrow = () =>
+  `${formatClinicWeekday(tomorrow())} ${formatClinicDay(tomorrow())}, 9:00 – 9:45 AM`;
 
-test.beforeEach(async ({ page }) => {
-  await page.route("**/api/availability?*", (route) => {
-    const date = new URL(route.request().url()).searchParams.get("date") ?? "";
-    return route.fulfill({ json: { slots: slotsFor(date) } });
-  });
-});
+/** The visible <main>: while the page streams in, React keeps a hidden copy of it. */
+const main = (page: Page) => page.getByRole("main");
 
 async function open(page: Page, query = "") {
   await page.goto(`/book${query}`);
-  await expect(page.getByRole("heading", { level: 1, name: "Book a consultation" })).toBeVisible();
+  await expect(
+    main(page).getByRole("heading", { level: 1, name: "Book a consultation" }),
+  ).toBeVisible();
 }
 
-/** Fills everything a guest must, choosing the 9:00 am slot three days ahead. */
+/** Fills everything a guest must, taking 9:00 AM on the preselected day (tomorrow). */
 async function fillGuest(page: Page) {
-  await page.getByLabel("Date").fill(inThreeDays());
-  await page.getByRole("radio", { name: "9:00 am" }).check();
-  await page.getByLabel("Full Name").fill("Asha Guest");
-  await page.getByLabel("Mobile number").fill("98765 43210");
-  await page.getByLabel("Email").fill("asha@example.com");
-  await page.getByRole("checkbox", { name: CONSENT }).check();
+  await main(page).getByText("9:00 AM", { exact: true }).click();
+  await main(page).getByLabel("Full Name").fill("Asha Guest");
+  await main(page).getByLabel("Mobile number").fill("98765 43210");
+  await main(page).getByLabel("Email").fill("asha@example.com");
+  await main(page).getByText(CONSENT).click();
 }
 
-const bookedResponse = (date: string) => ({
+const bookedResponse = () => ({
   ok: true,
   booking: {
     reference: "AB12CD34",
     serviceName: "Panchakarma",
-    startsAt: `${date}T03:30:00Z`,
-    endsAt: `${date}T04:30:00Z`,
-    pricePaise: 150000,
+    startsAt: `${tomorrow()}T03:30:00Z`,
+    endsAt: `${tomorrow()}T04:15:00Z`,
   },
 });
 
 test.describe("booking rules", () => {
   const valid = () => ({
     serviceSlug: "ayurveda",
-    date: inThreeDays(),
-    startsAt: `${inThreeDays()}T03:30:00Z`,
+    date: tomorrow(),
+    startsAt: `${tomorrow()}T03:30:00Z`,
     name: "Test Member",
     phone: "9876543210",
     consent: true,
@@ -71,7 +72,7 @@ test.describe("booking rules", () => {
     for (const input of ["5876543210", "987654321", "+44 7700 900123", "98765abcde"]) {
       expect(normaliseIndianMobile(input), input).toBeNull();
     }
-    const parsed = bookingRequestSchema.safeParse({ ...valid(), phone: "+91 98765-43210" });
+    const parsed = bookingRequestSchema.safeParse({ ...valid(), phone: "98765 43210" });
     expect(parsed.success && parsed.data.phone).toBe("+919876543210");
   });
 
@@ -104,68 +105,130 @@ test.describe("booking rules", () => {
 });
 
 test.describe("/book for guests", () => {
-  test("opens without an account, preselects ?service and shows the price payable at the clinic", async ({
-    page,
-  }) => {
+  test("opens without an account, preselects ?service and shows no price", async ({ page }) => {
+    await mockAvailability(page);
     await open(page, "?service=panchakarma");
     await expect(page).toHaveURL(/\/book\?service=panchakarma$/);
-    await expect(page.getByLabel("Service")).toHaveValue("panchakarma");
-    await expect(page.getByText("₹1,500 · Payable at the clinic · 60 minutes")).toBeVisible();
-    await expect(page.getByLabel("Full Name")).toHaveValue("");
-    await expect(page.getByLabel("Anything we should know (optional)")).toBeVisible();
+    await expect(main(page).getByLabel("Service")).toHaveValue("panchakarma");
+    await expect(main(page)).toContainText("Free online booking");
+    await expect(main(page)).not.toContainText("₹");
+    await expect(main(page)).not.toContainText(/payable/i);
+    await expect(main(page).getByLabel("Full Name")).toHaveValue("");
+    await expect(main(page).getByText("+91", { exact: true })).toBeVisible();
+    await expect(main(page).getByLabel("Anything we should know (optional)")).toBeVisible();
+    await expect(main(page).getByText(CONSENT).getByRole("link")).toHaveAttribute(
+      "href",
+      "/privacy-policy",
+    );
+  });
+
+  test("offers the next 14 days: closed days are disabled, the earliest open day is chosen", async ({
+    page,
+  }) => {
+    await mockAvailability(page);
+    await open(page, "?service=ayurveda");
+    const days = main(page).getByRole("group", { name: "Date" }).getByRole("radio");
+    await expect(days).toHaveCount(14);
+    const today = main(page).getByRole("radio", {
+      name: `${formatClinicDayChip(clinicToday())} Unavailable`,
+    });
+    await expect(today).toBeDisabled();
     await expect(
-      page.getByText("Please don't include medical history.", { exact: false }),
-    ).toBeVisible();
-    await expect(
-      page
-        .getByRole("checkbox", { name: CONSENT })
-        .locator("xpath=ancestor::label")
-        .getByRole("link"),
-    ).toHaveAttribute("href", "/privacy-policy");
+      main(page).getByRole("radio", { name: formatClinicDayChip(tomorrow()), exact: true }),
+    ).toBeChecked();
+    const other = main(page).getByLabel("Other date");
+    await expect(other).toHaveValue(tomorrow());
+    const { min, max } = bookingDateRange();
+    await expect(other).toHaveAttribute("min", min);
+    await expect(other).toHaveAttribute("max", max);
+    await expect(main(page).getByText("9:00 AM", { exact: true })).toBeVisible();
+  });
+
+  test("a day with no times left says so and gives the clinic's number", async ({ page }) => {
+    const full = addDays(clinicToday(), 20);
+    await mockAvailability(page, [full]);
+    await open(page, "?service=ayurveda");
+    await expect(main(page).getByText("9:00 AM", { exact: true })).toBeVisible();
+    await main(page).getByLabel("Other date").fill(full);
+    await expect(main(page)).toContainText("No times left on this day.");
+    await expect(main(page).getByRole("link", { name: "+91 8510049114" }).first()).toHaveAttribute(
+      "href",
+      "tel:+918510049114",
+    );
   });
 
   test("ignores an unknown service and a date out of range", async ({ page }) => {
+    await mockAvailability(page);
     await open(page, `?service=not-a-service&date=${addDays(clinicToday(), 200)}`);
-    await expect(page.getByLabel("Service")).toHaveValue("");
-    await expect(page.getByLabel("Date")).toHaveValue("");
-    await expect(
-      page.getByText("Choose a service and date to see the available times."),
-    ).toBeVisible();
+    await expect(main(page).getByLabel("Service")).toHaveValue("");
+    await expect(main(page).getByLabel("Other date")).toHaveValue("");
+    await expect(main(page).getByText("Choose a date to see the available times.")).toBeVisible();
   });
 
-  test("shows the slots for the day and books, then confirms in IST with the amount due", async ({
+  test("books, summarises in IST, confirms with a copyable reference and a calendar file", async ({
     page,
+    context,
   }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await mockAvailability(page);
     let body: Record<string, unknown> = {};
     await page.route("**/api/book", (route) => {
       body = route.request().postDataJSON();
-      return route.fulfill({ status: 201, json: bookedResponse(inThreeDays()) });
+      return route.fulfill({ status: 201, json: bookedResponse() });
     });
     await open(page, "?service=panchakarma");
 
-    await page.getByRole("button", { name: "Book consultation" }).click();
-    await expect(page.getByText("Please choose a date", { exact: true })).toBeVisible();
-    await expect(page.getByText("Please enter your full name")).toBeVisible();
-    await expect(page.getByText("Please enter a 10-digit Indian mobile number")).toBeVisible();
-    await expect(page.getByText("Please tick the box to let us use your details")).toBeVisible();
+    // A failed submit marks every missing field and focuses the first one.
+    await main(page).getByText("9:00 AM", { exact: true }).click();
+    await main(page).getByRole("button", { name: "Book consultation" }).click();
+    await expect(main(page).getByText("Please enter your full name")).toBeVisible();
+    await expect(
+      main(page).getByText("Please enter a 10-digit Indian mobile number"),
+    ).toBeVisible();
+    await expect(
+      main(page).getByText("Please tick the box to let us use your details"),
+    ).toBeVisible();
+    await expect(main(page).getByLabel("Full Name")).toBeFocused();
 
     await fillGuest(page);
-    await page.getByLabel("Anything we should know").fill("I'd prefer Hindi.");
-    await page.getByRole("button", { name: "Book consultation" }).click();
+    await main(page).getByLabel("Anything we should know").fill("I'd prefer Hindi.");
+    await expect(main(page)).toContainText(`${whenTomorrow()} · Panchakarma`);
+    await expect(main(page)).toContainText("To reschedule or cancel, call +91 8510049114.");
+    await main(page).getByRole("button", { name: "Book consultation" }).click();
 
-    const status = page.getByRole("status");
+    const status = main(page).getByRole("status");
     await expect(status).toContainText("You're booked");
     await expect(status).toContainText("AB12CD34");
-    await expect(status).toContainText("Panchakarma");
-    await expect(status).toContainText(`${formatClinicDay(inThreeDays())}, 9:00 am`);
-    await expect(status).toContainText("₹1,500");
+    await expect(status).toContainText(`${whenTomorrow()} · Panchakarma`);
+    await expect(status).not.toContainText("₹");
     // Guests have no profile to go to.
     await expect(status.getByRole("link", { name: "See your bookings" })).toHaveCount(0);
 
+    await status.getByRole("button", { name: "Copy your reference" }).click();
+    await expect(status.getByRole("button", { name: "Copied" })).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("AB12CD34");
+
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      status.getByRole("button", { name: "Add to calendar" }).click(),
+    ]);
+    expect(download.suggestedFilename()).toBe("ayurshuddhi-AB12CD34.ics");
+    const ics = await readFile(await download.path(), "utf8");
+    const day = tomorrow().replaceAll("-", "");
+    expect(ics).toContain(`DTSTART;TZID=Asia/Kolkata:${day}T090000`);
+    expect(ics).toContain(`DTEND;TZID=Asia/Kolkata:${day}T094500`);
+    expect(ics).toContain("TZOFFSETTO:+0530");
+    expect(ics).toContain("SUMMARY:AyurShuddhi consultation");
+    expect(ics).toContain("LOCATION:AyurshuddhiWellness\\, A-228 Sector 36\\, Greater Noida");
+    // No personal data in a file that gets synced and shared.
+    for (const personal of ["Asha", "98765", "asha@example.com", "Hindi"]) {
+      expect(ics).not.toContain(personal);
+    }
+
     expect(body).toEqual({
       serviceSlug: "panchakarma",
-      date: inThreeDays(),
-      startsAt: `${inThreeDays()}T03:30:00Z`,
+      date: tomorrow(),
+      startsAt: `${tomorrow()}T03:30:00Z`,
       name: "Asha Guest",
       phone: "+919876543210",
       email: "asha@example.com",
@@ -176,13 +239,8 @@ test.describe("/book for guests", () => {
     });
   });
 
-  test("a taken slot keeps the details, reloads the day's slots and uses a new key", async ({
-    page,
-  }) => {
-    const availability: string[] = [];
-    page.on("request", (request) => {
-      if (request.url().includes("/api/availability")) availability.push(request.url());
-    });
+  test("a taken slot keeps the details, reloads the slots and uses a new key", async ({ page }) => {
+    const slotRequests = await mockAvailability(page);
     const keys: string[] = [];
     await page.route("**/api/book", (route) => {
       keys.push(route.request().postDataJSON().idempotencyKey);
@@ -195,63 +253,65 @@ test.describe("/book for guests", () => {
               message: "That slot was just taken. Please pick another time.",
             },
           })
-        : route.fulfill({ status: 201, json: bookedResponse(inThreeDays()) });
+        : route.fulfill({ status: 201, json: bookedResponse() });
     });
     await open(page, "?service=panchakarma");
     await fillGuest(page);
-    await expect.poll(() => availability.length).toBe(1);
-    await page.getByRole("button", { name: "Book consultation" }).click();
+    expect(slotRequests).toEqual([tomorrow()]);
+    await main(page).getByRole("button", { name: "Book consultation" }).click();
 
-    await expect(page.locator("form [role='alert']")).toContainText(
+    await expect(main(page).locator("form [role='alert']")).toContainText(
       "That slot was just taken. Please pick another time.",
     );
-    await expect.poll(() => availability.length).toBe(2);
-    await expect(page.getByLabel("Full Name")).toHaveValue("Asha Guest");
-    await expect(page.getByLabel("Mobile number")).toHaveValue("98765 43210");
-    await expect(page.getByRole("radio", { name: "9:00 am" })).not.toBeChecked();
+    await expect.poll(() => slotRequests).toEqual([tomorrow(), tomorrow()]);
+    await expect(main(page).getByLabel("Full Name")).toHaveValue("Asha Guest");
+    await expect(main(page).getByLabel("Mobile number")).toHaveValue("98765 43210");
+    await expect(main(page).getByRole("radio", { name: "9:00 AM" })).not.toBeChecked();
 
-    await page.getByRole("radio", { name: "9:45 am" }).check();
-    await page.getByRole("button", { name: "Book consultation" }).click();
-    await expect(page.getByRole("status")).toContainText("You're booked");
+    await main(page).getByText("9:45 AM", { exact: true }).click();
+    await main(page).getByRole("button", { name: "Book consultation" }).click();
+    await expect(main(page).getByRole("status")).toContainText("You're booked");
     expect(keys).toHaveLength(2);
     expect(keys[1]).not.toBe(keys[0]);
   });
 
   test("a retry after a network failure reuses the same idempotency key", async ({ page }) => {
+    await mockAvailability(page);
     const keys: string[] = [];
     await page.route("**/api/book", (route) => {
       keys.push(route.request().postDataJSON().idempotencyKey);
       return keys.length === 1
         ? route.abort("failed")
-        : route.fulfill({ status: 201, json: bookedResponse(inThreeDays()) });
+        : route.fulfill({ status: 201, json: bookedResponse() });
     });
     await open(page, "?service=panchakarma");
     await fillGuest(page);
-    await page.getByRole("button", { name: "Book consultation" }).click();
-    await expect(page.locator("form [role='alert']")).toContainText("Check your connection");
-    await page.getByRole("button", { name: "Book consultation" }).click();
-    await expect(page.getByRole("status")).toContainText("You're booked");
+    await main(page).getByRole("button", { name: "Book consultation" }).click();
+    await expect(main(page).locator("form [role='alert']")).toContainText("Check your connection");
+    await main(page).getByRole("button", { name: "Book consultation" }).click();
+    await expect(main(page).getByRole("status")).toContainText("You're booked");
     expect(keys).toHaveLength(2);
     expect(keys[1]).toBe(keys[0]);
   });
 
   test("the button is disabled while a booking is in flight", async ({ page }) => {
+    await mockAvailability(page);
     const posts: Request[] = [];
     let release = () => {};
     const held = new Promise<void>((resolve) => (release = resolve));
     await page.route("**/api/book", async (route) => {
       posts.push(route.request());
       await held;
-      await route.fulfill({ status: 201, json: bookedResponse(inThreeDays()) });
+      await route.fulfill({ status: 201, json: bookedResponse() });
     });
     await open(page, "?service=panchakarma");
     await fillGuest(page);
-    const submit = page.getByRole("button", { name: "Book consultation" });
-    await submit.click();
-    await expect(page.getByRole("button", { name: "Booking…" })).toBeDisabled();
-    await page.getByRole("button", { name: "Booking…" }).click({ force: true });
+    await main(page).getByRole("button", { name: "Book consultation" }).click();
+    const sending = main(page).getByRole("button", { name: "Booking…" });
+    await expect(sending).toBeDisabled();
+    await sending.click({ force: true });
     release();
-    await expect(page.getByRole("status")).toContainText("You're booked");
+    await expect(main(page).getByRole("status")).toContainText("You're booked");
     expect(posts).toHaveLength(1);
   });
 
@@ -262,6 +322,7 @@ test.describe("/book for guests", () => {
   ];
   for (const failure of failures) {
     test(`shows the ${failure.code ?? "server error"} message`, async ({ page }) => {
+      await mockAvailability(page);
       await page.route("**/api/book", (route) =>
         route.fulfill({
           status: failure.status,
@@ -270,9 +331,9 @@ test.describe("/book for guests", () => {
       );
       await open(page, "?service=ayurveda");
       await fillGuest(page);
-      await page.getByRole("button", { name: "Book consultation" }).click();
-      await expect(page.locator("form [role='alert']")).toContainText(failure.text);
-      await expect(page.getByRole("button", { name: "Book consultation" })).toBeEnabled();
+      await main(page).getByRole("button", { name: "Book consultation" }).click();
+      await expect(main(page).locator("form [role='alert']")).toContainText(failure.text);
+      await expect(main(page).getByRole("button", { name: "Book consultation" })).toBeEnabled();
     });
   }
 });
@@ -283,21 +344,22 @@ test.describe("/book signed in", () => {
     // A member without consent to the Terms can still book: /book has no member gate.
     await seedMember(user, { consent: "none" });
     await signIn(context, baseURL!, user);
+    await mockAvailability(page);
     await page.route("**/api/book", (route) =>
-      route.fulfill({ status: 201, json: bookedResponse(inThreeDays()) }),
+      route.fulfill({ status: 201, json: bookedResponse() }),
     );
     await open(page, "?service=ayurveda");
     await expect(page).toHaveURL(/\/book\?service=ayurveda$/);
-    await expect(page.getByLabel("Full Name")).toHaveValue("Test Member");
-    await expect(page.getByLabel("Email")).toHaveValue(user.email);
-    await expect(page.getByLabel("Mobile number")).toHaveValue("+919876543210");
+    await expect(main(page).getByLabel("Full Name")).toHaveValue("Test Member");
+    await expect(main(page).getByLabel("Email")).toHaveValue(user.email);
+    // The +91 is shown beside the field, so the saved number prefills as its 10 digits.
+    await expect(main(page).getByLabel("Mobile number")).toHaveValue("9876543210");
 
-    await page.getByLabel("Date").fill(inThreeDays());
-    await page.getByRole("radio", { name: "9:45 am" }).check();
-    await page.getByRole("checkbox", { name: CONSENT }).check();
-    await page.getByRole("button", { name: "Book consultation" }).click();
+    await main(page).getByText("9:45 AM", { exact: true }).click();
+    await main(page).getByText(CONSENT).click();
+    await main(page).getByRole("button", { name: "Book consultation" }).click();
     await expect(
-      page.getByRole("status").getByRole("link", { name: "See your bookings" }),
+      main(page).getByRole("status").getByRole("link", { name: "See your bookings" }),
     ).toHaveAttribute("href", "/profile");
   });
 });
@@ -310,30 +372,33 @@ test.describe("service page booking card", () => {
         if (request.method() !== "GET") posts.push(request.url());
       });
       await page.goto(`/${service.slug}`);
-      // Scoped to <main>: while the page streams in, React holds a hidden copy outside it.
-      const card = page.locator("main #book");
+      const card = main(page).locator("#book");
       await expect(card.getByRole("heading", { name: `Book ${service.name}` })).toBeVisible();
       await card.getByRole("button", { name: "Continue to booking" }).click();
       await expect(page).toHaveURL(new RegExp(`/book\\?service=${service.slug}$`));
       await expect(
-        page.getByRole("heading", { level: 1, name: "Book a consultation" }),
+        main(page).getByRole("heading", { level: 1, name: "Book a consultation" }),
       ).toBeVisible();
       expect(posts).toEqual([]);
     });
   }
 
   test("a chosen date is passed on and preselected", async ({ page }) => {
+    await mockAvailability(page);
     await page.goto("/ayurveda");
-    const date = page.locator("main #book").getByLabel("Preferred date");
+    const date = main(page).locator("#book").getByLabel("Preferred date");
     const { min, max } = bookingDateRange();
     await expect(date).toHaveAttribute("min", min);
     await expect(date).toHaveAttribute("max", max);
     const chosen = addDays(clinicToday(), 10);
     await date.fill(chosen);
-    await page.getByRole("button", { name: "Continue to booking" }).click();
+    await main(page).getByRole("button", { name: "Continue to booking" }).click();
     await expect(page).toHaveURL(new RegExp(`/book\\?service=ayurveda&date=${chosen}$`));
-    await expect(page.getByLabel("Service")).toHaveValue("ayurveda");
-    await expect(page.getByLabel("Date")).toHaveValue(chosen);
-    await expect(page.getByRole("radio", { name: "9:00 am" })).toBeVisible();
+    await expect(main(page).getByLabel("Service")).toHaveValue("ayurveda");
+    await expect(main(page).getByLabel("Other date")).toHaveValue(chosen);
+    await expect(
+      main(page).getByRole("radio", { name: formatClinicDayChip(chosen), exact: true }),
+    ).toBeChecked();
+    await expect(main(page).getByText("9:00 AM", { exact: true })).toBeVisible();
   });
 });

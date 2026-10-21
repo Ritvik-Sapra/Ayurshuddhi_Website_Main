@@ -182,3 +182,11 @@ export async function auditRows(entityId: string) {
     select actor_id, action, entity, metadata from audit_logs
     where entity_id = ${entityId} order by id`;
 }
+
+/** Closes a whole clinic day (IST) for a practitioner, as the clinic would for a holiday. */
+export async function blockDay(practitionerId: string, date: string) {
+  await sql`
+    insert into availability_exceptions (practitioner_id, starts_at, ends_at, reason)
+    values (${practitionerId}, (${date}::date)::timestamp at time zone 'Asia/Kolkata',
+            (${date}::date + 1)::timestamp at time zone 'Asia/Kolkata', 'test')`;
+}

@@ -38,7 +38,6 @@ async function findByIdempotencyKey(key: string, executor: Executor = db) {
       serviceName: services.name,
       startsAt: isoUtc(bookings.startsAt),
       endsAt: isoUtc(bookings.endsAt),
-      pricePaise: bookings.pricePaise,
     })
     .from(bookings)
     .innerJoin(services, eq(services.id, bookings.serviceId))
@@ -69,8 +68,8 @@ function replay(
       409,
     );
   }
-  const { reference, serviceName, startsAt, endsAt, pricePaise } = existing;
-  return json({ ok: true, booking: { reference, serviceName, startsAt, endsAt, pricePaise } });
+  const { reference, serviceName, startsAt, endsAt } = existing;
+  return json({ ok: true, booking: { reference, serviceName, startsAt, endsAt } });
 }
 
 /**
@@ -276,7 +275,6 @@ export async function handleBooking(request: Request): Promise<Response> {
       serviceName: service.name,
       startsAt: slot.startsAt,
       endsAt: slot.endsAt,
-      pricePaise: service.pricePaise,
     };
     return json({ ok: true, booking: confirmation }, 201);
   } catch (error) {

@@ -54,10 +54,10 @@ test.describe("profile bookings", () => {
     await expect(rows).toHaveCount(2);
     // Soonest first.
     await expect(rows.nth(0)).toContainText(first.name);
-    await expect(rows.nth(0)).toContainText(`${dayLabel(1)} · 10:00 am · In clinic`);
+    await expect(rows.nth(0)).toContainText(`${dayLabel(1)} · 10:00 AM · In clinic`);
     await expect(rows.nth(0)).toContainText("Confirmed");
     await expect(rows.nth(1)).toContainText(second.name);
-    await expect(rows.nth(1)).toContainText(`${dayLabel(5)} · 3:00 pm · In clinic`);
+    await expect(rows.nth(1)).toContainText(`${dayLabel(5)} · 3:00 PM · In clinic`);
 
     const past = page.getByRole("region", { name: "Past visits" }).getByRole("listitem");
     await expect(past).toHaveCount(1);
@@ -112,7 +112,7 @@ test.describe("profile bookings", () => {
     const dialog = page.getByRole("dialog", { name: "Visit notes" });
     await expect(dialog).toBeVisible();
     await expect(dialog).toContainText(service.name);
-    await expect(dialog).toContainText("6:15 pm");
+    await expect(dialog).toContainText("6:15 PM");
     await expect(dialog).toContainText(withNotes.reference);
     await expect(dialog).toContainText("Recurring headaches.");
     // The text is shown as text, not as markup.

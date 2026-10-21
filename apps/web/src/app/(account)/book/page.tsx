@@ -13,7 +13,7 @@ import { normaliseIndianMobile } from "@ayurshuddhi/shared/schemas/phone";
 export const metadata: Metadata = {
   title: "Book a Consultation",
   description:
-    "Book a consultation at AyurshuddhiWellness in Greater Noida. Choose a service, date and time; booking is free and you pay at the clinic.",
+    "Book a consultation at AyurshuddhiWellness in Greater Noida. Choose a date and time; booking is free online.",
   alternates: { canonical: "/book" },
   robots: { index: false, follow: true },
 };
@@ -68,14 +68,17 @@ export default async function BookPage({ searchParams }: PageProps<"/book">) {
             serviceId: service.serviceId,
             practitionerId: service.practitionerId,
             durationMinutes: service.durationMinutes,
-            pricePaise: service.pricePaise,
           }))}
           defaults={{
             serviceSlug: preselected,
             date: dateIsBookable ? requestedDate : "",
             startsAt: "",
             name: member?.fullName ?? "",
-            phone: (member?.phone && normaliseIndianMobile(member.phone)) || member?.phone || "",
+            // The form shows +91 itself, so a saved Indian mobile prefills as its 10 digits.
+            phone:
+              (member?.phone && normaliseIndianMobile(member.phone)?.slice(3)) ||
+              member?.phone ||
+              "",
             email: member?.email ?? "",
             notes: "",
             consent: false,

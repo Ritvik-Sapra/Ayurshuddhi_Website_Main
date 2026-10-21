@@ -2,6 +2,7 @@ import { expect, test, type APIRequestContext } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { addDays, clinicToday } from "@ayurshuddhi/shared/dates";
 import {
+  blockDay,
   bookingRows,
   profileRow,
   seedBookableService,
@@ -45,6 +46,35 @@ function payload(service: Service, slot: Slot, overrides: Record<string, unknown
     ...overrides,
   };
 }
+
+test.describe("GET /api/availability/days", () => {
+  test("lists today and the next 13 days, each with whether a slot is open", async ({
+    request,
+  }) => {
+    const service = await seedBookableService();
+    const closed = addDays(clinicToday(), 2);
+    await blockDay(service.practitionerId, closed);
+    const query = new URLSearchParams({
+      practitionerId: service.practitionerId,
+      serviceId: service.serviceId,
+    });
+
+    const response = await request.get(`/api/availability/days?${query}`);
+    expect(response.status()).toBe(200);
+    expect(response.headers()["cache-control"]).toBe("no-store");
+    const { days } = await response.json();
+    expect(days.map((day: { date: string }) => day.date)).toEqual(
+      Array.from({ length: 14 }, (_, offset) => addDays(clinicToday(), offset)),
+    );
+    // Open 09:00-18:00 every day, except the blocked one.
+    expect(days[1].hasSlots).toBe(true);
+    expect(days[2].hasSlots).toBe(false);
+    expect(days[13].hasSlots).toBe(true);
+
+    const invalid = await request.get("/api/availability/days?practitionerId=nope");
+    expect(invalid.status()).toBe(400);
+  });
+});
 
 test.describe("POST /api/book race safety", () => {
   test("two people booking one slot at once: exactly one 201, one 409, one row", async ({
@@ -134,7 +164,6 @@ test.describe("POST /api/book", () => {
         serviceName: service.name,
         startsAt: slot.starts_at,
         endsAt: slot.ends_at,
-        pricePaise: 123400,
       },
     });
     expect(Date.parse(slot.ends_at) - Date.parse(slot.starts_at)).toBe(30 * 60_000);

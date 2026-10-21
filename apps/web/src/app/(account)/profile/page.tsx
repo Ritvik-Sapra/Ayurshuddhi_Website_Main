@@ -35,7 +35,7 @@ function formatMemberSince(createdAt: string | null): string {
   return date.toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
 }
 
-/** "14 Oct 2026, 3:05 pm" in clinic time. */
+/** "14 Oct 2026, 3:05 pm" in clinic time (the consent history). */
 function formatWhen(iso: string): string {
   return new Date(iso).toLocaleString("en-IN", {
     day: "numeric",

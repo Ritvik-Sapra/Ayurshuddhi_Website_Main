@@ -64,7 +64,7 @@ test.describe("/admin bookings", () => {
 
     await page.goto(`/admin?date=${tomorrow()}`);
     const row = page.getByRole("row").filter({ hasText: booking.reference });
-    await expect(row).toContainText("10:30 am");
+    await expect(row).toContainText("10:30 AM");
     await expect(row).toContainText(service.name);
     await expect(row).toContainText("Admin View Guest");
     await expect(row.getByRole("link", { name: "+919811122233" })).toHaveAttribute(

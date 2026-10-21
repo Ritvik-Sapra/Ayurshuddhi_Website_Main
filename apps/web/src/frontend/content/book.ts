@@ -1,15 +1,21 @@
+import { site } from "@/frontend/content/site";
+
 export const bookPage = {
-  eyebrow: "Appointments",
+  eyebrow: "Free online booking",
   title: "Book a consultation",
-  intro:
-    "Pick a service and a time that suits you. Booking is free online; you pay at the clinic on the day.",
+  intro: "Choose a date and time that suits you. Booking is free online.",
+  /** The clinic's number, for changes and days with no times left. */
+  clinic: { phone: site.phone, phoneHref: site.phoneHref },
   fields: {
     service: "Service",
     servicePlaceholder: "Choose a service",
+    minutes: "minutes",
     date: "Date",
+    otherDate: "Other date",
+    unavailable: "Unavailable",
     slots: "Time (IST)",
     name: { label: "Full Name", placeholder: "Your full name" },
-    phone: { label: "Mobile number", placeholder: "98765 43210" },
+    phone: { label: "Mobile number", prefix: "+91", placeholder: "98765 43210" },
     email: {
       label: "Email",
       placeholder: "you@example.com",
@@ -28,15 +34,23 @@ export const bookPage = {
       after: ".",
     },
   },
-  price: {
-    payableAtClinic: "Payable at the clinic",
+  days: {
+    loading: "Loading dates…",
   },
   slots: {
-    chooseFirst: "Choose a service and date to see the available times.",
+    chooseFirst: "Choose a date to see the available times.",
     loading: "Loading available times…",
-    empty: "No times are free on this day. Please try another date.",
+    /** Announced to screen readers after the count, e.g. "6 times available". */
+    available: "times available",
+    empty: {
+      before: "No times left on this day. Please pick another date, or call us on ",
+      after: ".",
+    },
     error: "We couldn't load the available times. Please try again.",
     retry: "Try again",
+  },
+  summary: {
+    changes: { before: "To reschedule or cancel, call ", after: "." },
   },
   noServices:
     "Online booking isn't open right now. Please call or message the clinic to book a consultation.",
@@ -57,12 +71,18 @@ export const bookPage = {
   confirmation: {
     title: "You're booked",
     referenceLabel: "Reference",
-    serviceLabel: "Service",
-    whenLabel: "Date and time (IST)",
-    amountLabel: "Payable at the clinic",
-    note: "Please quote your reference when you arrive. You pay at the clinic on the day.",
+    copy: "Copy",
+    copied: "Copied",
+    copyLabel: "Copy your reference",
+    note: "Please quote your reference when you arrive.",
+    calendarLabel: "Add to calendar",
     profileLabel: "See your bookings",
     anotherLabel: "Book another consultation",
+  },
+  /** The calendar file: no personal data, only what is the same for every patient. */
+  calendar: {
+    title: "AyurShuddhi consultation",
+    location: `${site.name}, ${site.address.line}`,
   },
 };
 

@@ -104,7 +104,7 @@ export type UpcomingBooking = {
   title: string;
   /** Display-ready, e.g. "15 Oct 2026". */
   date: string;
-  /** Start time in clinic time, e.g. "10:30 am". */
+  /** Start time in clinic time, e.g. "10:30 AM". */
   time: string;
   /** "In clinic". */
   location: string;
@@ -114,7 +114,7 @@ export type UpcomingBooking = {
 /** What the "View notes" dialog shows for a past visit. */
 export type VisitDetails = {
   reference: string;
-  /** Start time in clinic time, e.g. "10:30 am". */
+  /** Start time in clinic time, e.g. "10:30 AM". */
   time: string;
   /** What the member wrote when booking, or null when they wrote nothing. */
   notes: string | null;
