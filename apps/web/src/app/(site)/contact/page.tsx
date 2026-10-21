@@ -1,4 +1,7 @@
 import type { Metadata } from "next";
+import { breadcrumbJsonLd, clinicJsonLd } from "@/frontend/lib/jsonld";
+import { pageMetadata } from "@/frontend/lib/metadata";
+import { JsonLd } from "@/frontend/components/ui/JsonLd";
 import { getContactPage } from "@/frontend/content";
 import { site } from "@/frontend/content/site";
 import { ContactForm } from "@/frontend/components/forms/ContactForm";
@@ -7,12 +10,12 @@ import { glassCardClass } from "@/frontend/components/ui/GlassCard";
 import { cn } from "@/frontend/lib/cn";
 import { MediaPlaceholder } from "@/frontend/components/ui/MediaPlaceholder";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "Contact",
   description:
     "Get in touch with AyurshuddhiWellness in Greater Noida: ask about therapies, book a consultation or send us a message. Open Monday to Sunday.",
-  alternates: { canonical: "/contact" },
-};
+  path: "/contact",
+});
 
 /** Contact page (no Figma screen): intro, clinic details and a message form in glass cards. */
 export default async function ContactPage() {
@@ -81,6 +84,8 @@ export default async function ContactPage() {
           </Reveal>
         </div>
       </section>
+      <JsonLd data={clinicJsonLd()} />
+      <JsonLd data={breadcrumbJsonLd([{ name: "Contact", path: "/contact" }])} />
     </>
   );
 }
