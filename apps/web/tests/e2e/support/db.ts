@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import postgres from "postgres";
 import { PRIVACY_VERSION, TERMS_VERSION } from "@ayurshuddhi/shared/constants";
 
@@ -76,27 +77,116 @@ export async function seedNotification(
     values (${userId}, 'email', ${template}, ${status})`;
 }
 
-type SeedBooking = {
-  serviceSlug?: string;
-  preferredDate: string;
-  timeWindow?: "morning" | "afternoon" | "evening" | "any";
-  consultationType?: "in_person" | "online_video";
-  status?: "new" | "contacted" | "confirmed" | "cancelled" | "completed";
-  notes?: string | null;
-  clinicNotes?: string | null;
+/** A practitioner and service of one test's own, open 09:00 to 18:00 IST every day. */
+export async function seedBookableService({
+  pricePaise = 80000,
+  durationMinutes = 45,
+}: { pricePaise?: number; durationMinutes?: number } = {}) {
+  const slug = `test-${randomUUID().slice(0, 8)}`;
+  const name = `Service ${slug}`;
+  const [row] = await sql<{ practitioner_id: string; service_id: string }[]>`
+    with p as (
+      insert into practitioners (name) values (${`Practitioner ${slug}`}) returning id
+    ),
+    s as (
+      insert into services (slug, name, duration_minutes, price_paise)
+      values (${slug}, ${name}, ${durationMinutes}, ${pricePaise}) returning id
+    ),
+    links as (
+      insert into practitioner_services (practitioner_id, service_id) select p.id, s.id from p, s
+    ),
+    rules as (
+      insert into availability_rules (practitioner_id, weekday, start_time, end_time)
+      select p.id, d, '09:00', '18:00' from p, generate_series(0, 6) d
+    )
+    select p.id as practitioner_id, s.id as service_id from p, s`;
+  return {
+    slug,
+    name,
+    serviceId: row.service_id,
+    practitionerId: row.practitioner_id,
+    pricePaise,
+    durationMinutes,
+  };
+}
+
+export type BookingRow = {
+  id: string;
+  reference: string;
+  patient_id: string | null;
+  patient_name: string | null;
+  patient_phone: string | null;
+  patient_email: string | null;
+  status: string;
+  payment_mode: string;
+  price_paise: number;
+  hold_expires_at: Date | null;
+  consent_at: Date | null;
+  starts_at: Date;
+  ends_at: Date;
+  notes: string | null;
+  cancelled_at: Date | null;
+  cancelled_by: string | null;
+  cancel_reason: string | null;
 };
 
-/** Puts a booking request in the test database for `userId`; returns its reference. */
-export async function seedBooking(userId: string, booking: SeedBooking) {
-  const [row] = await sql<{ reference: string }[]>`
-    insert into booking_requests
-      (user_id, service_slug, preferred_date, time_window, consultation_type,
-       contact_name, contact_phone, contact_email, notes, status, clinic_notes)
+export async function bookingRows(serviceId: string) {
+  return sql<BookingRow[]>`
+    select id, reference, patient_id, patient_name, patient_phone, patient_email, status,
+      payment_mode, price_paise, hold_expires_at, consent_at, starts_at, ends_at, notes,
+      cancelled_at, cancelled_by, cancel_reason
+    from bookings where service_id = ${serviceId} order by created_at`;
+}
+
+/** Puts a booking straight into the test database (for the profile and admin pages). */
+export async function seedBookingRow(
+  service: { serviceId: string; practitionerId: string; durationMinutes: number },
+  {
+    startsAt,
+    patientId = null,
+    status = "confirmed",
+    name = "Test Member",
+    phone = "+919876543210",
+    email = null,
+    notes = null,
+  }: {
+    startsAt: Date;
+    patientId?: string | null;
+    status?: "confirmed" | "cancelled" | "completed" | "no_show";
+    name?: string;
+    phone?: string;
+    email?: string | null;
+    notes?: string | null;
+  },
+) {
+  const endsAt = new Date(startsAt.getTime() + service.durationMinutes * 60_000);
+  const [row] = await sql<{ id: string; reference: string }[]>`
+    insert into bookings
+      (patient_id, practitioner_id, service_id, starts_at, ends_at, consultation_type, status,
+       price_paise, hold_expires_at, notes, patient_name, patient_phone, patient_email,
+       payment_mode, consent_at)
     values
-      (${userId}, ${booking.serviceSlug ?? "ayurveda"}, ${booking.preferredDate},
-       ${booking.timeWindow ?? "morning"}, ${booking.consultationType ?? "in_person"},
-       'Test Member', '+919876543210', 'member@example.com',
-       ${booking.notes ?? null}, ${booking.status ?? "new"}, ${booking.clinicNotes ?? null})
-    returning reference`;
-  return row.reference;
+      (${patientId}, ${service.practitionerId}, ${service.serviceId}, ${startsAt}, ${endsAt},
+       'in_person', ${status}, 80000, null, ${notes}, ${name}, ${phone}, ${email},
+       'pay_at_clinic', now())
+    returning id, reference`;
+  return row;
+}
+
+export async function setRole(userId: string, role: "patient" | "admin") {
+  await sql`update profiles set role = ${role} where id = ${userId}`;
+}
+
+export async function auditRows(entityId: string) {
+  return sql<{ actor_id: string | null; action: string; entity: string; metadata: unknown }[]>`
+    select actor_id, action, entity, metadata from audit_logs
+    where entity_id = ${entityId} order by id`;
+}
+
+/** Closes a whole clinic day (IST) for a practitioner, as the clinic would for a holiday. */
+export async function blockDay(practitionerId: string, date: string) {
+  await sql`
+    insert into availability_exceptions (practitioner_id, starts_at, ends_at, reason)
+    values (${practitionerId}, (${date}::date)::timestamp at time zone 'Asia/Kolkata',
+            (${date}::date + 1)::timestamp at time zone 'Asia/Kolkata', 'test')`;
 }

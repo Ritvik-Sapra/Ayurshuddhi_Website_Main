@@ -5,7 +5,8 @@ type ChoiceChipsProps = {
   legend: string;
   /** id prefix; the error paragraph is `${name}-error`. */
   name: string;
-  options: readonly { value: string; label: string }[];
+  /** `note` is shown after the label, e.g. "Unavailable" on a disabled option. */
+  options: readonly { value: string; label: string; disabled?: boolean; note?: string }[];
   registration: UseFormRegisterReturn;
   error?: string;
 };
@@ -31,10 +32,24 @@ export function ChoiceChips({ legend, name, options, registration, error }: Choi
               "transition-colors duration-150 hover:bg-cream/15",
               "has-[:checked]:bg-cream has-[:checked]:text-green-dark",
               "has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent",
+              "has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60",
             )}
           >
-            <input type="radio" value={option.value} className="sr-only" {...registration} />
+            <input
+              type="radio"
+              value={option.value}
+              disabled={option.disabled}
+              className="sr-only"
+              {...registration}
+            />
             {option.label}
+            {/* The space keeps "Mon 26 Oct Unavailable" two words for screen readers. */}
+            {option.note ? (
+              <>
+                {" "}
+                <span className="ml-2 text-xs/4">{option.note}</span>
+              </>
+            ) : null}
           </label>
         ))}
       </div>

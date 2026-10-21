@@ -10,6 +10,8 @@ export type TestUser = {
   email: string;
   fullName?: string;
   provider?: "email" | "google";
+  /** False for an account whose email address is not confirmed yet. */
+  emailConfirmed?: boolean;
 };
 
 const base64url = (value: string) => Buffer.from(value).toString("base64url");

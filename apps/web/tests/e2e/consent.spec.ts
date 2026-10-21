@@ -152,27 +152,6 @@ test.describe("email sign-up", () => {
     expect((await profileRow(id))?.terms_accepted_at).not.toBeNull();
   });
 
-  test("the member can book straight after confirming", async ({ page }) => {
-    const email = `booker-${Date.now()}@example.com`;
-    await submitSignUp(page, email);
-    await page.goto(confirmUrl(idForEmail(email), email));
-    await expect(page).toHaveURL(/\/profile$/);
-
-    // A real booking request goes through: the consent gate (403) is not in the way.
-    const response = await page.request.post("/api/book", {
-      data: {
-        service: "ayurveda",
-        preferredDate: new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10),
-        timeWindow: "any",
-        consultationType: "in_person",
-        contactName: "Test Person",
-        contactPhone: "9876543210",
-      },
-    });
-    expect(response.status()).toBe(200);
-    expect((await response.json()).reference).toBeTruthy();
-  });
-
   test("an account made under older terms is asked again", async ({ page }) => {
     // E.g. the terms changed between sign-up and confirmation.
     const email = `older-${Date.now()}@example.com`;
@@ -265,48 +244,41 @@ test.describe("Google sign-in", () => {
     expect((await profileRow(user.id))?.terms_accepted_at).not.toBeNull();
   });
 
-  test("a signed-in member without consent is sent to complete-profile from /book", async ({
+  test("a signed-in member without consent can still open /book (it has no member gate)", async ({
     page,
     context,
     baseURL,
   }) => {
     await signInAs(context, baseURL, { consent: "none" });
     await page.goto("/book?service=panchakarma");
-    await expect(page).toHaveURL(/\/signup\?complete=1&next=%2Fbook%3Fservice%3Dpanchakarma$/);
+    await expect(page).toHaveURL(/\/book\?service=panchakarma$/);
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Book a consultation" }),
+    ).toBeVisible();
   });
 });
 
 test.describe("gating", () => {
-  const booking = () => ({
-    service: "ayurveda",
-    preferredDate: new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10),
-    timeWindow: "any",
-    consultationType: "in_person",
-    contactName: "Test Member",
-    contactPhone: "9876543210",
-  });
-  const message = {
+  const message = () => ({
     fullName: "Test Member",
     email: "member@example.com",
     phone: "",
     subject: "General Inquiry",
     message: "Hello, I would like to know more about Panchakarma.",
     website: "",
-  };
+  });
+  const fromNewIp = () => ({ "x-forwarded-for": `10.7.${Math.floor(Math.random() * 255)}.1` });
 
   for (const consent of ["none", "withdrawn", "outdated"] as const) {
-    test(`/api/book and /api/contact return 403 consent_required (${consent})`, async ({
+    test(`/api/contact returns 403 consent_required (${consent})`, async ({
       page,
       context,
       baseURL,
     }) => {
       await signInAs(context, baseURL, { consent });
-      const book = await page.request.post("/api/book", { data: booking() });
-      expect(book.status()).toBe(403);
-      expect((await book.json()).code).toBe("consent_required");
       const contact = await page.request.post("/api/contact", {
-        data: message,
-        headers: { "x-forwarded-for": `10.7.${Math.floor(Math.random() * 255)}.1` },
+        data: message(),
+        headers: fromNewIp(),
       });
       expect(contact.status()).toBe(403);
       expect((await contact.json()).code).toBe("consent_required");
@@ -319,9 +291,12 @@ test.describe("gating", () => {
     baseURL,
   }) => {
     await signInAs(context, baseURL, { phone: null });
-    const book = await page.request.post("/api/book", { data: booking() });
-    expect(book.status()).toBe(403);
-    expect((await book.json()).code).toBe("profile_incomplete");
+    const contact = await page.request.post("/api/contact", {
+      data: message(),
+      headers: fromNewIp(),
+    });
+    expect(contact.status()).toBe(403);
+    expect((await contact.json()).code).toBe("profile_incomplete");
   });
 });
 
@@ -343,7 +318,7 @@ test.describe("/profile consent", () => {
     await expect(dialog).toBeVisible();
     await dialog.getByRole("button", { name: "Withdraw consent" }).click();
     await expect(card).toContainText(
-      "Consent withdrawn. You can't book or contact us until you accept again.",
+      "Consent withdrawn. You can't message us through the site until you accept again.",
     );
     // Still signed in, on the same page.
     await expect(page).toHaveURL(/\/profile$/);
@@ -353,20 +328,21 @@ test.describe("/profile consent", () => {
     });
     expect((await profileRow(user.id))?.terms_accepted_at).toBeNull();
 
-    const blocked = await page.request.post("/api/book", {
-      data: {
-        service: "ayurveda",
-        preferredDate: new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10),
-        timeWindow: "any",
-        consultationType: "in_person",
-        contactName: "Test Member",
-        contactPhone: "9876543210",
-      },
-    });
+    const contactNow = () =>
+      page.request.post("/api/contact", {
+        data: {
+          fullName: "Test Member",
+          email: "member@example.com",
+          phone: "",
+          subject: "General Inquiry",
+          message: "Hello, I would like to know more about Panchakarma.",
+          website: "",
+        },
+        headers: { "x-forwarded-for": `10.8.${Math.floor(Math.random() * 255)}.1` },
+      });
+    const blocked = await contactNow();
     expect(blocked.status()).toBe(403);
     expect((await blocked.json()).code).toBe("consent_required");
-    await page.goto("/book");
-    await expect(page).toHaveURL(/\/signup\?complete=1&next=%2Fbook$/);
 
     // Accept again from the profile page.
     await page.goto("/profile");
@@ -381,10 +357,7 @@ test.describe("/profile consent", () => {
       action: "granted",
       source: "profile",
     });
-    await page.goto("/book");
-    await expect(
-      page.getByRole("heading", { level: 1, name: "Request a consultation" }),
-    ).toBeVisible();
+    expect((await contactNow()).status()).toBe(200);
   });
 
   test("an outdated consent asks the member to accept the new versions", async ({

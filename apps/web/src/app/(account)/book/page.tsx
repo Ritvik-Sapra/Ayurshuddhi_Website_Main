@@ -1,19 +1,19 @@
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
-import { getCurrentMember, isUsable } from "@/backend/services/profile";
-import { BookRequestForm } from "@/frontend/components/forms/BookRequestForm";
+import { dbErrorCode } from "@ayurshuddhi/db/errors";
+import { getBookableServices, type BookableService } from "@/backend/services/bookableServices";
+import { getCurrentMember } from "@/backend/services/profile";
+import { BookingForm } from "@/frontend/components/forms/BookingForm";
 import { AccountShell } from "@/frontend/components/layout/AccountShell";
 import { GlassCard } from "@/frontend/components/ui/GlassCard";
 import { getBookPage } from "@/frontend/content";
 import { isIsoDate } from "@ayurshuddhi/shared/dates";
 import { bookingDateRange } from "@ayurshuddhi/shared/schemas/bookingRequest";
 import { normaliseIndianMobile } from "@ayurshuddhi/shared/schemas/phone";
-import { SERVICES, isServiceSlug } from "@ayurshuddhi/shared/services";
 
 export const metadata: Metadata = {
   title: "Book a Consultation",
   description:
-    "Request a consultation at AyurshuddhiWellness in Greater Noida. Choose a service, date and time of day; the clinic confirms with you by phone or email.",
+    "Book a consultation at AyurshuddhiWellness in Greater Noida. Choose a date and time; booking is free online.",
   alternates: { canonical: "/book" },
   robots: { index: false, follow: true },
 };
@@ -21,28 +21,30 @@ export const metadata: Metadata = {
 const first = (value: string | string[] | undefined) => (typeof value === "string" ? value : "");
 
 /**
- * /book: one consultation request form for every service. Members only; `?service=` and
- * `?date=` preselect the form when valid.
+ * /book: the booking form for guests and signed-in members. `?service=` and `?date=` preselect it
+ * when valid; a signed-in member's name, phone and email are prefilled from their profile.
  */
 export default async function BookPage({ searchParams }: PageProps<"/book">) {
   const params = await searchParams;
-  const service = first(params.service);
-  const date = first(params.date);
+  const requestedService = first(params.service);
+  const requestedDate = first(params.date);
 
-  // This page with its query, to come back to after logging in or finishing the profile.
-  const query = new URLSearchParams();
-  if (service) query.set("service", service);
-  if (date) query.set("date", date);
-  const here = encodeURIComponent(query.size ? `/book?${query}` : "/book");
+  const [content, member, services] = await Promise.all([
+    getBookPage(),
+    getCurrentMember(),
+    getBookableServices().catch((error: unknown) => {
+      // Code only. The form says online booking is closed instead of failing the page.
+      console.error("[book] services failed:", dbErrorCode(error) ?? "unknown");
+      return [] as BookableService[];
+    }),
+  ]);
 
-  const member = await getCurrentMember();
-  if (!member) redirect(`/login?next=${here}`);
-  // Profile incomplete or consent missing, withdrawn or for an older version: sort that out first.
-  if (!isUsable(member)) redirect(`/signup?complete=1&next=${here}`);
-
-  const content = await getBookPage();
   const dateRange = bookingDateRange();
-  const dateIsBookable = isIsoDate(date) && date >= dateRange.min && date <= dateRange.max;
+  const dateIsBookable =
+    isIsoDate(requestedDate) && requestedDate >= dateRange.min && requestedDate <= dateRange.max;
+  const preselected =
+    services.find((service) => service.slug === requestedService)?.slug ??
+    (services.length === 1 ? services[0].slug : "");
 
   return (
     <AccountShell className="items-center">
@@ -56,19 +58,30 @@ export default async function BookPage({ searchParams }: PageProps<"/book">) {
           {content.title}
         </h1>
         <p className="text-body">{content.intro}</p>
-        <BookRequestForm
+        <BookingForm
           content={content}
-          email={member.email ?? ""}
+          signedIn={member !== null}
           dateRange={dateRange}
+          services={services.map((service) => ({
+            slug: service.slug,
+            name: service.name,
+            serviceId: service.serviceId,
+            practitionerId: service.practitionerId,
+            durationMinutes: service.durationMinutes,
+          }))}
           defaults={{
-            service: isServiceSlug(service) ? service : SERVICES[0].slug,
-            preferredDate: dateIsBookable ? date : "",
-            timeWindow: "any",
-            consultationType: "in_person",
-            contactName: member.fullName ?? "",
-            contactPhone:
-              (member.phone && normaliseIndianMobile(member.phone)) || member.phone || "",
+            serviceSlug: preselected,
+            date: dateIsBookable ? requestedDate : "",
+            startsAt: "",
+            name: member?.fullName ?? "",
+            // The form shows +91 itself, so a saved Indian mobile prefills as its 10 digits.
+            phone:
+              (member?.phone && normaliseIndianMobile(member.phone)?.slice(3)) ||
+              member?.phone ||
+              "",
+            email: member?.email ?? "",
             notes: "",
+            consent: false,
             website: "",
           }}
         />

@@ -205,10 +205,16 @@ export const profiles = pgTable("profiles", {
 	pgPolicy("profiles_select_own", { as: "permissive", for: "select", to: ["authenticated"] }),
 ]);
 
+// Guest bookings (edited by hand to match the Supabase SQL; no drizzle-kit): patient_id is null for
+// a guest, whose name, phone and email are snapshotted from the form. Not expressible here, so not
+// mirrored: the exclusion constraint no_double_booking
+//   EXCLUDE USING gist (practitioner_id WITH =, tstzrange(starts_at, ends_at) WITH &&)
+//   WHERE (status <> 'cancelled')
+// which is the only guarantee against two bookings for one practitioner at once.
 export const bookings = pgTable("bookings", {
 	id: uuid().defaultRandom().primaryKey().notNull(),
 	reference: text().notNull().default(sql`upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 8))`),
-	patientId: uuid("patient_id").notNull(),
+	patientId: uuid("patient_id"),
 	practitionerId: uuid("practitioner_id").notNull(),
 	serviceId: uuid("service_id").notNull(),
 	startsAt: timestamp("starts_at", { withTimezone: true, mode: 'string' }).notNull(),
@@ -226,9 +232,16 @@ export const bookings = pgTable("bookings", {
 	cancelReason: text("cancel_reason"),
 	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
 	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	patientName: text("patient_name"),
+	patientPhone: text("patient_phone"),
+	patientEmail: text("patient_email"),
+	paymentMode: text("payment_mode").$type<'pay_at_clinic' | 'online'>().default('pay_at_clinic').notNull(),
+	consentAt: timestamp("consent_at", { withTimezone: true, mode: 'string' }),
 }, (table) => [
 	index("idx_bookings_hold").using("btree", table.holdExpiresAt.asc().nullsLast().op("timestamptz_ops")).where(sql`(status = 'pending_payment'::booking_status)`),
 	index("idx_bookings_patient").using("btree", table.patientId.asc().nullsLast().op("uuid_ops"), table.createdAt.desc().nullsFirst().op("timestamptz_ops")),
+	index("idx_bookings_patient_phone").using("btree", table.patientPhone.asc().nullsLast().op("text_ops"), table.startsAt.asc().nullsLast().op("timestamptz_ops")),
+	index("idx_bookings_starts_at").using("btree", table.startsAt.asc().nullsLast().op("timestamptz_ops")).where(sql`(status <> 'cancelled'::booking_status)`),
 	index("idx_bookings_practitioner_time").using("btree", table.practitionerId.asc().nullsLast().op("uuid_ops"), table.startsAt.asc().nullsLast().op("timestamptz_ops")),
 	index("idx_bookings_service").using("btree", table.serviceId.asc().nullsLast().op("uuid_ops")),
 	foreignKey({
@@ -262,6 +275,12 @@ export const bookings = pgTable("bookings", {
 	check("bookings_check", sql`ends_at > starts_at`),
 	check("bookings_notes_check", sql`char_length(notes) <= 500`),
 	check("bookings_price_paise_check", sql`price_paise >= 0`),
+	check("bookings_patient_name_check", sql`(char_length(patient_name) >= 2) AND (char_length(patient_name) <= 120)`),
+	check("bookings_patient_phone_check", sql`(char_length(patient_phone) >= 10) AND (char_length(patient_phone) <= 16)`),
+	check("bookings_patient_email_check", sql`char_length(patient_email) <= 254`),
+	check("bookings_payment_mode_check", sql`payment_mode = ANY (ARRAY['pay_at_clinic'::text, 'online'::text])`),
+	check("bookings_patient_identity_check", sql`(patient_id IS NOT NULL) OR ((patient_name IS NOT NULL) AND (patient_phone IS NOT NULL))`),
+	check("bookings_cash_not_pending_check", sql`(payment_mode = 'online'::text) OR (status <> 'pending_payment'::booking_status)`),
 ]);
 
 export const payments = pgTable("payments", {

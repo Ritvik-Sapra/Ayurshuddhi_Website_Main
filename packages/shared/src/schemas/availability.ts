@@ -13,3 +13,6 @@ export const availabilityQuerySchema = z.object({
     .regex(/^\d{4}-\d{2}-\d{2}$/)
     .refine(isRealDate, "Invalid date"),
 });
+
+/** GET /api/availability/days: which of the next 14 clinic days have an open slot. */
+export const availabilityDaysQuerySchema = availabilityQuerySchema.omit({ date: true });

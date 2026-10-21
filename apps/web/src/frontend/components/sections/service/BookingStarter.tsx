@@ -14,7 +14,7 @@ type BookingStarterProps = {
 
 /**
  * Figma: Booking. The glass card over a full-bleed photo on every service page. It only starts a
- * booking: an optional date, then /book (with the service and date filled in) takes the request.
+ * booking: an optional date, then /book (with the service and date filled in) takes the booking.
  */
 export function BookingStarter({ service, imageLabel, imageSrc }: BookingStarterProps) {
   const { name, durationMinutes } = getService(service);

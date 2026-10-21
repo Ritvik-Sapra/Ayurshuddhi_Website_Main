@@ -39,6 +39,9 @@ function userFromToken(header) {
       identities: [{ id: claims.sub, provider: claims.provider ?? "email" }],
       created_at: claims.created_at ?? "2026-01-01T00:00:00Z",
       last_sign_in_at: claims.last_sign_in_at,
+      // Every mocked session belongs to a confirmed address unless the token says otherwise.
+      email_confirmed_at:
+        claims.email_confirmed === false ? null : (claims.created_at ?? "2026-01-01T00:00:00Z"),
     };
   } catch {
     return null;

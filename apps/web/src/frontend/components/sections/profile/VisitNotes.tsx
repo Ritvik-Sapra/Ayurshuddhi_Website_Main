@@ -21,8 +21,8 @@ export function VisitNotes({ visit, copy, triggerLabel }: VisitNotesProps) {
   const titleId = useId();
   const details = [
     { label: copy.detailLabels.date, value: visit.date },
-    { label: copy.detailLabels.timeOfDay, value: visit.details.timeOfDay },
-    { label: copy.detailLabels.consultation, value: visit.details.consultation },
+    { label: copy.detailLabels.time, value: visit.details.time },
+    { label: copy.detailLabels.status, value: visit.statusLabel },
     { label: copy.detailLabels.reference, value: visit.details.reference },
   ];
 

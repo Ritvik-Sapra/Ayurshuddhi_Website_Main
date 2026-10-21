@@ -1,5 +1,3 @@
-import type { ConsultationType, TimeWindow } from "@ayurshuddhi/shared/schemas/bookingRequest";
-
 export const profilePage = {
   eyebrow: "User Portal",
   welcome: "Welcome back,",
@@ -32,12 +30,17 @@ export const profilePage = {
     heading: "Upcoming consultations",
     rescheduleLabel: "Reschedule",
     bookLabel: "Book a Consultation",
-    emptyMessage: "You have no upcoming consultations. Request one whenever you're ready.",
+    emptyMessage: "You have no upcoming consultations. Book one whenever you're ready.",
     loadError: "We couldn't load your consultations. Please refresh the page to try again.",
   },
   past: {
     heading: "Past visits",
-    completedLabel: "Completed",
+    /** A past booking's state: closed by the clinic, or not yet updated after the visit. */
+    statusLabels: {
+      completed: "Completed",
+      no_show: "Missed",
+      confirmed: "Awaiting update",
+    },
     viewNotesLabel: "View notes",
     emptyMessage: "Your completed visits will appear here.",
     loadError: "We couldn't load your visits. Please refresh the page to try again.",
@@ -47,8 +50,8 @@ export const profilePage = {
     detailLabels: {
       date: "Date",
       reference: "Reference",
-      timeOfDay: "Time of day",
-      consultation: "Consultation",
+      time: "Time (IST)",
+      status: "Status",
     },
     yourNotesHeading: "Your notes",
     noNotes: "No notes were added to this visit.",
@@ -58,35 +61,22 @@ export const profilePage = {
     confirmed: "Confirmed",
     pending: "Pending",
   },
-  /** How a booking request's time of day and consultation type read on a row. */
-  bookingLabels: {
-    timeWindows: {
-      morning: "Morning",
-      afternoon: "Afternoon",
-      evening: "Evening",
-      any: "Any time",
-    } satisfies Record<TimeWindow, string>,
-    consultationTypes: {
-      in_person: "In clinic",
-      online_video: "Online",
-    } satisfies Record<ConsultationType, string>,
-    /** Used when a request names a service that is no longer listed. */
-    fallbackTitle: "Consultation",
-  },
+  /** Where every booking takes place: online bookings are paid for and held at the clinic. */
+  bookingLocation: "In clinic",
   consent: {
     heading: "Your consent",
     states: {
       active: "You have accepted our current Terms & Conditions and Privacy Policy.",
-      withdrawn: "Consent withdrawn. You can't book or contact us until you accept again.",
+      withdrawn: "Consent withdrawn. You can't message us through the site until you accept again.",
       outdated:
-        "Our Terms & Conditions or Privacy Policy have changed since you accepted them. Please review and accept the new versions to keep booking and contacting us.",
-      none: "You haven't accepted our Terms & Conditions and Privacy Policy yet. Accept them to book or contact us.",
+        "Our Terms & Conditions or Privacy Policy have changed since you accepted them. Please review and accept the new versions to keep messaging us through the site.",
+      none: "You haven't accepted our Terms & Conditions and Privacy Policy yet. Accept them to message us through the site.",
     },
     versionLabels: { terms: "Terms", privacy: "Privacy Policy" },
     withdrawLabel: "Withdraw consent",
     withdrawDialog: {
       title: "Withdraw your consent?",
-      body: "You'll stay signed in, but you won't be able to book or contact us until you accept again. Your data isn't deleted; to have it deleted, use the request link below.",
+      body: "You'll stay signed in, but you won't be able to message us through the site until you accept again. Your data isn't deleted; to have it deleted, use the request link below.",
       confirmLabel: "Withdraw consent",
       cancelLabel: "Keep my consent",
     },
@@ -114,19 +104,19 @@ export type UpcomingBooking = {
   title: string;
   /** Display-ready, e.g. "15 Oct 2026". */
   date: string;
-  /** The time of day the member asked for, e.g. "Morning"; the clinic confirms the exact time. */
+  /** Start time in clinic time, e.g. "10:30 AM". */
   time: string;
-  /** "In clinic" or "Online". */
+  /** "In clinic". */
   location: string;
   status: BookingStatus;
 };
 
-/** What the "View notes" dialog shows for a completed visit. */
+/** What the "View notes" dialog shows for a past visit. */
 export type VisitDetails = {
   reference: string;
-  timeOfDay: string;
-  consultation: string;
-  /** What the member wrote in their request, or null when they wrote nothing. */
+  /** Start time in clinic time, e.g. "10:30 AM". */
+  time: string;
+  /** What the member wrote when booking, or null when they wrote nothing. */
   notes: string | null;
 };
 
@@ -135,6 +125,8 @@ export type PastVisit = {
   title: string;
   /** Display-ready, e.g. "12 Sep 2026". */
   date: string;
+  /** "Completed", "Missed" or "Awaiting update". */
+  statusLabel: string;
   details: VisitDetails;
 };
 

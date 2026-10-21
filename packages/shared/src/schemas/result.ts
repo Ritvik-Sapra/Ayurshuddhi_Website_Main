@@ -1,9 +1,11 @@
+import type { BookingConfirmation } from "./bookingRequest";
+
 /** Shape returned by every form endpoint, read by the client forms. */
 export type FormResult =
   | {
       ok: true;
-      /** Booking requests: the reference the clinic quotes back. */
-      reference?: string;
+      /** POST /api/book: what was booked, for the confirmation screen. */
+      booking?: BookingConfirmation;
       /** Email sign-up: confirmation link sent (or the neutral answer for a known address). */
       checkEmail?: boolean;
     }

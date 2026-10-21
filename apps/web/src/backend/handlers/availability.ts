@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 import { sql } from "drizzle-orm";
 import { db } from "@/backend/db/client";
-import { availabilityQuerySchema } from "@ayurshuddhi/shared/schemas/availability";
-
-const istDate = (ms: number) =>
-  new Date(ms).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+import {
+  availabilityDaysQuerySchema,
+  availabilityQuerySchema,
+} from "@ayurshuddhi/shared/schemas/availability";
+import { bookingDateRange } from "@ayurshuddhi/shared/schemas/bookingRequest";
 
 export async function getAvailability(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -19,10 +20,9 @@ export async function getAvailability(request: Request) {
 
   const { practitionerId, serviceId, date } = parsed.data;
 
-  // Only today (IST) up to 60 days ahead
-  const today = istDate(Date.now());
-  const maxDate = istDate(Date.now() + 60 * 24 * 60 * 60 * 1000);
-  if (date < today || date > maxDate) {
+  // Only today (IST) up to BOOKING_MAX_DAYS_AHEAD, the range /book and POST /api/book accept.
+  const { min, max } = bookingDateRange();
+  if (date < min || date > max) {
     return NextResponse.json({ error: "Date out of range" }, { status: 400 });
   }
 
@@ -34,12 +34,51 @@ export async function getAvailability(request: Request) {
       from get_available_slots(${practitionerId}::uuid, ${serviceId}::uuid, ${date}::date)
     `);
 
+    // Never cached: after a 409 SLOT_TAKEN, /book reloads the slots and must see the booking.
     return NextResponse.json(
       { slots: Array.from(rows) },
-      { headers: { "Cache-Control": "public, s-maxage=30, stale-while-revalidate=60" } },
+      { headers: { "Cache-Control": "no-store" } },
     );
   } catch (error) {
     console.error("availability failed", error);
+    return NextResponse.json({ error: "Could not load availability" }, { status: 500 });
+  }
+}
+
+/**
+ * GET /api/availability/days: today and the next 13 clinic days, each with whether it has an
+ * open slot, for the day picker on /book. One round trip: get_available_slots runs per day
+ * inside the query.
+ */
+export async function getAvailabilityDays(request: Request) {
+  const { searchParams } = new URL(request.url);
+  const parsed = availabilityDaysQuerySchema.safeParse({
+    practitionerId: searchParams.get("practitionerId"),
+    serviceId: searchParams.get("serviceId"),
+  });
+  if (!parsed.success) {
+    return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+  }
+
+  const { practitionerId, serviceId } = parsed.data;
+  const { min } = bookingDateRange();
+  try {
+    const rows = await db.execute(sql`
+      select
+        to_char(d, 'YYYY-MM-DD') as "date",
+        exists (
+          select 1 from get_available_slots(${practitionerId}::uuid, ${serviceId}::uuid, d)
+        ) as "hasSlots"
+      from (select ${min}::date + n as d from generate_series(0, 13) as n) as days
+      order by d
+    `);
+
+    return NextResponse.json(
+      { days: Array.from(rows) },
+      { headers: { "Cache-Control": "no-store" } },
+    );
+  } catch (error) {
+    console.error("availability days failed", error);
     return NextResponse.json({ error: "Could not load availability" }, { status: 500 });
   }
 }

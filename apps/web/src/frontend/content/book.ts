@@ -1,49 +1,88 @@
-import type { ConsultationType, TimeWindow } from "@ayurshuddhi/shared/schemas/bookingRequest";
+import { site } from "@/frontend/content/site";
 
 export const bookPage = {
-  eyebrow: "Appointments",
-  title: "Request a consultation",
-  intro:
-    "Tell us what you'd like and when suits you. This sends a request; the clinic confirms the exact time with you.",
+  eyebrow: "Free online booking",
+  title: "Book a consultation",
+  intro: "Choose a date and time that suits you. Booking is free online.",
+  /** The clinic's number, for changes and days with no times left. */
+  clinic: { phone: site.phone, phoneHref: site.phoneHref },
   fields: {
     service: "Service",
-    preferredDate: "Preferred date",
-    timeWindow: "Time of day",
-    consultationType: "Consultation",
-    contactName: { label: "Full Name", placeholder: "Your full name" },
-    contactPhone: { label: "Mobile number", placeholder: "98765 43210" },
-    email: { label: "Email", note: "From your account" },
-    notes: { label: "Notes", placeholder: "Anything we should know before we call?" },
+    servicePlaceholder: "Choose a service",
+    minutes: "minutes",
+    date: "Date",
+    otherDate: "Other date",
+    unavailable: "Unavailable",
+    slots: "Time (IST)",
+    name: { label: "Full Name", placeholder: "Your full name" },
+    phone: { label: "Mobile number", prefix: "+91", placeholder: "98765 43210" },
+    email: {
+      label: "Email",
+      placeholder: "you@example.com",
+      note: "For your confirmation. Use the same email when you create an account to see this booking in your profile.",
+    },
+    notes: {
+      label: "Anything we should know",
+      placeholder: "For example, a preferred language or help getting to the room",
+      note: "Please don't include medical history. The practitioner will go through it with you at the visit.",
+    },
+    consent: {
+      before:
+        "I agree that AyurshuddhiWellness may use these details to manage this booking, as described in the ",
+      privacyLabel: "Privacy Policy",
+      privacyHref: "/privacy-policy",
+      after: ".",
+    },
   },
-  timeWindows: {
-    morning: "Morning",
-    afternoon: "Afternoon",
-    evening: "Evening",
-    any: "No preference",
-  } satisfies Record<TimeWindow, string>,
-  consultationTypes: {
-    in_person: "In person",
-    online_video: "Online video",
-  } satisfies Record<ConsultationType, string>,
-  submit: "Send request",
-  submitting: "Sending…",
+  days: {
+    loading: "Loading dates…",
+  },
+  slots: {
+    chooseFirst: "Choose a date to see the available times.",
+    loading: "Loading available times…",
+    /** Announced to screen readers after the count, e.g. "6 times available". */
+    available: "times available",
+    empty: {
+      before: "No times left on this day. Please pick another date, or call us on ",
+      after: ".",
+    },
+    error: "We couldn't load the available times. Please try again.",
+    retry: "Try again",
+  },
+  summary: {
+    changes: { before: "To reschedule or cancel, call ", after: "." },
+  },
+  noServices:
+    "Online booking isn't open right now. Please call or message the clinic to book a consultation.",
+  submit: "Book consultation",
+  submitting: "Booking…",
   errors: {
-    duplicate_request:
-      "You already have an open request for this service on this date. We will contact you about it.",
-    too_many_open:
-      "You already have 5 requests waiting for the clinic. We will contact you about those first.",
-    rate_limited: "You've sent several requests in the last hour. Please try again later.",
     invalid: "Please check the highlighted fields.",
-    failed: "We couldn't send your request. Please try again in a moment.",
-    offline: "We couldn't send your request. Check your connection and try again.",
+    DUPLICATE_SUBMISSION:
+      "This form was already used for a different booking. Please check and try again.",
+    too_many_upcoming: "You already have 2 upcoming bookings. Please call the clinic to book more.",
+    too_many_today:
+      "You've made several bookings today. Please call the clinic or try again tomorrow.",
+    service_unavailable: "That service can't be booked online right now. Please choose another.",
+    failed: "We couldn't book your consultation. Please try again in a moment.",
+    offline: "We couldn't book your consultation. Check your connection and try again.",
     timeout: "This is taking longer than it should. Please try again.",
   },
   confirmation: {
-    title: "Request sent",
-    referenceLabel: "Your reference",
-    notConfirmed: "This is a request, not a confirmed booking.",
-    profileLabel: "Go to your profile",
-    anotherLabel: "Request another consultation",
+    title: "You're booked",
+    referenceLabel: "Reference",
+    copy: "Copy",
+    copied: "Copied",
+    copyLabel: "Copy your reference",
+    note: "Please quote your reference when you arrive.",
+    calendarLabel: "Add to calendar",
+    profileLabel: "See your bookings",
+    anotherLabel: "Book another consultation",
+  },
+  /** The calendar file: no personal data, only what is the same for every patient. */
+  calendar: {
+    title: "AyurShuddhi consultation",
+    location: `${site.name}, ${site.address.line}`,
   },
 };
 

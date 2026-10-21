@@ -5,8 +5,11 @@ test.describe("navigation", () => {
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1 })).toContainText("Rooted in Ancient Wisdom");
     await page.getByRole("link", { name: "Book Now" }).click();
-    // /book is for members: signed out, it goes to log in and comes back afterwards.
-    await expect(page).toHaveURL(/\/login\?next=%2Fbook$/);
+    // Guests book too: no log-in step.
+    await expect(page).toHaveURL(/\/book$/);
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Book a consultation" }),
+    ).toBeVisible();
   });
 
   test("menu opens, closes with Escape and returns focus", async ({ page }) => {

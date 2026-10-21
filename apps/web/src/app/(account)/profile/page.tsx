@@ -35,7 +35,7 @@ function formatMemberSince(createdAt: string | null): string {
   return date.toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
 }
 
-/** "14 Oct 2026, 3:05 pm" in clinic time. */
+/** "14 Oct 2026, 3:05 pm" in clinic time (the consent history). */
 function formatWhen(iso: string): string {
   return new Date(iso).toLocaleString("en-IN", {
     day: "numeric",
@@ -47,7 +47,7 @@ function formatWhen(iso: string): string {
   });
 }
 
-/** Profile page (Figma: Profile, desktop and mobile). The signed-in member's own row, consent history and booking requests. */
+/** Profile page (Figma: Profile, desktop and mobile). The signed-in member's own row, consent history and bookings. */
 export default async function ProfilePage() {
   const [profilePage, member] = await Promise.all([getProfilePage(), getCurrentMember()]);
   // Only a session is needed: a member who withdrew consent comes here to accept again.
