@@ -69,7 +69,7 @@ export function AdminBookingActions({
             name="reason"
             type="text"
             maxLength={200}
-            className="min-h-11 rounded-sm bg-glass-strong px-3 text-small text-white"
+            className="min-h-11 rounded-sm bg-glass-strong px-3 text-body text-white md:text-small"
           />
           <button
             type="submit"

@@ -2,7 +2,8 @@ import type { Testimonial } from "@/frontend/content/about";
 import { TestimonialCard } from "@/frontend/components/cards/TestimonialCard";
 
 const GROUP = "flex shrink-0 gap-6 pr-6";
-const CARD = "w-80 shrink-0 md:w-86";
+// Never wider than 85% of a phone screen, so the next card always peeks in.
+const CARD = "w-[min(20rem,85vw)] shrink-0 md:w-86";
 
 /**
  * Figma: Testimonials. The cards drift sideways in one endless loop (motion.css "Testimonial
@@ -11,9 +12,11 @@ const CARD = "w-80 shrink-0 md:w-86";
  */
 export function TestimonialMarquee({ testimonials }: { testimonials: Testimonial[] }) {
   return (
-    <div className="marquee">
+    // Focusable: under reduced motion it is a sideways scroller keyboard users must reach, and
+    // focusing it pauses the drift (motion.css).
+    <div className="marquee" role="region" aria-label="Client testimonials" tabIndex={0}>
       <div className="marquee-track">
-        <ul className={GROUP} aria-label="Client testimonials">
+        <ul className={GROUP}>
           {testimonials.map((testimonial) => (
             <li key={testimonial.name} className={CARD}>
               <TestimonialCard testimonial={testimonial} />

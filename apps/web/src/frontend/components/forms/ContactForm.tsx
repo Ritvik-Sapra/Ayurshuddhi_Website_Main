@@ -168,7 +168,12 @@ export function ContactForm({ className }: { className?: string }) {
           </p>
         ) : null}
 
-        <Button type="submit" disabled={isSubmitting} aria-busy={isSubmitting} className="w-fit">
+        <Button
+          type="submit"
+          disabled={isSubmitting}
+          aria-busy={isSubmitting}
+          className="w-full md:w-fit"
+        >
           {isSubmitting ? "Sending…" : "Send Message"}
         </Button>
       </form>

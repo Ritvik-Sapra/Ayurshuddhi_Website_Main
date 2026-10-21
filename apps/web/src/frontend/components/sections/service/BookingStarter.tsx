@@ -21,7 +21,8 @@ export function BookingStarter({ service, imageLabel, imageSrc }: BookingStarter
   return (
     <section
       aria-labelledby="book-heading"
-      className="relative min-h-[824px] px-5 pb-6 pt-12 lg:min-h-[900px] lg:px-8 lg:pb-[136px] lg:pt-40"
+      // Phones: as tall as the card. From md up the photo gets its full Figma height.
+      className="relative px-5 pb-12 pt-12 md:min-h-[824px] md:pb-6 lg:min-h-[900px] lg:px-8 lg:pb-[136px] lg:pt-40"
     >
       <ScrollToHash id="book" />
       <MediaPlaceholder label={imageLabel} src={imageSrc} decorative className="absolute inset-0" />

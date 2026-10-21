@@ -1,13 +1,12 @@
 import Link from "next/link";
 import type { ComponentProps } from "react";
 import { CheckboxField } from "@/frontend/components/forms/CheckboxField";
+import { textLinkClass as linkClass } from "@/frontend/components/ui/FormField";
 import { CONSENT_CHECKBOX, CONSENT_NOTICE, SIGNUP_AGREEMENT } from "@/frontend/content/legal";
 
 type ConsentFieldProps = Omit<ComponentProps<typeof CheckboxField>, "children" | "id"> & {
   id: string;
 };
-
-const linkClass = "underline underline-offset-2";
 
 /** The plain-language "How we use your information" box shown wherever people agree to the terms. */
 function ConsentNotice({ id }: { id: string }) {

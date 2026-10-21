@@ -194,7 +194,12 @@ export function AccountForm(props: AccountFormProps) {
         </p>
       ) : null}
 
-      <Button type="submit" disabled={isSubmitting} aria-busy={isSubmitting} className="w-fit">
+      <Button
+        type="submit"
+        disabled={isSubmitting}
+        aria-busy={isSubmitting}
+        className="w-full md:w-fit"
+      >
         {signup
           ? isSubmitting
             ? content.submitting

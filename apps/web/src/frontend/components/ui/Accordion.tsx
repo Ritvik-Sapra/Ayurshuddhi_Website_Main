@@ -43,13 +43,14 @@ export function Accordion({ items, className }: AccordionProps) {
                 aria-controls={panelId}
                 onClick={() => setOpenIndex(open ? null : index)}
                 className={cn(
-                  "group/faq relative flex w-full items-center gap-4 text-left text-faq",
-                  // 44px+ hit area without moving the Figma layout.
+                  // Phones: a real 44px row with the question left-aligned. From md up the Figma
+                  // layout, with the ::after stretching the hit area to 44px instead.
+                  "group/faq relative flex min-h-11 w-full items-center gap-4 text-left text-faq md:min-h-0",
                   "after:absolute after:-inset-y-2 after:inset-x-0 after:content-['']",
                 )}
               >
                 <span className="shrink-0">{number}.</span>
-                <span className="min-w-0 flex-1 text-center transition-transform duration-150 group-hover/faq:translate-x-0.5 motion-reduce:transform-none">
+                <span className="min-w-0 flex-1 text-left transition-transform duration-150 group-hover/faq:translate-x-0.5 motion-reduce:transform-none md:text-center">
                   {item.question}
                 </span>
                 <ChevronTile direction={open ? "up" : "down"} />
@@ -64,7 +65,7 @@ export function Accordion({ items, className }: AccordionProps) {
               className="faq-panel"
             >
               <div>
-                <p className="faq-answer mx-auto max-w-[318px] pt-5 text-center text-body">
+                <p className="faq-answer pt-5 text-left text-body md:mx-auto md:max-w-[318px] md:text-center">
                   {item.answer}
                 </p>
               </div>

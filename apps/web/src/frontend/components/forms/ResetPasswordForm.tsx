@@ -49,7 +49,7 @@ export function ResetPasswordForm({ content, action }: ResetPasswordFormProps) {
       <div role="status" className="flex flex-col gap-3">
         <p className="text-h5">{content.expired.title}</p>
         <p className="text-body">{content.expired.body}</p>
-        <Button href={content.expired.action.href} className="w-fit">
+        <Button href={content.expired.action.href} className="w-full md:w-fit">
           {content.expired.action.label}
         </Button>
       </div>
@@ -93,7 +93,12 @@ export function ResetPasswordForm({ content, action }: ResetPasswordFormProps) {
           {errors.root.message}
         </p>
       ) : null}
-      <Button type="submit" disabled={isSubmitting} aria-busy={isSubmitting} className="w-fit">
+      <Button
+        type="submit"
+        disabled={isSubmitting}
+        aria-busy={isSubmitting}
+        className="w-full md:w-fit"
+      >
         {isSubmitting ? content.submitting : content.submit}
       </Button>
     </form>

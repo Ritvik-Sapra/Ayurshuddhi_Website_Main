@@ -18,14 +18,15 @@ export function AboutHeroStory({ story, blocks, headingId, className }: AboutHer
     >
       <div className="flex flex-col gap-4">
         <p className="text-small text-accent-soft">{story.eyebrow}</p>
-        <h2 id={headingId} className="text-h5 lg:text-h4">
+        {/* The page's h1. Only one of the two instances is ever displayed. */}
+        <h1 id={headingId} className="text-h5 lg:text-h4">
           {story.headline}
-        </h2>
+        </h1>
         <p className="text-body">{story.intro}</p>
       </div>
       {blocks.map((block) => (
         <div key={block.title} className="flex flex-col gap-3">
-          <h3 className="text-h6">{block.title}</h3>
+          <h2 className="text-h6">{block.title}</h2>
           <p className="text-body">{block.text}</p>
         </div>
       ))}

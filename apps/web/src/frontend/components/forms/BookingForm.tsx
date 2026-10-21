@@ -8,7 +8,7 @@ import { BookingConfirmed, BookingSummary } from "@/frontend/components/forms/Bo
 import { CheckboxField } from "@/frontend/components/forms/CheckboxField";
 import { ChoiceChips } from "@/frontend/components/forms/ChoiceChips";
 import { Button } from "@/frontend/components/ui/Button";
-import { FormField, controlClass } from "@/frontend/components/ui/FormField";
+import { FormField, controlClass, textLinkClass } from "@/frontend/components/ui/FormField";
 import { SelectControl } from "@/frontend/components/ui/SelectControl";
 import type { BookPageContent } from "@/frontend/content/book";
 import { cn } from "@/frontend/lib/cn";
@@ -251,7 +251,7 @@ export function BookingForm({
   }
 
   const phoneLink = (
-    <a href={content.clinic.phoneHref} className="underline underline-offset-2">
+    <a href={content.clinic.phoneHref} className={textLinkClass}>
       {content.clinic.phone}
     </a>
   );
@@ -305,6 +305,7 @@ export function BookingForm({
             note: day.hasSlots ? undefined : fields.unavailable,
           }))}
           registration={register("date", { onChange: clearSlot })}
+          strip
         />
       ) : days.status === "loading" ? (
         <p className="text-small text-cream/85">{content.days.loading}</p>
@@ -401,7 +402,7 @@ export function BookingForm({
           <div className="relative">
             <span
               id="book-phone-prefix"
-              className="pointer-events-none absolute left-6 top-1/2 -translate-y-1/2 text-small text-white"
+              className="pointer-events-none absolute left-6 top-1/2 -translate-y-1/2 text-body text-white md:text-small"
             >
               {fields.phone.prefix}
             </span>
@@ -474,7 +475,7 @@ export function BookingForm({
           href={fields.consent.privacyHref}
           target="_blank"
           rel="noopener noreferrer"
-          className="underline underline-offset-2"
+          className={textLinkClass}
         >
           {fields.consent.privacyLabel}
           <span className="sr-only"> (opens in a new tab)</span>
@@ -511,7 +512,7 @@ export function BookingForm({
           {signedIn && errors.root.type === "too_many_upcoming" ? (
             <>
               {" "}
-              <Link href="/profile" className="underline underline-offset-2">
+              <Link href="/profile" className={textLinkClass}>
                 {content.confirmation.profileLabel}
               </Link>
             </>
@@ -519,7 +520,12 @@ export function BookingForm({
         </p>
       ) : null}
 
-      <Button type="submit" disabled={isSubmitting} aria-busy={isSubmitting} className="w-fit">
+      <Button
+        type="submit"
+        disabled={isSubmitting}
+        aria-busy={isSubmitting}
+        className="w-full md:w-fit"
+      >
         {isSubmitting ? content.submitting : content.submit}
       </Button>
     </form>

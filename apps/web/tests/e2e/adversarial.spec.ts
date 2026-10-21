@@ -90,7 +90,8 @@ async function expectMenuWorks(page: Page) {
   await expect(menu(page)).toBeVisible();
   await page.waitForTimeout(SETTLE_MS);
   const links = menu(page).locator("nav a");
-  await expect(links).toHaveCount(7);
+  // Six page links, then Log in and Create account in the User Portal card (signed out).
+  await expect(links).toHaveCount(8);
   for (const link of await links.all()) {
     await expect(link).toBeVisible();
     await expect(link.locator("xpath=..")).toHaveCSS("opacity", "1");
@@ -427,7 +428,7 @@ test.describe("boundaries: hostile URLs", () => {
     });
     const errors = watchErrors(page);
     await page.goto("/");
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("Rooted in Ancient Wisdom");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Rooted in ancient wisdom");
     await expect(page.locator("video")).toHaveCount(0);
     expect(errors).toEqual([]);
   });

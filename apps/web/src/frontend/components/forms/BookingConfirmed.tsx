@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Button } from "@/frontend/components/ui/Button";
+import { textLinkClass } from "@/frontend/components/ui/FormField";
 import type { BookPageContent } from "@/frontend/content/book";
 import { bookingIcs, downloadFile } from "@/frontend/lib/calendar";
 import { formatClinicDay, formatClinicRange, formatClinicWeekday } from "@ayurshuddhi/shared/dates";
@@ -26,7 +27,7 @@ export function BookingSummary({ serviceName, startsAt, endsAt, content }: Summa
       </p>
       <p className="text-small">
         {changes.before}
-        <a href={content.clinic.phoneHref} className="underline underline-offset-2">
+        <a href={content.clinic.phoneHref} className={textLinkClass}>
           {content.clinic.phone}
         </a>
         {changes.after}

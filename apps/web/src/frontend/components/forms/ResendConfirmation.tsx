@@ -80,7 +80,12 @@ export function ResendConfirmation({ copy, action }: ResendConfirmationProps) {
           {errors.root.message}
         </p>
       ) : null}
-      <Button type="submit" disabled={isSubmitting} aria-busy={isSubmitting} className="w-fit">
+      <Button
+        type="submit"
+        disabled={isSubmitting}
+        aria-busy={isSubmitting}
+        className="w-full md:w-fit"
+      >
         {isSubmitting ? copy.resending : copy.resendLabel}
       </Button>
     </form>
