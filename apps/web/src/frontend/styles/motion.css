@@ -735,6 +735,17 @@ body:has(.home-intro[data-state="play"]) :is(header > .menu-trigger, .home-revea
 body:has(.home-intro[data-state="play"]) .home-reveal {
   transform: translateY(16px);
 }
+/* The headline and menu button fade up while the wordmark lands (HomeIntro sets data-headline). */
+body:has(.home-intro[data-state="play"][data-headline]) :is(header > .menu-trigger, .home-reveal) {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 0.7s var(--ease-out-expo),
+    transform 0.7s var(--ease-out-expo);
+}
+body:has(.home-intro[data-state="play"][data-headline]) .home-reveal--late {
+  transition-delay: 0.12s;
+}
 body:has(.home-intro[data-state="reveal"]) :is(header > .menu-trigger, .home-reveal) {
   transition:
     opacity 0.7s var(--ease-out-expo),

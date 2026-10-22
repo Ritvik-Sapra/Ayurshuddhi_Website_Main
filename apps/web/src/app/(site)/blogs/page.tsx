@@ -1,4 +1,7 @@
 import type { Metadata } from "next";
+import { breadcrumbJsonLd } from "@/frontend/lib/jsonld";
+import { pageMetadata } from "@/frontend/lib/metadata";
+import { JsonLd } from "@/frontend/components/ui/JsonLd";
 import { getBlogPosts } from "@/frontend/content";
 import { blogsIntro } from "@/frontend/content/blogs";
 import { BlogCard } from "@/frontend/components/cards/BlogCard";
@@ -6,12 +9,12 @@ import { DragScroll } from "@/frontend/components/ui/DragScroll";
 import { Reveal } from "@/frontend/components/ui/Reveal";
 import { StaggerGroup, StaggerItem } from "@/frontend/components/ui/Stagger";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "Blogs",
   description:
     "Ayurvedic wisdom in modern stories: seasonal rituals, herbal spotlights and guides to mindful living from AyurshuddhiWellness.",
-  alternates: { canonical: "/blogs" },
-};
+  path: "/blogs",
+});
 
 /** Figma: Blogs. A list of articles on mobile, a draggable snap carousel on desktop. */
 export default async function BlogsPage() {
@@ -35,6 +38,7 @@ export default async function BlogsPage() {
           ))}
         </DragScroll>
       </StaggerGroup>
+      <JsonLd data={breadcrumbJsonLd([{ name: "Blogs", path: "/blogs" }])} />
     </section>
   );
 }

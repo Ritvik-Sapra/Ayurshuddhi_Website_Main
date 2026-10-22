@@ -3,7 +3,9 @@ import { notFound } from "next/navigation";
 import { getBlogPost } from "@/frontend/content";
 import { blogPosts } from "@/frontend/content/blogs";
 import { site } from "@/frontend/content/site";
-import { jsonLdString } from "@/frontend/lib/jsonld";
+import { breadcrumbJsonLd } from "@/frontend/lib/jsonld";
+import { pageMetadata } from "@/frontend/lib/metadata";
+import { JsonLd } from "@/frontend/components/ui/JsonLd";
 import { ArticleView } from "@/frontend/components/sections/blog/ArticleView";
 
 // Only published posts have a page; every other slug is a 404.
@@ -17,18 +19,12 @@ export async function generateMetadata({ params }: PageProps<"/blogs/[slug]">): 
   const { slug } = await params;
   const post = await getBlogPost(slug);
   if (!post) return {};
-  return {
+  return pageMetadata({
     title: post.title,
     description: post.excerpt,
-    alternates: { canonical: `/blogs/${post.slug}` },
-    openGraph: {
-      type: "article",
-      title: post.title,
-      description: post.excerpt,
-      publishedTime: post.date?.iso,
-      modifiedTime: post.updated?.iso,
-    },
-  };
+    path: `/blogs/${post.slug}`,
+    article: { publishedTime: post.date?.iso, modifiedTime: post.updated?.iso },
+  });
 }
 
 /** Figma: Article (Dinacharya). */
@@ -51,10 +47,12 @@ export default async function BlogArticlePage({ params }: PageProps<"/blogs/[slu
   return (
     <>
       <ArticleView post={post} />
-      <script
-        type="application/ld+json"
-        // Static, server-generated data: safe to inline.
-        dangerouslySetInnerHTML={{ __html: jsonLdString(jsonLd) }}
+      <JsonLd data={jsonLd} />
+      <JsonLd
+        data={breadcrumbJsonLd([
+          { name: "Blogs", path: "/blogs" },
+          { name: post.title, path: `/blogs/${post.slug}` },
+        ])}
       />
     </>
   );

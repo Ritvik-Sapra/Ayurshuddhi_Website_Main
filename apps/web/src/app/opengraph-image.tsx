@@ -2,9 +2,10 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
 import { site } from "@/frontend/content/site";
+import { shareImage } from "@/frontend/lib/metadata";
 
-export const alt = `${site.name}: Ayurveda & Naturopathy in Greater Noida`;
-export const size = { width: 1200, height: 630 };
+export const alt = shareImage.alt;
+export const size = { width: shareImage.width, height: shareImage.height };
 export const contentType = "image/png";
 
 /** Default share image: the full logo and tagline on brand green. */
