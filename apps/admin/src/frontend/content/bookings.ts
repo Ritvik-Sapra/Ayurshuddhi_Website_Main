@@ -1,0 +1,92 @@
+import { plural } from "@/frontend/lib/format";
+
+export const bookingsPage = {
+  title: "Bookings",
+  intro: "All scheduled visits. Use the tabs to see today, upcoming or past visits.",
+  nounPlural: "bookings",
+  whenLabel: "Show bookings",
+  when: {
+    upcoming: "Upcoming",
+    today: "Today",
+    past: "Past",
+    all: "All",
+  },
+  searchLabel: "Search bookings",
+  searchPlaceholder: "Name, phone, email or reference",
+  statusLabel: "Status",
+  statusChipsLabel: "Filter by status",
+  anyStatus: "Any status",
+  printSheet: "Print today's sheet",
+  empty: {
+    upcoming: "No upcoming bookings. New requests will show up here.",
+    today: "No bookings today. New requests will show up here.",
+    past: "No past bookings yet. Visits will show up here once their date has passed.",
+    all: "No bookings yet. New requests will show up here.",
+  },
+  noMatch: (query: string) =>
+    `No bookings match “${query}”. Try a different name, phone number, email or reference.`,
+  noMatchFilters: "No bookings match these filters. Try a different status or time period.",
+  columns: {
+    visit: "Visit",
+    patient: "Patient",
+    service: "Service",
+    status: "Status",
+    payment: "Payment",
+    received: "Received",
+    reference: "Reference",
+  },
+  cardLabels: {
+    service: "Service",
+    payment: "Payment",
+    received: "Received",
+    reference: "Reference",
+  },
+};
+
+export const bookingDetail = {
+  back: "All bookings",
+  titleFallback: "Booking",
+  referenceLabel: "Reference",
+  sections: {
+    patient: "Patient",
+    visit: "Visit",
+    payment: "Payment",
+    consent: "Consent",
+  },
+  fields: {
+    name: "Name",
+    phone: "Phone",
+    email: "Email",
+    account: "Booked as",
+    service: "Service",
+    practitioner: "With",
+    date: "Date",
+    time: "Time",
+    type: "Type",
+    status: "Status",
+    received: "Request received",
+    note: "Patient's note",
+    cancelled: "Cancelled",
+    cancelReason: "Reason given",
+    mode: "How they pay",
+    amount: "Amount",
+  },
+  none: "Not given",
+  noNote: "No note",
+  account: { member: "A signed-in member", guest: "A guest (no account)" },
+  timeRange: (start: string, end: string) => `${start} to ${end}`,
+  cancelledOn: (when: string) => `Cancelled on ${when}`,
+  consentGiven: (when: string) => `Agreed to terms on ${when}`,
+  consentMissing: "There is no record that this patient agreed to the terms for this booking.",
+};
+
+export const daySheet = {
+  title: "Day sheet",
+  heading: (date: string) => `Visits for ${date}`,
+  printedAt: (time: string) => `Printed at ${time}`,
+  print: "Print",
+  back: "Back to bookings",
+  columns: { time: "Time", name: "Name", phone: "Phone", service: "Service" },
+  empty: "No visits today. New bookings for today will show up here.",
+  summary: (count: number) => `${plural(count, "visit")} today`,
+};
