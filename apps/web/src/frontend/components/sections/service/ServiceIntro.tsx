@@ -24,6 +24,8 @@ export function ServiceIntro({ title, intro, imageSrc, imageLabel }: ServiceIntr
         label={imageLabel}
         src={imageSrc}
         decorative
+        // On the first screen, so it is the page's LCP image: not lazy, preloaded.
+        preload
         sizes="(min-width: 1024px) 100vw, 350px"
         className="h-[135px] w-full max-w-[350px] lg:h-[147px] lg:max-w-none"
       />

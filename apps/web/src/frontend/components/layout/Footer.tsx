@@ -6,6 +6,12 @@ import { site } from "@/frontend/content/site";
 import { cn } from "@/frontend/lib/cn";
 import { cormorant, inter } from "@/frontend/lib/fonts";
 import { ChipsYieldFallback } from "@/frontend/components/layout/ChipsYieldFallback";
+import {
+  FacebookIcon,
+  InstagramIcon,
+  LinkedInIcon,
+  YouTubeIcon,
+} from "@/frontend/components/ui/icons";
 
 /**
  * A footer link. The link box is the 44×44px tap target; the hover underline (motion.css
@@ -85,6 +91,41 @@ function VisitGroup() {
   );
 }
 
+const SOCIAL_LINKS = [
+  { key: "instagram", label: "Instagram", Icon: InstagramIcon },
+  { key: "facebook", label: "Facebook", Icon: FacebookIcon },
+  { key: "linkedin", label: "LinkedIn", Icon: LinkedInIcon },
+  { key: "youtube", label: "YouTube", Icon: YouTubeIcon },
+] as const;
+
+/** One 44px icon link per social profile set in content/site.ts; nothing until one is set. */
+function SocialLinks() {
+  const links = SOCIAL_LINKS.flatMap(({ key, label, Icon }) => {
+    const href = site.social[key];
+    return href ? [{ label, Icon, href }] : [];
+  });
+  if (!links.length) return null;
+  return (
+    <ul aria-label="Social media" className="mt-4 flex items-center justify-center gap-1">
+      {links.map(({ label, Icon, href }) => (
+        <li key={label}>
+          <a
+            href={href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex size-11 items-center justify-center rounded-full text-cream/80 transition-colors duration-150 hover:text-cream focus-visible:text-cream"
+          >
+            <Icon />
+            <span className="sr-only">
+              {site.name} on {label} (opens in a new tab)
+            </span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** The stacked logo: drop mark, wordmark, and "WELLNESS" in wide-tracked capitals. */
 function StackedLogo() {
   return (
@@ -101,6 +142,7 @@ function StackedLogo() {
       <p className="footer-wordmark-sub mt-2 text-eyebrow uppercase tracking-wordmark text-cream/80 md:mt-3">
         {footer.wordmarkSub}
       </p>
+      <SocialLinks />
     </div>
   );
 }

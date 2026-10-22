@@ -3,7 +3,6 @@ import type { Metadata, Viewport } from "next";
 import { signOutAction } from "@/backend/actions/auth";
 import { openSans } from "@/frontend/lib/fonts";
 import { site } from "@/frontend/content/site";
-import { jsonLdString, localBusinessJsonLd } from "@/frontend/lib/jsonld";
 import { NavBar } from "@/frontend/components/layout/NavBar";
 import { MemberProvider } from "@/frontend/components/layout/MemberProvider";
 import { NavigationTracker } from "@/frontend/components/layout/NavigationTracker";
@@ -21,15 +20,10 @@ export const metadata: Metadata = {
   },
   description: site.description,
   applicationName: site.name,
-  openGraph: {
-    type: "website",
-    siteName: site.name,
-    locale: "en_IN",
-    title: `${site.name}: Ayurveda & Naturopathy in Greater Noida`,
-    description: site.description,
-  },
+  // Defaults only. Pages set their own title, description, canonical and share tags
+  // (frontend/lib/metadata.ts); a canonical here would point every other page at the home page.
+  openGraph: { type: "website", siteName: site.name, locale: "en_IN" },
   twitter: { card: "summary_large_image" },
-  alternates: { canonical: "/" },
 };
 
 export const viewport: Viewport = {
@@ -50,11 +44,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <MotionProvider>{children}</MotionProvider>
         </MemberProvider>
         <Analytics />
-        <script
-          type="application/ld+json"
-          // Static, server-generated data: safe to inline.
-          dangerouslySetInnerHTML={{ __html: jsonLdString(localBusinessJsonLd()) }}
-        />
       </body>
     </html>
   );

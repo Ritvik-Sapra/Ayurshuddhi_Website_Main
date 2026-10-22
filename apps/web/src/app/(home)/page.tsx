@@ -1,15 +1,20 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import { home } from "@/frontend/content/home";
+import { site } from "@/frontend/content/site";
+import { clinicJsonLd } from "@/frontend/lib/jsonld";
+import { pageMetadata } from "@/frontend/lib/metadata";
+import { JsonLd } from "@/frontend/components/ui/JsonLd";
 import { GlassCta } from "@/frontend/components/ui/GlassCta";
 import { BackgroundVideo } from "@/frontend/components/ui/BackgroundVideo";
 import { cormorant, inter } from "@/frontend/lib/fonts";
 import { HomeIntro } from "@/frontend/components/layout/HomeIntro";
 
-export const metadata: Metadata = {
-  title: { absolute: "AyurshuddhiWellness: Ayurveda & Naturopathy in Greater Noida" },
-  alternates: { canonical: "/" },
-};
+export const metadata: Metadata = pageMetadata({
+  title: { absolute: `${site.name}: Ayurveda & Naturopathy in Greater Noida` },
+  description: site.description,
+  path: "/",
+});
 
 /** Figma: Home. Full-screen video hero with the headline and one featured service card. */
 export default function HomePage() {
@@ -17,6 +22,7 @@ export default function HomePage() {
   return (
     <>
       <HomeIntro />
+      <JsonLd data={clinicJsonLd()} />
       <main
         id="main"
         // Phones: exactly one screen tall, so the headline and Book Now are in the first view (the

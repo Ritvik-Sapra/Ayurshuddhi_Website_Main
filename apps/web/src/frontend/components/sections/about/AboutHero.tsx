@@ -80,11 +80,13 @@ export function AboutHero({ hero, story }: AboutHeroProps) {
           label="Photo gallery"
           className="flex snap-x snap-mandatory gap-2 overflow-x-auto md:grid md:grid-cols-2 md:overflow-visible"
         >
-          {all.map((photo) => (
+          {all.map((photo, index) => (
             <MediaPlaceholder
               key={photo.label}
               label={photo.label}
               src={photo.src}
+              // The first photo is on the first screen on phones: the page's LCP image.
+              preload={index === 0}
               sizes="(min-width: 768px) 50vw, 75vw"
               className="aspect-square w-3/4 shrink-0 snap-start md:w-auto"
             />

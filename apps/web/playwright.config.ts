@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import { TEST_SITE_URL } from "./tests/e2e/support/site";
 
 const PORT = 3100;
 
@@ -44,6 +45,10 @@ export default defineConfig({
         // The welcome email goes to the mock (it stands in for Resend), never to the real API.
         RESEND_API_KEY: "re_test_key",
         RESEND_BASE_URL: "http://localhost:54329",
+        // Production builds require a public origin; the pages are still served from localhost.
+        NEXT_PUBLIC_SITE_URL: TEST_SITE_URL,
+        // As on Vercel's production deployment, so the *.vercel.app redirect is live (seo.spec.ts).
+        VERCEL_ENV: "production",
       },
       command: `npm run build && npm run start -- -p ${PORT}`,
       url: `http://localhost:${PORT}`,

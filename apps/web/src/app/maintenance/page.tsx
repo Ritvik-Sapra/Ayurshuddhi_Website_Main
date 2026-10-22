@@ -4,6 +4,7 @@ import { StatusScreen, statusActionClass } from "@/frontend/components/layout/St
 
 export const metadata: Metadata = {
   title: "Under Maintenance",
+  description: "This part of the site isn’t ready yet. Please check back soon.",
   robots: { index: false, follow: true },
   alternates: { canonical: "/maintenance" },
 };
