@@ -5,6 +5,7 @@ import { signUpSchema } from "@ayurshuddhi/shared/schemas/signup";
 import { PRIVACY_VERSION, TERMS_VERSION, consentRows, profileRow, seedMember } from "./support/db";
 import { idForEmail } from "./support/ids.mjs";
 import { MOCK_SUPABASE_URL, newTestUser, signIn, type TestUser } from "./support/session";
+import { TURNSTILE_TOKEN } from "./support/turnstile";
 
 // The app server uses the local Supabase Auth mock and the in-memory test database
 // (tests/e2e/support), so consent rows written here never reach the real project.
@@ -43,7 +44,12 @@ test.describe("consent rules", () => {
     expect(completeProfileSchema.safeParse({ ...profile, consent: true }).success).toBe(true);
     // Email sign-up has no checkbox: creating the account is the agreement, so the schema asks for
     // no consent field and drops one if it is sent.
-    const account = { ...profile, email: "a@example.com", password: "a-strong-password" };
+    const account = {
+      ...profile,
+      email: "a@example.com",
+      password: "a-strong-password",
+      turnstileToken: TURNSTILE_TOKEN,
+    };
     expect(signUpSchema.safeParse(account).success).toBe(true);
     expect(signUpSchema.parse({ ...account, consent: true })).not.toHaveProperty("consent");
   });
@@ -266,6 +272,7 @@ test.describe("gating", () => {
     subject: "General Inquiry",
     message: "Hello, I would like to know more about Panchakarma.",
     website: "",
+    turnstileToken: TURNSTILE_TOKEN,
   });
   const fromNewIp = () => ({ "x-forwarded-for": `10.7.${Math.floor(Math.random() * 255)}.1` });
 
@@ -337,6 +344,7 @@ test.describe("/profile consent", () => {
           subject: "General Inquiry",
           message: "Hello, I would like to know more about Panchakarma.",
           website: "",
+          turnstileToken: TURNSTILE_TOKEN,
         },
         headers: { "x-forwarded-for": `10.8.${Math.floor(Math.random() * 255)}.1` },
       });

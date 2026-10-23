@@ -10,6 +10,7 @@ import {
   seedMember,
 } from "./support/db";
 import { newTestUser, signIn } from "./support/session";
+import { TURNSTILE_TOKEN } from "./support/turnstile";
 
 // Real POST /api/book requests against the throwaway local Postgres (tests/e2e/support/test-db.mjs)
 // and the Supabase Auth mock; never the live database. Every test books with a practitioner and
@@ -42,6 +43,7 @@ function payload(service: Service, slot: Slot, overrides: Record<string, unknown
     phone: randomPhone(),
     email: `guest-${randomUUID().slice(0, 8)}@example.com`,
     consent: true,
+    turnstileToken: TURNSTILE_TOKEN,
     idempotencyKey: randomUUID(),
     ...overrides,
   };

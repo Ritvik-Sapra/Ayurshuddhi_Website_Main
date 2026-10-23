@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { turnstileTokenField } from "./turnstile";
 
 const encoder = new TextEncoder();
 
@@ -25,7 +26,11 @@ const emailField = z
   .max(200)
   .pipe(z.email("Please enter a valid email address"));
 
-export const forgotPasswordSchema = z.object({ email: emailField });
+/** Also the shape of a "resend the confirmation email" request (resendConfirmation.ts). */
+export const forgotPasswordSchema = z.object({
+  email: emailField,
+  turnstileToken: turnstileTokenField,
+});
 export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
 
 export const resetPasswordSchema = z

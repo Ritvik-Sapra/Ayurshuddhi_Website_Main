@@ -1,8 +1,12 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { type BaseSyntheticEvent, useRef, useState } from "react";
+import { useForm, useWatch } from "react-hook-form";
+import {
+  TurnstileField,
+  type TurnstileFieldHandle,
+} from "@/frontend/components/forms/TurnstileField";
 import { Button } from "@/frontend/components/ui/Button";
 import { FormField, controlClass } from "@/frontend/components/ui/FormField";
 import type { ForgotPasswordPageContent } from "@/frontend/content/password";
@@ -24,22 +28,31 @@ export function ForgotPasswordForm({ content, action }: ForgotPasswordFormProps)
     register,
     handleSubmit,
     setError,
+    setValue,
+    control,
     formState: { errors, isSubmitting },
   } = useForm<ForgotPasswordInput>({
     resolver: zodResolver(forgotPasswordSchema),
-    defaultValues: { email: "" },
+    defaultValues: { email: "", turnstileToken: "" },
   });
+  const turnstile = useRef<TurnstileFieldHandle>(null);
+  const token = useWatch({ control, name: "turnstileToken" });
 
-  const onSubmit = handleSubmit(async (values) => {
-    const result = await action(values).catch(() => null);
-    if (result?.ok) {
-      setSent(true);
-      return;
-    }
-    const emailError = result && !result.ok ? result.fieldErrors?.email?.[0] : undefined;
-    if (emailError) setError("email", { message: emailError });
-    setError("root", { message: (result && !result.ok && result.message) || content.errorMessage });
-  });
+  const onSubmit = (event: BaseSyntheticEvent) =>
+    handleSubmit(async (values) => {
+      // The token in `values` is spent by this request: get a new one while it is in flight.
+      turnstile.current?.reset();
+      const result = await action(values).catch(() => null);
+      if (result?.ok) {
+        setSent(true);
+        return;
+      }
+      const emailError = result && !result.ok ? result.fieldErrors?.email?.[0] : undefined;
+      if (emailError) setError("email", { message: emailError });
+      setError("root", {
+        message: (result && !result.ok && result.message) || content.errorMessage,
+      });
+    })(event);
 
   if (sent) {
     return (
@@ -69,9 +82,10 @@ export function ForgotPasswordForm({ content, action }: ForgotPasswordFormProps)
           {errors.root.message}
         </p>
       ) : null}
+      <TurnstileField ref={turnstile} onToken={(value) => setValue("turnstileToken", value)} />
       <Button
         type="submit"
-        disabled={isSubmitting}
+        disabled={isSubmitting || !token}
         aria-busy={isSubmitting}
         className="w-full md:w-fit"
       >

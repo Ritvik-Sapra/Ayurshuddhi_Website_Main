@@ -7,8 +7,10 @@ import { isoUtc } from "@ayurshuddhi/db/sql";
 import { json } from "@/backend/handlers/http";
 import { getBookableService, type BookableService } from "@/backend/services/bookableServices";
 import { syncProfileFromAuth } from "@/backend/services/profile";
-import { verifyTurnstile } from "@/backend/services/spam";
+import { clientIp, verifyTurnstile } from "@/backend/services/spam";
 import { createSupabaseServerClient } from "@/backend/supabase/server";
+import { BOT_CHECK_FAILED_MESSAGE } from "@ayurshuddhi/shared/constants";
+import { botCheckMissing } from "@ayurshuddhi/shared/schemas/turnstile";
 import { clinicDateOf } from "@ayurshuddhi/shared/dates";
 import {
   SLOT_TAKEN,
@@ -120,6 +122,10 @@ export async function handleBooking(request: Request): Promise<Response> {
 
   const parsed = bookingRequestSchema.safeParse(payload);
   if (!parsed.success) {
+    // The bot check comes first: no token (or a malformed one) is a failed check, whatever else is wrong.
+    if (botCheckMissing(parsed.error)) {
+      return json({ ok: false, code: "turnstile_failed", message: BOT_CHECK_FAILED_MESSAGE }, 400);
+    }
     return json(
       {
         ok: false,
@@ -133,13 +139,9 @@ export async function handleBooking(request: Request): Promise<Response> {
   // Honeypot filled: look successful to the bot, store nothing.
   if (website) return json({ ok: true });
 
-  // TODO(spam): verifyTurnstile is still an always-pass stub until TURNSTILE_SECRET_KEY is set
-  // up; pass it booking.turnstileToken once it verifies tokens.
-  if (!(await verifyTurnstile())) {
-    return json(
-      { ok: false, code: "turnstile_failed", message: "Please confirm you're not a robot." },
-      403,
-    );
+  // First, before any database work: a bot never reaches the queries below.
+  if (!(await verifyTurnstile(booking.turnstileToken, clientIp(request)))) {
+    return json({ ok: false, code: "turnstile_failed", message: BOT_CHECK_FAILED_MESSAGE }, 400);
   }
 
   // Optional: guests book too. When signed in, the booking is theirs (patient_id).

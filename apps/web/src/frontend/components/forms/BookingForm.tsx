@@ -7,6 +7,10 @@ import { useForm, useWatch, type FieldPath, type Resolver } from "react-hook-for
 import { BookingConfirmed, BookingSummary } from "@/frontend/components/forms/BookingConfirmed";
 import { CheckboxField } from "@/frontend/components/forms/CheckboxField";
 import { ChoiceChips } from "@/frontend/components/forms/ChoiceChips";
+import {
+  TurnstileField,
+  type TurnstileFieldHandle,
+} from "@/frontend/components/forms/TurnstileField";
 import { Button } from "@/frontend/components/ui/Button";
 import { FormField, controlClass, textLinkClass } from "@/frontend/components/ui/FormField";
 import { SelectControl } from "@/frontend/components/ui/SelectControl";
@@ -115,6 +119,7 @@ export function BookingForm({
   const [booked, setBooked] = useState<BookingConfirmation | null>(null);
   const [reloads, setReloads] = useState(0);
   const idempotencyKey = useRef<string | null>(null);
+  const turnstile = useRef<TurnstileFieldHandle>(null);
   const inFlight = useRef(false);
 
   const {
@@ -138,6 +143,7 @@ export function BookingForm({
   const serviceSlug = useWatch({ control, name: "serviceSlug" });
   const date = useWatch({ control, name: "date" });
   const startsAt = useWatch({ control, name: "startsAt" });
+  const token = useWatch({ control, name: "turnstileToken" });
   const notesLength = (useWatch({ control, name: "notes" }) ?? "").length;
   const service = services.find((option) => option.slug === serviceSlug);
 
@@ -178,6 +184,8 @@ export function BookingForm({
   async function submitBooking(values: BookingFields) {
     if (inFlight.current) return;
     inFlight.current = true;
+    // The token in `values` is spent by this request: get a new one while it is in flight.
+    turnstile.current?.reset();
     // Once per submission: kept for retries, replaced only when this submission is settled.
     idempotencyKey.current ??= crypto.randomUUID();
     const controller = new AbortController();
@@ -214,11 +222,14 @@ export function BookingForm({
           setError(field as FieldPath<BookingFormValues>, { message }, { shouldFocus: true });
         }
       }
-      const message = isCodedError(code)
-        ? copy[code]
-        : response.status === 400
-          ? copy.invalid
-          : copy.failed;
+      const message =
+        code === "turnstile_failed" && result && !result.ok
+          ? result.message
+          : isCodedError(code)
+            ? copy[code]
+            : response.status === 400
+              ? copy.invalid
+              : copy.failed;
       setError("root", { type: code ?? String(response.status), message });
     } catch {
       // The booking may or may not have gone through: the key stays, so trying again is safe.
@@ -520,9 +531,11 @@ export function BookingForm({
         </p>
       ) : null}
 
+      <TurnstileField ref={turnstile} onToken={(value) => setValue("turnstileToken", value)} />
+
       <Button
         type="submit"
-        disabled={isSubmitting}
+        disabled={isSubmitting || !token}
         aria-busy={isSubmitting}
         className="w-full md:w-fit"
       >

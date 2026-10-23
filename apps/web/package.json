@@ -17,6 +17,7 @@
     "@ayurshuddhi/db": "*",
     "@ayurshuddhi/shared": "*",
     "@hookform/resolvers": "^5.9.1",
+    "@marsidev/react-turnstile": "^1.6.3",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.117.3",
     "@vercel/analytics": "^2.0.1",

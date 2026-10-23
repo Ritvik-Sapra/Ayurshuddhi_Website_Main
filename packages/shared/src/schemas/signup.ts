@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { completeProfileSchema } from "./completeProfile";
 import { passwordSchema } from "./password";
+import { turnstileTokenField } from "./turnstile";
 
 /**
  * Email sign-up: the profile details plus credentials. There is no consent checkbox: creating the
@@ -12,6 +13,7 @@ export const signUpSchema = completeProfileSchema.omit({ consent: true }).extend
   password: passwordSchema,
   /** Honeypot. Real visitors never see or fill this field; bots do. */
   website: z.string().max(200).optional(),
+  turnstileToken: turnstileTokenField,
 });
 
 export type SignUpFormValues = z.input<typeof signUpSchema>;

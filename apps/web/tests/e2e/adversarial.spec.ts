@@ -276,7 +276,9 @@ test.describe("viewport extremes", () => {
       const errors = watchErrors(page);
       await page.setViewportSize({ width: 320, height: 640 });
       await page.goto(path);
-      await page.waitForLoadState("networkidle");
+      // Not "networkidle": Cloudflare's widget on the forms keeps the network busy.
+      await page.waitForLoadState("load");
+      await page.waitForTimeout(800);
 
       const overflow = await page.evaluate(() => {
         const width = document.documentElement.clientWidth;
@@ -518,6 +520,8 @@ test.describe("boundaries: forms under bad network conditions", () => {
     await page.getByLabel("Full Name").fill("Test Person");
     await page.getByLabel("Email").fill("test@example.com");
     await page.getByLabel("Message").fill("Hello, I would like to know more about Panchakarma.");
+    // Enter only submits once the bot check has passed (the button is disabled until then).
+    await expect(page.getByRole("button", { name: "Send Message" })).toBeEnabled();
     await page.getByLabel("Email").focus();
     for (let i = 0; i < 5; i += 1) await page.keyboard.press("Enter");
     await expect(page.getByRole("status")).toContainText("Your message is on its way");
