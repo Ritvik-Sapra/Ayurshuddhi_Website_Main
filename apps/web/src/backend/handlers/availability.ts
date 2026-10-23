@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { sql } from "drizzle-orm";
 import { db } from "@/backend/db/client";
+import { dbErrorCode } from "@ayurshuddhi/db/errors";
 import {
   availabilityDaysQuerySchema,
   availabilityQuerySchema,
@@ -40,7 +41,7 @@ export async function getAvailability(request: Request) {
       { headers: { "Cache-Control": "no-store" } },
     );
   } catch (error) {
-    console.error("availability failed", error);
+    console.error("[api/availability] failed:", dbErrorCode(error) ?? "unknown");
     return NextResponse.json({ error: "Could not load availability" }, { status: 500 });
   }
 }
@@ -57,7 +58,10 @@ export async function getAvailabilityDays(request: Request) {
     serviceId: searchParams.get("serviceId"),
   });
   if (!parsed.success) {
-    return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+    return NextResponse.json(
+      { error: "Invalid request" },
+      { status: 400, headers: { "Cache-Control": "no-store" } },
+    );
   }
 
   const { practitionerId, serviceId } = parsed.data;
@@ -73,12 +77,16 @@ export async function getAvailabilityDays(request: Request) {
       order by d
     `);
 
+    // Edge-cached briefly: public, same for everyone, and 14 get_available_slots runs per miss.
     return NextResponse.json(
       { days: Array.from(rows) },
-      { headers: { "Cache-Control": "no-store" } },
+      { headers: { "Cache-Control": "public, s-maxage=30, stale-while-revalidate=30" } },
     );
   } catch (error) {
-    console.error("availability days failed", error);
-    return NextResponse.json({ error: "Could not load availability" }, { status: 500 });
+    console.error("[api/availability/days] failed:", dbErrorCode(error) ?? "unknown");
+    return NextResponse.json(
+      { error: "Could not load availability" },
+      { status: 500, headers: { "Cache-Control": "no-store" } },
+    );
   }
 }

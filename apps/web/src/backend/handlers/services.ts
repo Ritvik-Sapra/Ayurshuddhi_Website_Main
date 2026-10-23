@@ -1,6 +1,7 @@
 import "server-only";
 import { and, asc, eq } from "drizzle-orm";
 import { db } from "@/backend/db/client";
+import { dbErrorCode } from "@ayurshuddhi/db/errors";
 import { practitionerServices, practitioners, services } from "@ayurshuddhi/db/schema";
 import { catalogError, catalogJson } from "@/backend/handlers/http";
 
@@ -85,7 +86,7 @@ export async function handleServices(): Promise<Response> {
 
     return catalogJson({ services: Array.from(byId.values()) });
   } catch (error) {
-    console.error("[api/services] query failed:", error instanceof Error ? error.message : error);
+    console.error("[api/services] query failed:", dbErrorCode(error) ?? "unknown");
     return catalogError();
   }
 }
