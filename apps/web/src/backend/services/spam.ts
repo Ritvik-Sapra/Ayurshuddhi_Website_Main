@@ -3,7 +3,10 @@ import { env } from "@/backend/env";
 
 /** Default: max 5 submissions per key (an IP) per 10 minutes. */
 const DEFAULT_LIMIT = { max: 5, windowMs: 10 * 60 * 1000 };
-const hits = new Map<string, number[]>();
+const SWEEP_INTERVAL_MS = 60 * 1000;
+/** `expiresAt` is when the key's newest hit leaves its window, so the sweep needs no per-key limit. */
+const hits = new Map<string, { times: number[]; expiresAt: number }>();
+let lastSweep = 0;
 
 /**
  * TODO(spam): in-memory state resets on every serverless cold start and is not shared
@@ -14,9 +17,15 @@ export function isRateLimited(
   { max, windowMs }: { max: number; windowMs: number } = DEFAULT_LIMIT,
 ): boolean {
   const now = Date.now();
-  const recent = (hits.get(key) ?? []).filter((time) => now - time < windowMs);
+  // Drop keys with no hit left in their window, or keys that never return would sit here forever.
+  // Throttled so a flood of distinct keys cannot make every request walk the whole map.
+  if (now - lastSweep >= SWEEP_INTERVAL_MS) {
+    lastSweep = now;
+    for (const [k, entry] of hits) if (entry.expiresAt <= now) hits.delete(k);
+  }
+  const recent = (hits.get(key)?.times ?? []).filter((time) => now - time < windowMs);
   recent.push(now);
-  hits.set(key, recent);
+  hits.set(key, { times: recent, expiresAt: now + windowMs });
   return recent.length > max;
 }
 
