@@ -1,11 +1,23 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type BrowserContext } from "@playwright/test";
 import { addDays, clinicToday, formatClinicDay } from "@ayurshuddhi/shared/dates";
-import { profileRow, seedBookableService, seedBookingRow, seedMember } from "./support/db";
+import {
+  profileRow,
+  seedBookableService,
+  seedBookingRow as seedRow,
+  seedMember,
+} from "./support/db";
 import { newTestUser, signIn, type TestUser } from "./support/session";
 
 // Server: local Supabase Auth mock and a throwaway Postgres (tests/e2e/support). Nothing here
 // reaches the real project.
+
+/** A seeded booking with a phone of its own: the booking caps count every booking by phone. */
+const seedBookingRow = (...[service, options]: Parameters<typeof seedRow>) =>
+  seedRow(service, {
+    phone: `+919${String(Math.floor(Math.random() * 1e9)).padStart(9, "0")}`,
+    ...options,
+  });
 
 async function signInAs(
   context: BrowserContext,
@@ -37,7 +49,8 @@ test.describe("profile bookings", () => {
 
     await seedBookingRow(second, { patientId: user.id, startsAt: at(5, "15:00") });
     await seedBookingRow(first, { patientId: user.id, startsAt: at(1, "10:00") });
-    // Not upcoming: cancelled, and someone else's booking (or a guest's with the same phone).
+    // Not upcoming: cancelled, someone else's, and a legacy guest booking (no patient_id) that
+    // carries this member's email: guest bookings are no longer linked to accounts.
     await seedBookingRow(first, {
       patientId: user.id,
       startsAt: at(2, "10:00"),

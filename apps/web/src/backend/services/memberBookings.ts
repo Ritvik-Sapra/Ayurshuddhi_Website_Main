@@ -25,7 +25,7 @@ const columns = {
 /**
  * The member's own bookings, split for the profile page: upcoming (confirmed, not yet started)
  * and past (completed or no-show, or confirmed and already started). Cancelled bookings appear in
- * neither. Guest bookings show up here once linked to the account (see linkGuestBookings).
+ * neither.
  *
  * `userId` must come from a verified `getUser()` / `getCurrentMember()` result: `db` bypasses RLS,
  * so the `patient_id` filter below is what keeps one member's rows from another's. The contact

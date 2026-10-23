@@ -3,11 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type SyntheticEvent } from "react";
 import { useMember } from "@/frontend/components/layout/MemberProvider";
-
-/** Where a signed-in member with a missing name or phone finishes their profile. */
-export function completeProfileHref(next: string) {
-  return `/signup?complete=1&next=${encodeURIComponent(next)}`;
-}
+import { completeProfileHref } from "@/frontend/lib/completeProfileHref";
 
 /**
  * Gate for forms that need a registered member. Logged out: focus and clicks inside the form are

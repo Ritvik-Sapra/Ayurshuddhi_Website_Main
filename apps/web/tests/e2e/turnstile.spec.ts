@@ -15,8 +15,6 @@ const booking = () => ({
   serviceSlug: "ayurveda",
   date,
   startsAt: `${date}T05:00:00Z`,
-  name: "Test Person",
-  phone: "9876543210",
   consent: true,
   idempotencyKey: randomUUID(),
   turnstileToken: TURNSTILE_TOKEN,

@@ -64,7 +64,7 @@ const RESPONSE_TIME =
 export const CONSENT_NOTICE = {
   title: "How we use your information",
   points: [
-    "What we collect: your name, email address and phone number, and the booking requests and messages you send us, including any health details you choose to write in them.",
+    "What we collect: your name, email address and phone number, and the bookings you make and messages you send us, including any health details you choose to write in them.",
     "Why: to run your account, reply to you and arrange your consultations. Nothing else.",
     "Who sees it: our clinic team, and the companies that host our website, database and sign-in, and deliver our emails, for us (Vercel, Supabase, Resend, and Google if you sign in with Google). We never sell it.",
     "How long: while your account is open. Our Privacy Policy explains what happens when you close it.",
@@ -101,7 +101,7 @@ export const SIGNUP_AGREEMENT = {
 export const privacyPolicy: LegalDocument = {
   title: "Privacy Policy",
   description:
-    "How Ayurshuddhi Wellness collects, uses, stores and protects your personal data when you use our website, create an account or send us a booking request or message.",
+    "How Ayurshuddhi Wellness collects, uses, stores and protects your personal data when you use our website, create an account, make a booking or send us a message.",
   version: PRIVACY_VERSION,
   lastUpdated: { text: longDate(PRIVACY_VERSION), iso: PRIVACY_VERSION },
   sections: [
@@ -154,9 +154,9 @@ export const privacyPolicy: LegalDocument = {
               "While your account is open. Deleted with your account. [CONFIRM: whether consent records must be kept for a period after account deletion as proof of consent]",
             ],
             [
-              "Booking requests: the service, preferred date, time of day, in person or online, your contact name, phone and email, and any notes you add; plus their status and any notes our clinic team adds",
-              "To arrange your consultation and contact you to confirm it",
-              "Currently kept while your account is open and deleted with your account. [CONFIRM: retention period for booking requests and any clinical records]",
+              "Bookings: the service, the date and time slot you choose, in person or online, the name, phone and email from your profile, and any notes you add; plus their status and any notes our clinic team adds",
+              "To arrange your consultation and contact you about it",
+              "Currently kept while your account is open and deleted with your account. [CONFIRM: retention period for bookings and any clinical records]",
             ],
             [
               "Contact messages: your name, email, phone (optional), subject and message",
@@ -189,7 +189,7 @@ export const privacyPolicy: LegalDocument = {
       title: "3. How we collect it",
       blocks: [
         list(
-          "From you, when you create an account, finish your profile, send a booking request or contact us.",
+          "From you, when you create an account, finish your profile, make a booking or contact us.",
           'From Google, only if you choose "Continue with Google": Google shares your name, email address and profile picture link with us. Google\'s own privacy policy applies to your Google account.',
           "Through strictly necessary cookies set by our sign-in system (Supabase) to keep you signed in and to complete sign-in safely. The website does not work without them, so there is no option to switch them off.",
           "Our site also stores two small flags in your browser's session storage so the opening animations are not replayed on every page. They contain no personal data and are cleared when you close the tab.",
@@ -202,7 +202,7 @@ export const privacyPolicy: LegalDocument = {
       blocks: [
         p("We never sell your personal data. We share it only as follows:"),
         list(
-          "Our clinic team, who see your account details, booking requests and messages so they can help you.",
+          "Our clinic team, who see your account details, bookings and messages so they can help you.",
           "Supabase, which provides our sign-in system and database and processes your data on our behalf.",
           "Vercel, which hosts our website and processes requests on our behalf.",
           "Resend, which delivers the emails we send you, such as your welcome email, and processes your email address on our behalf.",
@@ -227,7 +227,7 @@ export const privacyPolicy: LegalDocument = {
       title: "6. Health information you choose to share",
       blocks: [
         p(
-          "Our forms have free-text boxes (notes on a booking request, and the message on our contact form). You do not have to put any health details in them. If you do, we use them only to prepare for and respond to your request, and only our clinic team can see them.",
+          "Our forms have free-text boxes (notes on a booking, and the message on our contact form). You do not have to put any health details in them. If you do, we use them only to prepare for and respond to your request, and only our clinic team can see them.",
         ),
         p(
           "Please share only what is needed. Detailed medical history is better discussed at your consultation.",
@@ -238,7 +238,7 @@ export const privacyPolicy: LegalDocument = {
       title: "7. How long we keep your data",
       blocks: [
         p(
-          "We keep your data while your account is open, and only as long as we need it for the purposes above. When your account is deleted, your profile, consent records and booking requests are deleted with it. Contact messages are stored separately and are deleted on request.",
+          "We keep your data while your account is open, and only as long as we need it for the purposes above. When your account is deleted, your profile, consent records and bookings are deleted with it. Contact messages are stored separately and are deleted on request.",
         ),
         p(
           "We do not yet delete inactive accounts automatically. [CONFIRM: retention periods and the inactivity period after which data is deleted, as required by the DPDP Rules]",
@@ -254,7 +254,7 @@ export const privacyPolicy: LegalDocument = {
           "Every request that reads or changes your account data is checked against your signed-in session with our sign-in provider on our server, and each query is limited to your own records.",
           "Our database tables use row-level security. Signed-in members can change only their own name, phone number and picture directly; nothing else in the database can be written from a browser.",
           "Consent records are written only by our server and can only be added to, never edited.",
-          "Only our clinic team has access to booking requests and messages. [CONFIRM: who in the clinic has access, and how staff access is controlled]",
+          "Only our clinic team has access to bookings and messages. [CONFIRM: who in the clinic has access, and how staff access is controlled]",
         ),
         p(
           "No system is perfectly secure, but we take reasonable security safeguards to protect your personal data, as the DPDP Act requires.",
@@ -288,7 +288,7 @@ export const privacyPolicy: LegalDocument = {
           "You can withdraw consent at any time from your profile page, with one click and a confirmation. It is as easy as giving it.",
         ),
         p(
-          "When you withdraw consent, we record the withdrawal, and you stay signed in, but you can no longer send booking requests or messages until you accept again. Withdrawal does not undo anything done lawfully before it. Your data is not deleted automatically when you withdraw; to have it deleted, ask us as described in section 9.",
+          "When you withdraw consent, we record the withdrawal, and you stay signed in, but you can no longer make bookings or send messages until you accept again. Withdrawal does not undo anything done lawfully before it. Your data is not deleted automatically when you withdraw; to have it deleted, ask us as described in section 9.",
         ),
       ],
     },
@@ -338,7 +338,7 @@ export const privacyPolicy: LegalDocument = {
 export const termsOfService: LegalDocument = {
   title: "Terms & Conditions",
   description:
-    "The terms that apply when you use the Ayurshuddhi Wellness website, create an account and send booking requests for consultations or therapies.",
+    "The terms that apply when you use the Ayurshuddhi Wellness website, create an account and book consultations or therapies.",
   version: TERMS_VERSION,
   lastUpdated: { text: longDate(TERMS_VERSION), iso: TERMS_VERSION },
   sections: [
@@ -346,10 +346,10 @@ export const termsOfService: LegalDocument = {
       title: "1. About these terms and our service",
       blocks: [
         p(
-          `These terms apply to the website of ${CLINIC} (${ENTITY}), an Ayurveda and naturopathy clinic at ${site.address.line}. By creating an account or sending a booking request you agree to them. Please also read our Privacy Policy.`,
+          `These terms apply to the website of ${CLINIC} (${ENTITY}), an Ayurveda and naturopathy clinic at ${site.address.line}. By creating an account or making a booking you agree to them. Please also read our Privacy Policy.`,
         ),
         p(
-          "The website lets you read about our therapies, create an account, send booking requests and send us messages.",
+          "The website lets you read about our therapies, create an account, book consultations and send us messages.",
         ),
       ],
     },
@@ -364,12 +364,12 @@ export const termsOfService: LegalDocument = {
       ],
     },
     {
-      title: "3. Booking requests",
+      title: "3. Bookings",
       blocks: [
         list(
-          "A booking request is not a confirmed appointment. Our clinic team will contact you by phone or email to confirm a date and time, and the booking is only confirmed when we do.",
+          "You need an account to book. When you choose an available date and time and submit the booking, it is confirmed straight away and you receive a booking reference.",
           "We cannot guarantee your preferred date, time or practitioner.",
-          "There is no online payment on this website. Fees are agreed with the clinic before your consultation or treatment. [CONFIRM: how and when fees are communicated and paid]",
+          "There is no online payment on this website. You pay at the clinic, and fees are agreed with the clinic before your consultation or treatment. [CONFIRM: how and when fees are communicated and paid]",
         ),
       ],
     },

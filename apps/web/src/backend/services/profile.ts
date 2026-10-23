@@ -14,6 +14,8 @@ export type CurrentMember = {
   phone: string | null;
   avatarUrl: string | null;
   createdAt: string | null;
+  /** Whether the auth user's email was confirmed (`email_confirmed_at`). */
+  emailConfirmed: boolean;
 } & MemberStatus;
 
 /**
@@ -136,6 +138,7 @@ export async function getCurrentMember(): Promise<CurrentMember | null> {
     phone: row?.phone ?? null,
     avatarUrl: row?.avatarUrl ?? avatarFromAuth,
     createdAt: row?.createdAt ?? null,
+    emailConfirmed: Boolean(user.email_confirmed_at),
     profileComplete: profileComplete(row),
     hasConsent: await hasActiveConsent(user.id),
   };

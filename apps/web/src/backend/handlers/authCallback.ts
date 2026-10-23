@@ -1,7 +1,6 @@
 import "server-only";
 import type { User } from "@supabase/supabase-js";
 import { after, NextResponse } from "next/server";
-import { linkGuestBookings } from "@/backend/services/guestBookings";
 import { getMemberStatus, isUsable } from "@/backend/services/profile";
 import { sendWelcomeEmailOnce } from "@/backend/services/welcomeEmail";
 import { createSupabaseServerClient } from "@/backend/supabase/server";
@@ -41,9 +40,6 @@ export async function handleAuthCallback(request: Request): Promise<NextResponse
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return failure;
-
-  // Google has verified the address: bookings made as a guest with it become this member's.
-  await linkGuestBookings();
 
   if (user.email && isFirstSignIn(user)) {
     const { id, email } = user;

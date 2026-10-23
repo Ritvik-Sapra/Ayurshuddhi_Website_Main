@@ -3,6 +3,7 @@ import { completeProfileSchema } from "@ayurshuddhi/shared/schemas/completeProfi
 import { passwordSchema } from "@ayurshuddhi/shared/schemas/password";
 import { signUpSchema } from "@ayurshuddhi/shared/schemas/signup";
 import { PRIVACY_VERSION, TERMS_VERSION, consentRows, profileRow, seedMember } from "./support/db";
+import { tomorrow } from "./support/availability";
 import { idForEmail } from "./support/ids.mjs";
 import { MOCK_SUPABASE_URL, newTestUser, signIn, type TestUser } from "./support/session";
 import { TURNSTILE_TOKEN } from "./support/turnstile";
@@ -250,17 +251,30 @@ test.describe("Google sign-in", () => {
     expect((await profileRow(user.id))?.terms_accepted_at).not.toBeNull();
   });
 
-  test("a signed-in member without consent can still open /book (it has no member gate)", async ({
+  test("a signed-in member without consent is sent from /book to give it, then back to the same URL", async ({
     page,
     context,
     baseURL,
   }) => {
-    await signInAs(context, baseURL, { consent: "none" });
-    await page.goto("/book?service=panchakarma");
-    await expect(page).toHaveURL(/\/book\?service=panchakarma$/);
-    await expect(
-      page.getByRole("heading", { level: 1, name: "Book a consultation" }),
-    ).toBeVisible();
+    const user = await signInAs(context, baseURL, { consent: "none" });
+    const book = `/book?service=panchakarma&date=${tomorrow()}`;
+    await page.goto(book);
+    await expect(page).toHaveURL(
+      (url) =>
+        url.pathname === "/signup" &&
+        url.searchParams.get("complete") === "1" &&
+        url.searchParams.get("next") === book,
+    );
+    await expect(page.getByRole("heading", { name: "Finish your profile" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Book consultation" })).toHaveCount(0);
+
+    await page.getByRole("checkbox", { name: CONSENT_LABEL }).check();
+    await page.getByRole("button", { name: "Save and continue" }).click();
+    await expect(page).toHaveURL((url) => url.pathname + url.search === book);
+    await expect(page.getByRole("button", { name: "Book consultation" })).toBeVisible();
+    expect((await consentRows(user.id)).map((row) => [row.action, row.source])).toEqual([
+      ["granted", "complete_profile"],
+    ]);
   });
 });
 
@@ -304,6 +318,32 @@ test.describe("gating", () => {
     });
     expect(contact.status()).toBe(403);
     expect((await contact.json()).code).toBe("profile_incomplete");
+  });
+
+  test("/book sends a member with no phone to finish their profile, then back to the same URL", async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    const user = await signInAs(context, baseURL, { phone: null });
+    const book = `/book?service=panchakarma&date=${tomorrow()}`;
+    await page.goto(book);
+    await expect(page).toHaveURL(
+      (url) =>
+        url.pathname === "/signup" &&
+        url.searchParams.get("complete") === "1" &&
+        url.searchParams.get("next") === book,
+    );
+    await expect(page.getByRole("heading", { name: "Finish your profile" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Book consultation" })).toHaveCount(0);
+
+    await page.getByLabel("Phone").fill("+91 98765 43210");
+    await page.getByRole("checkbox", { name: CONSENT_LABEL }).check();
+    await page.getByRole("button", { name: "Save and continue" }).click();
+    // Back on /book with the query it was opened with, and the form this time.
+    await expect(page).toHaveURL((url) => url.pathname + url.search === book);
+    await expect(page.getByRole("button", { name: "Book consultation" })).toBeVisible();
+    expect((await profileRow(user.id))?.phone).toBe("+91 98765 43210");
   });
 });
 

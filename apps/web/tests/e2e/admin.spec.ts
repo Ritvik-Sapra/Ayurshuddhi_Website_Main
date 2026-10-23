@@ -54,6 +54,8 @@ test.describe("/admin bookings", () => {
   }) => {
     const admin = await signInAs(context, baseURL, "admin");
     const service = await seedBookableService();
+    // A legacy booking from before booking became members-only: no patient_id, contact details
+    // only on the row. Seeded straight into the database; the product no longer creates these.
     const booking = await seedBookingRow(service, {
       startsAt: tomorrowAt("10:30"),
       name: "Admin View Guest",
@@ -87,6 +89,40 @@ test.describe("/admin bookings", () => {
         metadata: { from: "confirmed", to: "completed" },
       },
     ]);
+  });
+
+  test("shows a member's booking and a legacy one (no patient_id) side by side", async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    await signInAs(context, baseURL, "admin");
+    const service = await seedBookableService();
+    const member = newTestUser();
+    await seedMember(member);
+    const memberBooking = await seedBookingRow(service, {
+      startsAt: tomorrowAt("09:00"),
+      patientId: member.id,
+      name: "Member Patient",
+      phone: "+919822233344",
+      email: member.email,
+    });
+    const legacyBooking = await seedBookingRow(service, {
+      startsAt: tomorrowAt("16:00"),
+      name: "Legacy Patient",
+      phone: "+919833344455",
+      email: "legacy-patient@example.com",
+    });
+
+    await page.goto(`/admin?date=${tomorrow()}`);
+    const memberRow = page.getByRole("row").filter({ hasText: memberBooking.reference });
+    await expect(memberRow).toContainText("Member Patient");
+    await expect(memberRow).toContainText("+919822233344");
+    await expect(memberRow).toContainText(member.email);
+    const legacyRow = page.getByRole("row").filter({ hasText: legacyBooking.reference });
+    await expect(legacyRow).toContainText("Legacy Patient");
+    await expect(legacyRow).toContainText("+919833344455");
+    await expect(legacyRow).toContainText("legacy-patient@example.com");
   });
 
   test("cancelling records who, when and why", async ({ page, context, baseURL }) => {

@@ -205,9 +205,10 @@ export const profiles = pgTable("profiles", {
 	pgPolicy("profiles_select_own", { as: "permissive", for: "select", to: ["authenticated"] }),
 ]);
 
-// Guest bookings (edited by hand to match the Supabase SQL; no drizzle-kit): patient_id is null for
-// a guest, whose name, phone and email are snapshotted from the form. Not expressible here, so not
-// mirrored: the exclusion constraint no_double_booking
+// Edited by hand to match the Supabase SQL; no drizzle-kit. Only signed-in members book now, but
+// legacy guest bookings remain: patient_id is null on those, with name, phone and email
+// snapshotted from the old form, so patient_id stays nullable and every reader must cope with
+// null. Not expressible here, so not mirrored: the exclusion constraint no_double_booking
 //   EXCLUDE USING gist (practitioner_id WITH =, tstzrange(starts_at, ends_at) WITH &&)
 //   WHERE (status <> 'cancelled')
 // which is the only guarantee against two bookings for one practitioner at once.

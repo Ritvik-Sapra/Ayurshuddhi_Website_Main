@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { expect, test, type Page, type Request } from "@playwright/test";
+import { expect, test, type BrowserContext, type Page, type Request } from "@playwright/test";
 import {
   addDays,
   clinicToday,
@@ -18,7 +18,8 @@ import { TURNSTILE_TOKEN } from "./support/turnstile";
 // The server's Supabase Auth is the local mock and its database the throwaway local Postgres
 // (tests/e2e/support), seeded with the services "ayurveda" (45 min) and "panchakarma" (60 min).
 // Here both availability endpoints and POST /api/book are mocked; book-api.spec.ts sends real
-// bookings to the test database.
+// bookings to the test database. Only signed-in members with a complete profile (name + phone) can
+// book: logged out, /book shows the member gate in place of the form.
 
 const CONSENT = /^I agree that AyurshuddhiWellness may use these details/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -36,12 +37,17 @@ async function open(page: Page, query = "") {
   ).toBeVisible();
 }
 
-/** Fills everything a guest must, taking 9:00 AM on the preselected day (tomorrow). */
-async function fillGuest(page: Page) {
+/** A member with a complete profile (name, phone, current consent), signed in on `context`. */
+async function signedInMember(context: BrowserContext, baseURL: string | undefined) {
+  const user = newTestUser();
+  await seedMember(user);
+  await signIn(context, baseURL!, user);
+  return user;
+}
+
+/** Takes 9:00 AM on the preselected day (tomorrow) and ticks the consent box. */
+async function fillBooking(page: Page) {
   await main(page).getByText("9:00 AM", { exact: true }).click();
-  await main(page).getByLabel("Full Name").fill("Asha Guest");
-  await main(page).getByLabel("Mobile number").fill("98765 43210");
-  await main(page).getByLabel("Email").fill("asha@example.com");
   await main(page).getByText(CONSENT).click();
   // The submit button waits for the bot check; click only once it has passed.
   await expect(main(page).locator("input[name='turnstileToken']")).not.toHaveValue("");
@@ -76,8 +82,6 @@ test.describe("booking rules", () => {
     serviceSlug: "ayurveda",
     date: tomorrow(),
     startsAt: `${tomorrow()}T03:30:00Z`,
-    name: "Test Member",
-    phone: "9876543210",
     consent: true,
     idempotencyKey: crypto.randomUUID(),
     turnstileToken: TURNSTILE_TOKEN,
@@ -90,8 +94,19 @@ test.describe("booking rules", () => {
     for (const input of ["5876543210", "987654321", "+44 7700 900123", "98765abcde"]) {
       expect(normaliseIndianMobile(input), input).toBeNull();
     }
-    const parsed = bookingRequestSchema.safeParse({ ...valid(), phone: "98765 43210" });
-    expect(parsed.success && parsed.data.phone).toBe("+919876543210");
+  });
+
+  test("name, phone and email are not part of a booking request", () => {
+    const parsed = bookingRequestSchema.safeParse({
+      ...valid(),
+      name: "Someone Else",
+      phone: "9876543210",
+      email: "someone@example.com",
+    });
+    expect(parsed.success).toBe(true);
+    expect(parsed.success && "name" in parsed.data).toBe(false);
+    expect(parsed.success && "phone" in parsed.data).toBe(false);
+    expect(parsed.success && "email" in parsed.data).toBe(false);
   });
 
   test("the date must fall between today and 60 days ahead (clinic time)", () => {
@@ -117,13 +132,105 @@ test.describe("booking rules", () => {
     expect(bookingRequestSchema.safeParse({ ...valid(), notes: "x".repeat(501) }).success).toBe(
       false,
     );
-    expect(bookingRequestSchema.safeParse({ ...valid(), email: "" }).success).toBe(true);
-    expect(bookingRequestSchema.safeParse({ ...valid(), email: "nope" }).success).toBe(false);
   });
 });
 
-test.describe("/book for guests", () => {
-  test("opens without an account, preselects ?service and shows no price", async ({ page }) => {
+test.describe("/book logged out", () => {
+  const gate = "You need to be a registered user to book a consultation.";
+
+  test("shows the member gate instead of the form, and asks for no availability or booking", async ({
+    page,
+  }) => {
+    const calls: string[] = [];
+    page.on("request", (request) => {
+      // (The nav asks /api/me who is signed in on every page; that is not the form.)
+      const { pathname } = new URL(request.url());
+      if (/^\/api\/(availability|book)/.test(pathname)) calls.push(request.url());
+    });
+    await open(page, "?service=panchakarma");
+    await expect(main(page).getByRole("alert")).toContainText(gate);
+    await expect(main(page).getByLabel("Service")).toHaveCount(0);
+    await expect(main(page).getByRole("button", { name: "Book consultation" })).toHaveCount(0);
+    await expect(main(page).locator("input[name='turnstileToken']")).toHaveCount(0);
+    expect(calls).toEqual([]);
+  });
+
+  test("a session whose email is not confirmed sees the gate too", async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    const user = newTestUser({ emailConfirmed: false });
+    await seedMember(user);
+    await signIn(context, baseURL!, user);
+    await open(page, "?service=panchakarma");
+    await expect(main(page).getByRole("alert")).toContainText(gate);
+    await expect(main(page).getByLabel("Service")).toHaveCount(0);
+    await expect(main(page).getByRole("button", { name: "Book consultation" })).toHaveCount(0);
+  });
+
+  test("Log in and Create account return to /book with its query string", async ({ page }) => {
+    const path = `/book?service=panchakarma&date=${tomorrow()}&utm_source=ad`;
+    await open(page, path.slice("/book".length));
+    const login = main(page).getByRole("link", { name: "Log in" });
+    const signup = main(page).getByRole("link", { name: "Create account" });
+    await expect(login).toHaveAttribute("href", `/login?next=${encodeURIComponent(path)}`);
+    await expect(signup).toHaveAttribute("href", `/signup?next=${encodeURIComponent(path)}`);
+    // The next param decodes to the whole path and query the visitor came with.
+    const next = new URL((await login.getAttribute("href"))!, "http://localhost").searchParams.get(
+      "next",
+    );
+    expect(next).toBe(path);
+
+    await login.click();
+    await expect(page).toHaveURL(
+      (url) => url.pathname === "/login" && url.searchParams.get("next") === path,
+    );
+  });
+
+  test("without a query string it returns to plain /book", async ({ page }) => {
+    await open(page);
+    await expect(main(page).getByRole("link", { name: "Log in" })).toHaveAttribute(
+      "href",
+      "/login?next=%2Fbook",
+    );
+  });
+});
+
+test.describe("/book with an incomplete profile", () => {
+  const cases = [
+    { name: "no phone", seed: { phone: null } },
+    { name: "no name", seed: { fullName: null } },
+    { name: "no consent to the Terms", seed: { consent: "none" as const } },
+  ];
+  for (const { name, seed } of cases) {
+    test(`a member with ${name} is sent to finish the profile, then back here`, async ({
+      page,
+      context,
+      baseURL,
+    }) => {
+      const user = newTestUser({ fullName: "fullName" in seed ? undefined : "Test Member" });
+      await seedMember(user, seed);
+      await signIn(context, baseURL!, user);
+      await page.goto("/book?service=ayurveda");
+      await expect(page).toHaveURL(
+        (url) =>
+          url.pathname === "/signup" &&
+          url.searchParams.get("complete") === "1" &&
+          url.searchParams.get("next") === "/book?service=ayurveda",
+      );
+      await expect(page.getByLabel("Service")).toHaveCount(0);
+    });
+  }
+});
+
+test.describe("/book for members", () => {
+  test("shows the member's details read-only, preselects ?service and shows no price", async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    const user = await signedInMember(context, baseURL);
     await mockAvailability(page);
     await open(page, "?service=panchakarma");
     await expect(page).toHaveURL(/\/book\?service=panchakarma$/);
@@ -131,8 +238,22 @@ test.describe("/book for guests", () => {
     await expect(main(page)).toContainText("Free online booking");
     await expect(main(page)).not.toContainText("₹");
     await expect(main(page)).not.toContainText(/payable/i);
-    await expect(main(page).getByLabel("Full Name")).toHaveValue("");
-    await expect(main(page).getByText("+91", { exact: true })).toBeVisible();
+
+    // Name, phone and email come from the profile: shown, never typed.
+    const who = main(page).getByRole("group", { name: "Booking for" });
+    await expect(who).toContainText("Test Member");
+    await expect(who).toContainText("+91 98765 43210");
+    await expect(who).toContainText(user.email);
+    await expect(who.getByRole("link", { name: "Update your profile" })).toHaveAttribute(
+      "href",
+      "/profile",
+    );
+    await expect(
+      main(page).locator("input[name='name'], input[name='phone'], input[name='email']"),
+    ).toHaveCount(0);
+    await expect(main(page).getByLabel("Full Name")).toHaveCount(0);
+    await expect(main(page).getByLabel("Mobile number")).toHaveCount(0);
+
     await expect(main(page).getByLabel("Anything we should know (optional)")).toBeVisible();
     await expect(main(page).getByText(CONSENT).getByRole("link")).toHaveAttribute(
       "href",
@@ -142,7 +263,10 @@ test.describe("/book for guests", () => {
 
   test("offers the next 14 days: closed days are disabled, the earliest open day is chosen", async ({
     page,
+    context,
+    baseURL,
   }) => {
+    await signedInMember(context, baseURL);
     await mockAvailability(page);
     await open(page, "?service=ayurveda");
     const days = main(page).getByRole("group", { name: "Date" }).getByRole("radio");
@@ -162,7 +286,12 @@ test.describe("/book for guests", () => {
     await expect(main(page).getByText("9:00 AM", { exact: true })).toBeVisible();
   });
 
-  test("a day with no times left says so and gives the clinic's number", async ({ page }) => {
+  test("a day with no times left says so and gives the clinic's number", async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    await signedInMember(context, baseURL);
     const full = addDays(clinicToday(), 20);
     await mockAvailability(page, [full]);
     await open(page, "?service=ayurveda");
@@ -175,7 +304,8 @@ test.describe("/book for guests", () => {
     );
   });
 
-  test("ignores an unknown service and a date out of range", async ({ page }) => {
+  test("ignores an unknown service and a date out of range", async ({ page, context, baseURL }) => {
+    await signedInMember(context, baseURL);
     await mockAvailability(page);
     await open(page, `?service=not-a-service&date=${addDays(clinicToday(), 200)}`);
     await expect(main(page).getByLabel("Service")).toHaveValue("");
@@ -186,8 +316,10 @@ test.describe("/book for guests", () => {
   test("books, summarises in IST, confirms with a copyable reference and a calendar file", async ({
     page,
     context,
+    baseURL,
   }) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    const user = await signedInMember(context, baseURL);
     await mockAvailability(page);
     let body: Record<string, unknown> = {};
     await page.route("**/api/book", (route) => {
@@ -196,19 +328,17 @@ test.describe("/book for guests", () => {
     });
     await open(page, "?service=panchakarma");
 
-    // A failed submit marks every missing field and focuses the first one.
-    await main(page).getByText("9:00 AM", { exact: true }).click();
+    // A failed submit marks the missing time and consent.
     await submitBooking(page);
-    await expect(main(page).getByText("Please enter your full name")).toBeVisible();
-    await expect(
-      main(page).getByText("Please enter a 10-digit Indian mobile number"),
-    ).toBeVisible();
+    await expect(main(page).getByText("Please choose a time")).toBeVisible();
     await expect(
       main(page).getByText("Please tick the box to let us use your details"),
     ).toBeVisible();
-    await expect(main(page).getByLabel("Full Name")).toBeFocused();
+    await main(page).getByText("9:00 AM", { exact: true }).click();
+    await submitBooking(page);
+    await expect(main(page).locator("#book-consent")).toBeFocused();
 
-    await fillGuest(page);
+    await fillBooking(page);
     await main(page).getByLabel("Anything we should know").fill("I'd prefer Hindi.");
     await expect(main(page)).toContainText(`${whenTomorrow()} · Panchakarma`);
     await expect(main(page)).toContainText("To reschedule or cancel, call +91 8510049114.");
@@ -219,8 +349,10 @@ test.describe("/book for guests", () => {
     await expect(status).toContainText("AB12CD34");
     await expect(status).toContainText(`${whenTomorrow()} · Panchakarma`);
     await expect(status).not.toContainText("₹");
-    // Guests have no profile to go to.
-    await expect(status.getByRole("link", { name: "See your bookings" })).toHaveCount(0);
+    await expect(status.getByRole("link", { name: "See your bookings" })).toHaveAttribute(
+      "href",
+      "/profile",
+    );
 
     await status.getByRole("button", { name: "Copy your reference" }).click();
     await expect(status.getByRole("button", { name: "Copied" })).toBeVisible();
@@ -239,17 +371,15 @@ test.describe("/book for guests", () => {
     expect(ics).toContain("SUMMARY:AyurShuddhi consultation");
     expect(ics).toContain("LOCATION:AyurshuddhiWellness\\, A-228 Sector 36\\, Greater Noida");
     // No personal data in a file that gets synced and shared.
-    for (const personal of ["Asha", "98765", "asha@example.com", "Hindi"]) {
+    for (const personal of ["Test Member", "98765", user.email, "Hindi"]) {
       expect(ics).not.toContain(personal);
     }
 
+    // The member's name, phone and email stay out of the request: the server reads the profile.
     expect(body).toEqual({
       serviceSlug: "panchakarma",
       date: tomorrow(),
       startsAt: `${tomorrow()}T03:30:00Z`,
-      name: "Asha Guest",
-      phone: "+919876543210",
-      email: "asha@example.com",
       notes: "I'd prefer Hindi.",
       consent: true,
       website: "",
@@ -258,7 +388,12 @@ test.describe("/book for guests", () => {
     });
   });
 
-  test("a taken slot keeps the details, reloads the slots and uses a new key", async ({ page }) => {
+  test("a taken slot keeps the notes, reloads the slots and uses a new key", async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    await signedInMember(context, baseURL);
     const slotRequests = await mockAvailability(page);
     const keys: string[] = [];
     await page.route("**/api/book", (route) => {
@@ -275,7 +410,8 @@ test.describe("/book for guests", () => {
         : route.fulfill({ status: 201, json: bookedResponse() });
     });
     await open(page, "?service=panchakarma");
-    await fillGuest(page);
+    await fillBooking(page);
+    await main(page).getByLabel("Anything we should know").fill("I'd prefer Hindi.");
     expect(slotRequests).toEqual([tomorrow()]);
     await submitBooking(page);
 
@@ -283,8 +419,10 @@ test.describe("/book for guests", () => {
       "That slot was just taken. Please pick another time.",
     );
     await expect.poll(() => slotRequests).toEqual([tomorrow(), tomorrow()]);
-    await expect(main(page).getByLabel("Full Name")).toHaveValue("Asha Guest");
-    await expect(main(page).getByLabel("Mobile number")).toHaveValue("98765 43210");
+    await expect(main(page).getByLabel("Anything we should know")).toHaveValue("I'd prefer Hindi.");
+    await expect(main(page).getByRole("group", { name: "Booking for" })).toContainText(
+      "Test Member",
+    );
     await expect(main(page).getByRole("radio", { name: "9:00 AM" })).not.toBeChecked();
 
     await main(page).getByText("9:45 AM", { exact: true }).click();
@@ -294,7 +432,12 @@ test.describe("/book for guests", () => {
     expect(keys[1]).not.toBe(keys[0]);
   });
 
-  test("a retry after a network failure reuses the same idempotency key", async ({ page }) => {
+  test("a retry after a network failure reuses the same idempotency key", async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    await signedInMember(context, baseURL);
     await mockAvailability(page);
     const keys: string[] = [];
     await page.route("**/api/book", (route) => {
@@ -304,7 +447,7 @@ test.describe("/book for guests", () => {
         : route.fulfill({ status: 201, json: bookedResponse() });
     });
     await open(page, "?service=panchakarma");
-    await fillGuest(page);
+    await fillBooking(page);
     await submitBooking(page);
     await expect(main(page).locator("form [role='alert']")).toContainText("Check your connection");
     await submitBooking(page);
@@ -313,7 +456,12 @@ test.describe("/book for guests", () => {
     expect(keys[1]).toBe(keys[0]);
   });
 
-  test("the button is disabled while a booking is in flight", async ({ page }) => {
+  test("the button is disabled while a booking is in flight", async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    await signedInMember(context, baseURL);
     await mockAvailability(page);
     const posts: Request[] = [];
     let release = () => {};
@@ -324,7 +472,7 @@ test.describe("/book for guests", () => {
       await route.fulfill({ status: 201, json: bookedResponse() });
     });
     await open(page, "?service=panchakarma");
-    await fillGuest(page);
+    await fillBooking(page);
     await submitBooking(page);
     const sending = main(page).getByRole("button", { name: "Booking…" });
     await expect(sending).toBeDisabled();
@@ -340,7 +488,12 @@ test.describe("/book for guests", () => {
     { status: 500, code: undefined, text: "We couldn't book your consultation" },
   ];
   for (const failure of failures) {
-    test(`shows the ${failure.code ?? "server error"} message`, async ({ page }) => {
+    test(`shows the ${failure.code ?? "server error"} message`, async ({
+      page,
+      context,
+      baseURL,
+    }) => {
+      await signedInMember(context, baseURL);
       await mockAvailability(page);
       await page.route("**/api/book", (route) =>
         route.fulfill({
@@ -349,37 +502,65 @@ test.describe("/book for guests", () => {
         }),
       );
       await open(page, "?service=ayurveda");
-      await fillGuest(page);
+      await fillBooking(page);
       await submitBooking(page);
       await expect(main(page).locator("form [role='alert']")).toContainText(failure.text);
       await expect(main(page).getByRole("button", { name: "Book consultation" })).toBeEnabled();
     });
   }
-});
 
-test.describe("/book signed in", () => {
-  test("prefills name, email and phone from the profile", async ({ page, context, baseURL }) => {
-    const user = newTestUser();
-    // A member without consent to the Terms can still book: /book has no member gate.
-    await seedMember(user, { consent: "none" });
-    await signIn(context, baseURL!, user);
+  test("a session that has ended says to log in, with a link back to this booking", async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    await signedInMember(context, baseURL);
     await mockAvailability(page);
+    const query = `?service=ayurveda&date=${tomorrow()}`;
     await page.route("**/api/book", (route) =>
-      route.fulfill({ status: 201, json: bookedResponse() }),
+      route.fulfill({
+        status: 401,
+        json: { ok: false, code: "unauthorized", message: "Please log in to book a consultation." },
+      }),
     );
-    await open(page, "?service=ayurveda");
-    await expect(page).toHaveURL(/\/book\?service=ayurveda$/);
-    await expect(main(page).getByLabel("Full Name")).toHaveValue("Test Member");
-    await expect(main(page).getByLabel("Email")).toHaveValue(user.email);
-    // The +91 is shown beside the field, so the saved number prefills as its 10 digits.
-    await expect(main(page).getByLabel("Mobile number")).toHaveValue("9876543210");
-
-    await main(page).getByText("9:45 AM", { exact: true }).click();
-    await main(page).getByText(CONSENT).click();
+    await open(page, query);
+    await fillBooking(page);
     await submitBooking(page);
-    await expect(
-      main(page).getByRole("status").getByRole("link", { name: "See your bookings" }),
-    ).toHaveAttribute("href", "/profile");
+    const alert = main(page).locator("form [role='alert']");
+    await expect(alert).toContainText("Please log in to book your consultation.");
+    await expect(alert.getByRole("link", { name: "Log in" })).toHaveAttribute(
+      "href",
+      `/login?next=${encodeURIComponent(`/book${query}`)}`,
+    );
+  });
+
+  test("a profile the server won't book for shows its message and a link to finish it, then return", async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    await signedInMember(context, baseURL);
+    await mockAvailability(page);
+    const query = `?service=ayurveda&date=${tomorrow()}`;
+    await page.route("**/api/book", (route) =>
+      route.fulfill({
+        status: 403,
+        json: {
+          ok: false,
+          code: "profile_incomplete",
+          message: "Please finish your profile before booking.",
+        },
+      }),
+    );
+    await open(page, query);
+    await fillBooking(page);
+    await submitBooking(page);
+    const alert = main(page).locator("form [role='alert']");
+    await expect(alert).toContainText("Please finish your profile before booking.");
+    await expect(alert.getByRole("link", { name: "Complete your profile" })).toHaveAttribute(
+      "href",
+      `/signup?complete=1&next=${encodeURIComponent(`/book${query}`)}`,
+    );
   });
 });
 
@@ -402,7 +583,8 @@ test.describe("service page booking card", () => {
     });
   }
 
-  test("a chosen date is passed on and preselected", async ({ page }) => {
+  test("a chosen date is passed on and preselected", async ({ page, context, baseURL }) => {
+    await signedInMember(context, baseURL);
     await mockAvailability(page);
     await page.goto("/ayurveda");
     const date = main(page).locator("#book").getByLabel("Preferred date");

@@ -1,14 +1,17 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { dbErrorCode } from "@ayurshuddhi/db/errors";
 import { getBookableServices, type BookableService } from "@/backend/services/bookableServices";
-import { getCurrentMember } from "@/backend/services/profile";
+import { getCurrentMember, isUsable } from "@/backend/services/profile";
 import { BookingForm } from "@/frontend/components/forms/BookingForm";
+import { MemberGateNotice } from "@/frontend/components/forms/MemberGateNotice";
 import { AccountShell } from "@/frontend/components/layout/AccountShell";
 import { GlassCard } from "@/frontend/components/ui/GlassCard";
 import { getBookPage } from "@/frontend/content";
+import { memberGate } from "@/frontend/content/memberGate";
+import { completeProfileHref } from "@/frontend/lib/completeProfileHref";
 import { isIsoDate } from "@ayurshuddhi/shared/dates";
 import { bookingDateRange } from "@ayurshuddhi/shared/schemas/bookingRequest";
-import { normaliseIndianMobile } from "@ayurshuddhi/shared/schemas/phone";
 
 export const metadata: Metadata = {
   title: "Book a Consultation",
@@ -21,15 +24,22 @@ export const metadata: Metadata = {
 const first = (value: string | string[] | undefined) => (typeof value === "string" ? value : "");
 
 /**
- * /book: the booking form for guests and signed-in members. `?service=` and `?date=` preselect it
- * when valid; a signed-in member's name, phone and email are prefilled from their profile.
+ * /book: members only. `?service=` and `?date=` preselect the form when valid. Logged out: the
+ * member gate (log in / create account) takes the form's place. Signed in without a name, phone or
+ * current consent: sent to finish the profile. Either way the member returns to /book with the
+ * query string it was opened with. A member's details go to the form read-only.
  */
 export default async function BookPage({ searchParams }: PageProps<"/book">) {
   const params = await searchParams;
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    for (const item of typeof value === "string" ? [value] : (value ?? [])) query.append(key, item);
+  }
+  const here = query.size ? `/book?${query}` : "/book";
   const requestedService = first(params.service);
   const requestedDate = first(params.date);
 
-  const [content, member, services] = await Promise.all([
+  const [content, currentMember, services] = await Promise.all([
     getBookPage(),
     getCurrentMember(),
     getBookableServices().catch((error: unknown) => {
@@ -38,6 +48,10 @@ export default async function BookPage({ searchParams }: PageProps<"/book">) {
       return [] as BookableService[];
     }),
   ]);
+
+  // An unconfirmed email is "not signed in", the same as POST /api/book treats it.
+  const member = currentMember?.emailConfirmed ? currentMember : null;
+  if (member && !isUsable(member)) redirect(completeProfileHref(here));
 
   const dateRange = bookingDateRange();
   const dateIsBookable =
@@ -58,34 +72,37 @@ export default async function BookPage({ searchParams }: PageProps<"/book">) {
           {content.title}
         </h1>
         <p className="text-body">{content.intro}</p>
-        <BookingForm
-          content={content}
-          signedIn={member !== null}
-          dateRange={dateRange}
-          services={services.map((service) => ({
-            slug: service.slug,
-            name: service.name,
-            serviceId: service.serviceId,
-            practitionerId: service.practitionerId,
-            durationMinutes: service.durationMinutes,
-          }))}
-          defaults={{
-            serviceSlug: preselected,
-            date: dateIsBookable ? requestedDate : "",
-            startsAt: "",
-            name: member?.fullName ?? "",
-            // The form shows +91 itself, so a saved Indian mobile prefills as its 10 digits.
-            phone:
-              (member?.phone && normaliseIndianMobile(member.phone)?.slice(3)) ||
-              member?.phone ||
-              "",
-            email: member?.email ?? "",
-            turnstileToken: "",
-            notes: "",
-            consent: false,
-            website: "",
-          }}
-        />
+        {member ? (
+          <BookingForm
+            content={content}
+            dateRange={dateRange}
+            returnTo={here}
+            // isUsable() above guarantees a name and phone; the profile row also carries the email.
+            member={{
+              name: member.fullName ?? "",
+              phone: member.phone ?? "",
+              email: member.email ?? "",
+            }}
+            services={services.map((service) => ({
+              slug: service.slug,
+              name: service.name,
+              serviceId: service.serviceId,
+              practitionerId: service.practitionerId,
+              durationMinutes: service.durationMinutes,
+            }))}
+            defaults={{
+              serviceSlug: preselected,
+              date: dateIsBookable ? requestedDate : "",
+              startsAt: "",
+              turnstileToken: "",
+              notes: "",
+              consent: false,
+              website: "",
+            }}
+          />
+        ) : (
+          <MemberGateNotice next={here} message={memberGate.book} />
+        )}
       </GlassCard>
     </AccountShell>
   );

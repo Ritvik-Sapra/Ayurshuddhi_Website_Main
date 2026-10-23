@@ -3,7 +3,8 @@ import { site } from "@/frontend/content/site";
 export const bookPage = {
   eyebrow: "Free online booking",
   title: "Book a consultation",
-  intro: "Choose a date and time that suits you. Booking is free online.",
+  // TODO(copy): confirm the wording for members-only booking.
+  intro: "Choose a date and time that suits you. Booking is free online with your free account.",
   /** The clinic's number, for changes and days with no times left. */
   clinic: { phone: site.phone, phoneHref: site.phoneHref },
   fields: {
@@ -14,12 +15,16 @@ export const bookPage = {
     otherDate: "Other date",
     unavailable: "Unavailable",
     slots: "Time (IST)",
-    name: { label: "Full Name", placeholder: "Your full name" },
-    phone: { label: "Mobile number", prefix: "+91", placeholder: "98765 43210" },
-    email: {
-      label: "Email",
-      placeholder: "you@example.com",
-      note: "For your confirmation. Use the same email when you create an account to see this booking in your profile.",
+    /** The signed-in member's details, shown read-only; the server reads them from the profile. */
+    member: {
+      // TODO(copy): confirm the wording of this block.
+      title: "Booking for",
+      name: "Name",
+      phone: "Mobile number",
+      email: "Email",
+      edit: "Not right?",
+      editLabel: "Update your profile",
+      editHref: "/profile",
     },
     notes: {
       label: "Anything we should know",
@@ -64,6 +69,12 @@ export const bookPage = {
     too_many_today:
       "You've made several bookings today. Please call the clinic or try again tomorrow.",
     service_unavailable: "That service can't be booked online right now. Please choose another.",
+    // TODO(copy): the sign-in and profile messages below.
+    signedOut: "Your session has ended. Please log in to book your consultation.",
+    signedOutLabel: "Log in",
+    profileIncomplete:
+      "Please add your name and mobile number to your profile before you book a consultation.",
+    profileIncompleteLabel: "Complete your profile",
     failed: "We couldn't book your consultation. Please try again in a moment.",
     offline: "We couldn't book your consultation. Check your connection and try again.",
     timeout: "This is taking longer than it should. Please try again.",

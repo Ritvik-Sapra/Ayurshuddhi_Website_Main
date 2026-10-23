@@ -1,16 +1,12 @@
 import { z } from "zod";
 import { BOOKING_MAX_DAYS_AHEAD } from "../constants";
 import { addDays, clinicToday, isIsoDate } from "../dates";
-import { indianMobileSchema } from "./phone";
 import { turnstileTokenField } from "./turnstile";
 
 export const CONSULTATION_TYPES = ["in_person", "online_video"] as const;
 export type ConsultationType = (typeof CONSULTATION_TYPES)[number];
 
 export const NOTES_MAX = 500;
-/** Matches the bookings.patient_name and patient_email checks. */
-export const PATIENT_NAME_MAX = 120;
-export const PATIENT_EMAIL_MAX = 254;
 
 export const BOOKING_CONSENT_MESSAGE =
   "Please tick the box to let us use your details for this booking";
@@ -23,11 +19,11 @@ export function bookingDateRange(now: Date = new Date()) {
 
 /** A service slug as stored in services.slug; the server looks the service up by it. */
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const emailFormat = z.email();
 
 /**
- * The fields a patient fills in on /book. Guests and signed-in members send the same thing; the
- * server works out the service, price, practitioner and end time itself.
+ * The fields a member fills in on /book. Name, phone and email are not among them: the server
+ * reads those from the signed-in member's profile (any extra keys in a body are stripped), and
+ * works out the service, price, practitioner and end time itself.
  */
 export const bookingFieldsSchema = z.object({
   serviceSlug: z.string().max(100).regex(SLUG, "Please choose a service"),
@@ -41,23 +37,6 @@ export const bookingFieldsSchema = z.object({
     }, `Please choose a date between today and ${BOOKING_MAX_DAYS_AHEAD} days from now`),
   /** A slot's start, exactly as GET /api/availability returned it. */
   startsAt: z.iso.datetime("Please choose a time"),
-  name: z
-    .string()
-    .trim()
-    .min(2, "Please enter your full name")
-    .max(PATIENT_NAME_MAX, `Please keep your name under ${PATIENT_NAME_MAX} characters`),
-  /** Accepts 10 digits or +91 with optional spaces or dashes; becomes +91XXXXXXXXXX. */
-  phone: indianMobileSchema,
-  email: z
-    .string()
-    .trim()
-    .max(PATIENT_EMAIL_MAX, "Please enter a shorter email address")
-    .refine(
-      (value) => value === "" || emailFormat.safeParse(value).success,
-      "Please enter a valid email address",
-    )
-    .optional()
-    .transform((value) => value || undefined),
   notes: z
     .string()
     .trim()

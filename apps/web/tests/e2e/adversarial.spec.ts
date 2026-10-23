@@ -1,6 +1,9 @@
 import { addDays, clinicToday } from "@ayurshuddhi/shared/dates";
-import { mockAvailability } from "./support/availability";
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { safeNextPath } from "@ayurshuddhi/shared/safeNextPath";
+import { mockAvailability, tomorrow } from "./support/availability";
+import { seedMember } from "./support/db";
+import { newTestUser, signIn } from "./support/session";
+import { expect, test, type BrowserContext, type Locator, type Page } from "@playwright/test";
 
 /**
  * Adversarial tests: hammer the UI the way impatient people, odd devices and hostile URLs do,
@@ -403,6 +406,8 @@ test.describe("boundaries: hostile URLs", () => {
       `/blogs?x="><img src=x onerror="window.__xss=1">`,
       "/contact#<img src=x onerror=alert(1)>",
       "/ayurveda?service=javascript:alert(1)",
+      // /book signed out: the query is echoed into the log-in and sign-up links' `next`.
+      `/book?service=javascript:alert(1)&date="><img src=x onerror="window.__xss=1">`,
     ]) {
       await page.goto(path);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
@@ -454,6 +459,68 @@ test.describe("boundaries: hostile URLs", () => {
   });
 });
 
+test.describe("boundaries: /book", () => {
+  test("a hostile query string reaches the gate links only as data after /book", async ({
+    page,
+  }) => {
+    // Repeated keys, escaped control characters, a backslash, and URLs in the values.
+    await page.goto(
+      "/book?service=//evil.com&date=%5Cevil.com&service=x%0d%0ay&next=https://evil.com&q=%2F%2Fevil.com",
+    );
+    const main = page.getByRole("main");
+    const links = [
+      main.getByRole("link", { name: "Log in" }),
+      main.getByRole("link", { name: "Create account" }),
+    ];
+    for (const link of links) {
+      const href = (await link.getAttribute("href"))!;
+      const next = new URL(href, "https://site.test").searchParams.get("next")!;
+      expect(next.startsWith("/book?"), href).toBe(true);
+      // What log in / sign up would accept as `next`, unchanged, and still on this site.
+      expect(safeNextPath(next), href).toBe(next);
+      expect(new URL(next, "https://site.test").origin).toBe("https://site.test");
+      // Every key survives, repeated ones included.
+      expect(new URL(next, "https://site.test").searchParams.getAll("service")).toEqual([
+        "//evil.com",
+        "x\r\ny",
+      ]);
+    }
+  });
+
+  test("a member with a hostile or invalid query still gets a working form", async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    const crashes: string[] = [];
+    page.on("pageerror", (error) => crashes.push(error.message));
+    const user = newTestUser();
+    await seedMember(user);
+    await signIn(context, baseURL!, user);
+    await mockAvailability(page);
+    // [query, the service it may preselect]: an unknown slug preselects nothing, a known one does.
+    for (const [query, service] of [
+      ["?service=javascript:alert(1)&date=9999-99-99", ""],
+      ["?service=%3Cscript%3Ewindow.__xss=1%3C/script%3E&date=2020-01-01", ""],
+      [`?service=ayurveda&date=${addDays(tomorrow(), 400)}`, "ayurveda"],
+    ]) {
+      await page.goto(`/book${query}`);
+      const main = page.getByRole("main");
+      await expect(main.getByRole("button", { name: "Book consultation" })).toBeVisible();
+      await expect(main.getByLabel("Service"), query).toHaveValue(service);
+      expect(
+        await page.evaluate(() => (window as { __xss?: number }).__xss),
+        query,
+      ).toBeUndefined();
+      // The member's own details are shown, read-only: there is nothing to type them into.
+      await expect(main).toContainText(user.email);
+      await expect(main.getByLabel("Email")).toHaveCount(0);
+      await expect(main.getByLabel("Full Name")).toHaveCount(0);
+    }
+    expect(crashes).toEqual([]);
+  });
+});
+
 test.describe("boundaries: forms under bad network conditions", () => {
   // The contact form is for registered members: stand in for a signed-in one (no real auth).
   test.beforeEach(async ({ page }) => {
@@ -480,30 +547,52 @@ test.describe("boundaries: forms under bad network conditions", () => {
     },
   };
 
-  /** Opens /book as a guest and fills every field, with the availability mocked. */
-  async function openFilledBooking(page: Page) {
+  /**
+   * Signs in as a member with a complete profile (only members book) and opens /book with the
+   * time and the consent box taken, the availability mocked.
+   */
+  async function openFilledBooking(
+    page: Page,
+    context: BrowserContext,
+    baseURL: string | undefined,
+  ) {
+    const user = newTestUser();
+    await seedMember(user);
+    await signIn(context, baseURL!, user);
     await mockAvailability(page);
     await page.goto("/book?service=ayurveda");
     // The visible <main>: while the page streams in, React keeps a hidden copy of it.
     const main = page.getByRole("main");
     await main.getByText("9:00 AM", { exact: true }).click();
-    await main.getByLabel("Full Name").fill("Test Person");
-    await main.getByLabel("Mobile number").fill("98765 43210");
     await main.getByText(/^I agree that AyurshuddhiWellness/).click();
   }
 
-  test("triple-clicking Book consultation sends exactly one request", async ({ page }) => {
+  /**
+   * Clicks "Book consultation" once the bot check has passed, after an instant scroll to it: the
+   * site scrolls smoothly, and a click made while the page is still moving can miss the button.
+   */
+  async function clickBook(page: Page, options: { clickCount?: number } = {}) {
+    const button = page.getByRole("main").getByRole("button", { name: "Book consultation" });
+    await expect(button).toBeEnabled();
+    await button.evaluate((element) =>
+      element.scrollIntoView({ behavior: "instant", block: "center" }),
+    );
+    await button.click(options);
+  }
+
+  test("triple-clicking Book consultation sends exactly one request", async ({
+    page,
+    context,
+    baseURL,
+  }) => {
     let requests = 0;
     await page.route("**/api/book", async (route) => {
       requests += 1;
       await new Promise((resolve) => setTimeout(resolve, 800));
       await route.fulfill({ status: 201, json: booked });
     });
-    await openFilledBooking(page);
-    await page
-      .locator("main")
-      .getByRole("button", { name: "Book consultation" })
-      .click({ clickCount: 3 });
+    await openFilledBooking(page, context, baseURL);
+    await clickBook(page, { clickCount: 3 });
     await page.keyboard.press("Enter");
     await expect(page.getByRole("main").getByRole("status")).toContainText("You're booked");
     expect(requests).toBe(1);
@@ -528,6 +617,55 @@ test.describe("boundaries: forms under bad network conditions", () => {
     expect(requests).toBe(1);
   });
 
+  test("a session that ends mid-booking says so and links to log in", async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    await page.route("**/api/book", (route) =>
+      route.fulfill({
+        status: 401,
+        json: { ok: false, code: "unauthorized", message: "Please log in to book a consultation." },
+      }),
+    );
+    await openFilledBooking(page, context, baseURL);
+    const submit = page.getByRole("main").getByRole("button", { name: "Book consultation" });
+    await clickBook(page);
+    const alert = page.locator("form [role='alert']");
+    await expect(alert).toBeVisible();
+    await expect(alert.getByRole("link", { name: "Log in" })).toHaveAttribute(
+      "href",
+      /^\/login\?next=%2Fbook/,
+    );
+    // Nothing is stuck: the form can be submitted again.
+    await expect(submit).toBeEnabled();
+  });
+
+  test("a profile that lost its phone is sent to finish it, not told to retry", async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    await page.route("**/api/book", (route) =>
+      route.fulfill({
+        status: 403,
+        json: {
+          ok: false,
+          code: "profile_incomplete",
+          message: "Please add your name and phone number to your profile first.",
+        },
+      }),
+    );
+    await openFilledBooking(page, context, baseURL);
+    await clickBook(page);
+    const alert = page.locator("form [role='alert']");
+    await expect(alert).toContainText("Please add your name and phone number");
+    await expect(alert.getByRole("link", { name: "Complete your profile" })).toHaveAttribute(
+      "href",
+      /^\/signup\?complete=1&next=%2Fbook/,
+    );
+  });
+
   const failures: [string, Parameters<import("@playwright/test").Route["fulfill"]>[0] | "abort"][] =
     [
       ["the connection drops", "abort"],
@@ -540,7 +678,11 @@ test.describe("boundaries: forms under bad network conditions", () => {
     ];
 
   for (const [label, failure] of failures) {
-    test(`booking shows an error and can retry when ${label}`, async ({ page }) => {
+    test(`booking shows an error and can retry when ${label}`, async ({
+      page,
+      context,
+      baseURL,
+    }) => {
       const errors = watchErrors(page);
       let attempt = 0;
       await page.route("**/api/book", async (route) => {
@@ -549,29 +691,33 @@ test.describe("boundaries: forms under bad network conditions", () => {
         if (failure === "abort") return route.abort("connectionreset");
         return route.fulfill(failure);
       });
-      await openFilledBooking(page);
+      await openFilledBooking(page, context, baseURL);
       const submit = page.getByRole("main").getByRole("button", { name: "Book consultation" });
-      await submit.click();
+      await clickBook(page);
 
       const alert = page.locator("form [role='alert']");
       await expect(alert).toBeVisible();
       expect((await alert.innerText()).trim().length).toBeGreaterThan(10);
       await expect(submit).toBeEnabled();
 
-      await submit.click();
+      await clickBook(page);
       await expect(page.getByRole("main").getByRole("status")).toContainText("You're booked");
       expect(errors.filter((e) => !e.includes("Failed to load resource"))).toEqual([]);
     });
   }
 
-  test("a request that never answers times out instead of spinning forever", async ({ page }) => {
+  test("a request that never answers times out instead of spinning forever", async ({
+    page,
+    context,
+    baseURL,
+  }) => {
     await page.clock.install();
     await page.route("**/api/book", () => {
       // Never fulfilled.
     });
-    await openFilledBooking(page);
+    await openFilledBooking(page, context, baseURL);
     const submit = page.getByRole("main").getByRole("button", { name: "Book consultation" });
-    await submit.click();
+    await clickBook(page);
     await expect(page.getByRole("main").getByRole("button", { name: "Booking…" })).toBeDisabled();
     await page.clock.runFor(30_000);
     await expect(page.locator("form [role='alert']")).toBeVisible();
