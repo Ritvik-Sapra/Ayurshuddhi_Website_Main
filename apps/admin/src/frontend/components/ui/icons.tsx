@@ -22,14 +22,6 @@ export function OverviewIcon() {
   );
 }
 
-export function RequestsIcon() {
-  return (
-    <svg {...props}>
-      <path d="M6.5 4h3l1.5 4-2 1.5a11 11 0 0 0 5.5 5.5l1.5-2 4 1.5v3a2 2 0 0 1-2 2A15 15 0 0 1 4.5 6a2 2 0 0 1 2-2Z" />
-    </svg>
-  );
-}
-
 export function BookingsIcon() {
   return (
     <svg {...props}>
@@ -48,6 +40,14 @@ export function MessagesIcon() {
   );
 }
 
+export function AnalyticsIcon() {
+  return (
+    <svg {...props}>
+      <path d="M4 20h16M7 20v-7M12 20V5M17 20v-10" />
+    </svg>
+  );
+}
+
 export function InfoIcon() {
   return (
     <svg {...props} width={18} height={18}>
@@ -59,7 +59,7 @@ export function InfoIcon() {
 
 export const navIcons = {
   overview: OverviewIcon,
-  requests: RequestsIcon,
   bookings: BookingsIcon,
   messages: MessagesIcon,
+  analytics: AnalyticsIcon,
 };

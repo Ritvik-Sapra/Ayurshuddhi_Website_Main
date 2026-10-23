@@ -3,7 +3,6 @@ import "server-only";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { endDevSession, startDevSession } from "@/backend/auth/devBypass";
 import { createSupabaseServerClient } from "@/backend/supabase/server";
 
 /**
@@ -30,9 +29,6 @@ export async function signInWithPasswordAction(
   });
   if (!parsed.success) return { error: "invalid" };
 
-  // Only true for the dummy developer login on localhost under `next dev` (see devBypass.ts).
-  if (await startDevSession(parsed.data)) redirect("/");
-
   const supabase = await createSupabaseServerClient();
   const { error } = await supabase.auth.signInWithPassword(parsed.data);
   if (error) return { error: "failed" };
@@ -55,7 +51,6 @@ export async function signInWithGoogleAction(): Promise<void> {
 
 /** Ends the session (clears the Supabase cookies) and returns to the log-in page. */
 export async function signOutAction(): Promise<void> {
-  await endDevSession();
   const supabase = await createSupabaseServerClient();
   await supabase.auth.signOut();
   redirect("/login");

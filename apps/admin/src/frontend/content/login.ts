@@ -7,10 +7,6 @@ export const login = {
   passwordLabel: "Password",
   submit: "Sign in",
   submitting: "Signing in…",
-  devLogin: {
-    title: "Developer sign-in",
-    body: "The developer bypass is on, so these dummy details work on this computer:",
-  },
   noAccount: "There is no sign-up here. If you need access, ask the clinic owner to add you.",
   errors: {
     invalid: "Please enter your email address and password.",

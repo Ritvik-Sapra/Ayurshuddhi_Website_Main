@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { TileHeader } from "@/frontend/components/ui/TileHeader";
 import { overview } from "@/frontend/content/overview";
 
@@ -11,14 +12,29 @@ type StatTileProps = {
   help: string;
   /** A comparison in words ("4 more than last week"), shown as a small butter pill. */
   pill?: string | null;
+  /** Fills the whole row on phones (an odd last tile would leave a gap). */
+  wide?: boolean;
+  /** Extra content under the sentence, e.g. a progress bar. */
+  children?: ReactNode;
 };
 
 /** One compact number: white tile, green number, butter pill only for a comparison. */
-export function StatTile({ id, label, value, sentence, help, pill }: StatTileProps) {
+export function StatTile({
+  id,
+  label,
+  value,
+  sentence,
+  help,
+  pill,
+  wide,
+  children,
+}: StatTileProps) {
   return (
     <section
       aria-label={label}
-      className="@container flex flex-col gap-1 rounded-card border border-border bg-canvas p-4"
+      className={`@container relative flex flex-col gap-1 rounded-card border border-border bg-canvas p-4 ${
+        wide ? "col-span-2 sm:col-span-1" : ""
+      }`}
     >
       <TileHeader
         id={id}
@@ -35,6 +51,7 @@ export function StatTile({ id, label, value, sentence, help, pill }: StatTilePro
           </span>
         </p>
       ) : null}
+      {children}
     </section>
   );
 }

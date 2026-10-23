@@ -1,6 +1,4 @@
 import type { Metadata, Viewport } from "next";
-import { devBypassActive } from "@/backend/auth/devBypass";
-import { DevBanner } from "@/frontend/components/layout/DevBanner";
 import { site } from "@/frontend/content/site";
 import { fontClassNames } from "@/frontend/lib/fonts";
 import "@/frontend/styles/globals.css";
@@ -17,11 +15,10 @@ export const metadata: Metadata = {
 // "cover" lets the bottom navigation pad itself for the phone's home-indicator area.
 export const viewport: Viewport = { viewportFit: "cover" };
 
-export default async function RootLayout({ children }: { children: React.ReactNode }) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={fontClassNames}>
       <body>
-        {(await devBypassActive()) ? <DevBanner /> : null}
         <a href="#main" className="skip-link">
           {site.skipLink}
         </a>

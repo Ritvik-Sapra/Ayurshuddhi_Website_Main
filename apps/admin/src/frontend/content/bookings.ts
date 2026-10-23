@@ -18,10 +18,10 @@ export const bookingsPage = {
   anyStatus: "Any status",
   printSheet: "Print today's sheet",
   empty: {
-    upcoming: "No upcoming bookings. New requests will show up here.",
-    today: "No bookings today. New requests will show up here.",
+    upcoming: "No upcoming bookings. New bookings will show up here.",
+    today: "No bookings today. New bookings will show up here.",
     past: "No past bookings yet. Visits will show up here once their date has passed.",
-    all: "No bookings yet. New requests will show up here.",
+    all: "No bookings yet. New bookings will show up here.",
   },
   noMatch: (query: string) =>
     `No bookings match “${query}”. Try a different name, phone number, email or reference.`,
@@ -64,7 +64,7 @@ export const bookingDetail = {
     time: "Time",
     type: "Type",
     status: "Status",
-    received: "Request received",
+    received: "Booking made",
     note: "Patient's note",
     cancelled: "Cancelled",
     cancelReason: "Reason given",

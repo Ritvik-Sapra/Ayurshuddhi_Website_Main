@@ -21,3 +21,46 @@
     scroll-behavior: auto !important;
   }
 }
+
+/*
+ * The ⓘ explanation bubble: it grows out of its tail (transform-origin is set where it points),
+ * overshoots a touch, then settles. Only transform and opacity move. --pop-shift is the small
+ * slide towards the ⓘ (set per placement). Reduced motion removes it (the rule above).
+ */
+@keyframes cloud-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(var(--pop-shift, 6px)) scale(0.55);
+  }
+  55% {
+    opacity: 1;
+    transform: translateY(0) scale(1.05);
+  }
+  80% {
+    transform: translateY(0) scale(0.99);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.cloud-pop {
+  animation: cloud-pop 320ms cubic-bezier(0.25, 0.9, 0.35, 1) both;
+}
+
+/* The same bubble leaving: shrinks back into its tail a little faster than it grew. */
+@keyframes cloud-unpop {
+  0% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(var(--pop-shift, 6px)) scale(0.55);
+  }
+}
+
+.cloud-unpop {
+  animation: cloud-unpop 200ms cubic-bezier(0.4, 0, 0.9, 0.6) both;
+}

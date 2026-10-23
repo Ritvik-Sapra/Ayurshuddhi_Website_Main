@@ -3,7 +3,6 @@ export const site = {
   description: "Staff-only panel for AyurShuddhi Wellness.",
   mark: { src: "/ayurshuddhi-mark-green.svg", size: 32 },
   skipLink: "Skip to content",
-  devBanner: "Developer bypass is on. Never use this in production.",
   userMenu: {
     button: "Account menu",
     signedInAs: "Signed in as",

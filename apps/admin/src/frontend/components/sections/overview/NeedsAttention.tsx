@@ -3,17 +3,12 @@ import type { ReactNode } from "react";
 import { InfoPanel } from "@/frontend/components/ui/InfoPanel";
 import { common } from "@/frontend/content/common";
 import { overview } from "@/frontend/content/overview";
-import { formatDate, formatTime, relativeTime } from "@/frontend/lib/format";
+import { formatTime, relativeTime } from "@/frontend/lib/format";
 
 type NeedsAttentionProps = {
   now: Date;
   /** All of today's visits in time order; the panel shows the first 5. */
   visits: { id: string; startsAt: string; patientName: string | null; serviceName: string }[];
-  /** Requests still waiting for a first call, newest first. */
-  requests: {
-    rows: { id: string; name: string; preferredDate: string; createdAt: string }[];
-    total: number;
-  };
   messages: {
     rows: { id: string; name: string; subject: string | null; createdAt: string }[];
     total: number;
@@ -50,11 +45,11 @@ function Column({
 }
 
 /** Vanilla panel at the top of the Overview: what the clinic should look at first. */
-export function NeedsAttention({ now, visits, requests, messages }: NeedsAttentionProps) {
+export function NeedsAttention({ now, visits, messages }: NeedsAttentionProps) {
   const { attention } = overview;
   return (
     <InfoPanel title={attention.title} className="p-4 sm:p-6">
-      <div className="grid gap-6 md:grid-cols-3">
+      <div className="grid gap-6 md:grid-cols-2">
         <Column
           id="attention-visits"
           title={attention.visits.title}
@@ -74,30 +69,6 @@ export function NeedsAttention({ now, visits, requests, messages }: NeedsAttenti
                   {formatTime(visit.startsAt)} · {visit.patientName ?? common.unnamed}
                 </span>
                 <span className="block text-sm">{visit.serviceName}</span>
-              </Link>
-            </li>
-          ))}
-        </Column>
-        <Column
-          id="attention-requests"
-          title={attention.requests.title}
-          empty={requests.rows.length === 0 ? attention.requests.empty : null}
-          seeAll={
-            requests.total > 0 ? (
-              <Link href="/requests" className={seeAllClass}>
-                {attention.requests.seeAll(requests.total)}
-              </Link>
-            ) : null
-          }
-        >
-          {requests.rows.map((request) => (
-            <li key={request.id}>
-              <Link href={`/requests/${request.id}`} className={itemClass}>
-                <span className="block font-semibold">{request.name}</span>
-                <span className="block text-sm">
-                  {attention.requests.wants(formatDate(request.preferredDate, now))} ·{" "}
-                  {relativeTime(request.createdAt, now)}
-                </span>
               </Link>
             </li>
           ))}

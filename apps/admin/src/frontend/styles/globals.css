@@ -49,6 +49,7 @@
 
   --radius-*: initial;
   --radius-card: 8px;
+  --radius-cloud: 20px;
 
   /* Menus are the only thing that floats above the page. */
   --shadow-*: initial;
@@ -59,8 +60,8 @@
 
   --container-page: var(--page-width);
 
-  /* Where the four stat tiles go from 2 columns to 4. */
-  --breakpoint-tile: 56.25rem;
+  /* Where the five Overview tiles go from 3 columns to one row of 5 (1100px). */
+  --breakpoint-wide: 68.75rem;
 
   /* 15px base text; 32–40px headline numbers. */
   --text-xs: 0.75rem;
@@ -97,11 +98,6 @@ body {
   top: 4rem;
   right: max(1rem, calc((100vw - var(--page-width)) / 2 + 1rem));
   margin: 0;
-}
-
-/* While the developer banner is pinned above the header, the menu opens lower. */
-body:has(.dev-banner) .user-menu {
-  top: 6.5rem;
 }
 
 /*

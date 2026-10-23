@@ -3,15 +3,15 @@ import { requireAdmin } from "@/backend/auth/requireAdmin";
 import {
   getCashExpected,
   getRecentMessages,
-  getRequestsPerDay,
-  getRequestsWeekly,
+  getBookingsPerDay,
+  getBookingsWeekly,
   getTodaysVisits,
   getUpcoming,
-  getWaitingRequests,
 } from "@/backend/queries/overview";
+import { getVisitorTotals, periodOf } from "@/backend/metrics/vercel";
 import { NeedsAttention } from "@/frontend/components/sections/overview/NeedsAttention";
 import { OverviewTiles } from "@/frontend/components/sections/overview/OverviewTiles";
-import { RequestsChart } from "@/frontend/components/sections/overview/RequestsChart";
+import { DailyChart } from "@/frontend/components/sections/overview/DailyChart";
 import { PageHeader } from "@/frontend/components/ui/PageHeader";
 import { overview } from "@/frontend/content/overview";
 import { dayPart, formatToday } from "@/frontend/lib/format";
@@ -21,15 +21,15 @@ export const metadata: Metadata = { title: overview.title };
 export default async function OverviewPage() {
   const admin = await requireAdmin();
   const now = new Date();
-  const [todaysVisits, upcoming, requests, cash, perDay, waitingRequests, recentMessages] =
+  const [todaysVisits, upcoming, newBookings, cash, perDay, recentMessages, visitors] =
     await Promise.all([
       getTodaysVisits(),
       getUpcoming(),
-      getRequestsWeekly(),
+      getBookingsWeekly(),
       getCashExpected(),
-      getRequestsPerDay(),
-      getWaitingRequests(),
+      getBookingsPerDay(),
       getRecentMessages(),
+      getVisitorTotals(periodOf(7)),
     ]);
 
   return (
@@ -38,20 +38,16 @@ export default async function OverviewPage() {
         title={`${overview.greeting[dayPart(now)]}, ${admin.firstName}`}
         intro={formatToday(now)}
       />
-      <NeedsAttention
-        now={now}
-        visits={todaysVisits}
-        requests={waitingRequests}
-        messages={recentMessages}
-      />
+      <NeedsAttention now={now} visits={todaysVisits} messages={recentMessages} />
       <OverviewTiles
         now={now}
         todaysVisits={todaysVisits}
         upcoming={upcoming}
-        requests={requests}
+        newBookings={newBookings}
         cash={cash}
+        visitors={visitors.ok ? visitors.data : null}
       />
-      <RequestsChart days={perDay} now={now} />
+      <DailyChart days={perDay} now={now} chart={overview.chart} />
     </>
   );
 }

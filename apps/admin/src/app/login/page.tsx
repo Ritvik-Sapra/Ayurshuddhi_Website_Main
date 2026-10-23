@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
 import { z } from "zod";
 import { signInWithGoogleAction, signInWithPasswordAction } from "@/backend/actions/auth";
-import { DEV_LOGIN, devBypassActive } from "@/backend/auth/devBypass";
-import { DevLoginHint } from "@/frontend/components/forms/DevLoginHint";
 import { LoginForm } from "@/frontend/components/forms/LoginForm";
 import { CenteredCard } from "@/frontend/components/layout/CenteredCard";
 import { login } from "@/frontend/content/login";
@@ -21,9 +19,6 @@ export default async function LoginPage({
   return (
     <CenteredCard title={login.title}>
       <p className="text-ink-muted">{login.intro}</p>
-      {(await devBypassActive()) ? (
-        <DevLoginHint email={DEV_LOGIN.email} password={DEV_LOGIN.password} />
-      ) : null}
       <LoginForm
         passwordAction={signInWithPasswordAction}
         googleAction={signInWithGoogleAction}

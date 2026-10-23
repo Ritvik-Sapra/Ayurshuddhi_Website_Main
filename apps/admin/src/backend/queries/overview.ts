@@ -1,12 +1,6 @@
 import "server-only";
-import { and, asc, count, desc, eq, gt, gte, lt, lte, sql } from "drizzle-orm";
-import {
-  bookingRequests,
-  bookings,
-  contactMessages,
-  profiles,
-  services,
-} from "@ayurshuddhi/db/schema";
+import { and, asc, count, desc, eq, gt, gte, lt, lte, ne, sql } from "drizzle-orm";
+import { bookings, contactMessages, profiles, services } from "@ayurshuddhi/db/schema";
 import { db } from "@/backend/db/client";
 import {
   countsAsVisit,
@@ -23,9 +17,12 @@ import {
  * before that, and "the next 7 days" runs from now. Every day boundary is computed in the
  * database in Asia/Kolkata (see sql.ts).
  *
- * Visits come from `bookings` (scheduled visits; cancelled and unpaid online bookings never
- * count, see `countsAsVisit`). Requests come from `booking_requests`.
+ * Everything comes from `bookings`. Visits skip cancelled and unpaid online bookings (see
+ * `countsAsVisit`); "received" bookings only skip the unpaid online ones.
  */
+
+/** A booking that was received: any status except an online booking still waiting for payment. */
+const received = ne(bookings.status, "pending_payment");
 
 const now = sql`now()`;
 const inSevenDays = sql`now() + interval '7 days'`;
@@ -69,21 +66,21 @@ export async function getUpcoming() {
   return next ?? { total: 0, startsAt: null, patientName: null };
 }
 
-/** Requests (`booking_requests`, by the day they were made) this week and last week. */
-export async function getRequestsWeekly() {
+/** Bookings received (by the day they were made) this week and last week; unpaid online ones left out. */
+export async function getBookingsWeekly() {
   const [row] = await db
     .select({
       thisWeek:
-        sql<number>`count(*) filter (where ${bookingRequests.createdAt} >= ${daysFromToday(-6)})`.mapWith(
+        sql<number>`count(*) filter (where ${bookings.createdAt} >= ${daysFromToday(-6)})`.mapWith(
           Number,
         ),
       lastWeek:
-        sql<number>`count(*) filter (where ${bookingRequests.createdAt} < ${daysFromToday(-6)})`.mapWith(
+        sql<number>`count(*) filter (where ${bookings.createdAt} < ${daysFromToday(-6)})`.mapWith(
           Number,
         ),
     })
-    .from(bookingRequests)
-    .where(gte(bookingRequests.createdAt, daysFromToday(-13)));
+    .from(bookings)
+    .where(and(received, gte(bookings.createdAt, daysFromToday(-13))));
   return row ?? { thisWeek: 0, lastWeek: 0 };
 }
 
@@ -106,37 +103,21 @@ export async function getCashExpected() {
   return row ?? { paise: 0, visits: 0 };
 }
 
-/** Requests received on each of the last 14 clinic days, oldest first, zero days included. */
-export async function getRequestsPerDay() {
+/** Bookings received on each of the last 14 clinic days, oldest first, zero days included. */
+export async function getBookingsPerDay() {
   const rows = await db.execute<{ day: string; total: number }>(sql`
-    select to_char(d.day, 'YYYY-MM-DD') as day, count(r.id)::int as total
+    select to_char(d.day, 'YYYY-MM-DD') as day, count(b.id)::int as total
     from generate_series(
       (now() at time zone ${zoneSql})::date - 13,
       (now() at time zone ${zoneSql})::date,
       interval '1 day'
     ) as d(day)
-    left join ${bookingRequests} r on (r.created_at at time zone ${zoneSql})::date = d.day::date
+    left join ${bookings} b
+      on (b.created_at at time zone ${zoneSql})::date = d.day::date and b.status <> 'pending_payment'
     group by d.day
     order by d.day
   `);
   return Array.from(rows, (row) => ({ day: row.day, total: Number(row.total) }));
-}
-
-/** Requests still waiting for the clinic's first call, newest first, 5 at most. */
-export async function getWaitingRequests() {
-  const rows = await db
-    .select({
-      id: bookingRequests.id,
-      name: bookingRequests.contactName,
-      preferredDate: bookingRequests.preferredDate,
-      createdAt: isoUtc(bookingRequests.createdAt),
-      total: sql<number>`count(*) over ()`.mapWith(Number),
-    })
-    .from(bookingRequests)
-    .where(eq(bookingRequests.status, "new"))
-    .orderBy(desc(bookingRequests.createdAt))
-    .limit(5);
-  return { rows, total: rows[0]?.total ?? 0 };
 }
 
 /** Messages from the last 3 clinic days (today and the 2 before), newest first, 5 at most. */

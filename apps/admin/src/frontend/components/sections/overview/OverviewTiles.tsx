@@ -7,17 +7,35 @@ type OverviewTilesProps = {
   /** Today's visits, in time order. */
   todaysVisits: { startsAt: string; patientName: string | null }[];
   upcoming: { total: number; startsAt: string | null; patientName: string | null };
-  requests: { thisWeek: number; lastWeek: number };
+  newBookings: { thisWeek: number; lastWeek: number };
   cash: { paise: number; visits: number };
+  /** Website visitors, last 7 days and the 7 before; null (tile hidden) when Vercel is not connected or fails. */
+  visitors: { now: { visitors: number }; before: { visitors: number } | null } | null;
 };
 
-/** Exactly four compact tiles: 2 columns on phones and under 900px, 4 columns above. */
-export function OverviewTiles({ now, todaysVisits, upcoming, requests, cash }: OverviewTilesProps) {
+/**
+ * Four compact tiles, five with website visitors. Five: 2 columns on phones (Cash fills the last
+ * row), 3 from 640px, all 5 in one row from 1100px. Four: 2 columns, then all 4 in a row from 640px.
+ * Either way no tile sits alone on a row.
+ */
+export function OverviewTiles({
+  now,
+  todaysVisits,
+  upcoming,
+  newBookings,
+  cash,
+  visitors,
+}: OverviewTilesProps) {
   const { tiles } = overview;
   const nextToday = todaysVisits.find((visit) => Date.parse(visit.startsAt) > now.getTime());
 
   return (
-    <section aria-label={tiles.label} className="grid grid-cols-2 gap-4 tile:grid-cols-4">
+    <section
+      aria-label={tiles.label}
+      className={`grid grid-cols-2 gap-4 ${
+        visitors ? "sm:grid-cols-3 wide:grid-cols-5" : "sm:grid-cols-4"
+      }`}
+    >
       <StatTile
         id="visits-today"
         label={tiles.visitsToday.title}
@@ -41,19 +59,30 @@ export function OverviewTiles({ now, todaysVisits, upcoming, requests, cash }: O
         help={tiles.upcoming.help}
       />
       <StatTile
-        id="new-requests"
-        label={tiles.requests.title}
-        value={String(requests.thisWeek)}
-        sentence={tiles.requests.sentence(requests.thisWeek)}
-        pill={tiles.requests.pill(requests.thisWeek, requests.lastWeek)}
-        help={tiles.requests.help}
+        id="new-bookings"
+        label={tiles.newBookings.title}
+        value={String(newBookings.thisWeek)}
+        sentence={tiles.newBookings.sentence(newBookings.thisWeek)}
+        pill={tiles.newBookings.pill(newBookings.thisWeek, newBookings.lastWeek)}
+        help={tiles.newBookings.help}
       />
+      {visitors ? (
+        <StatTile
+          id="website-visitors"
+          label={tiles.visitors.title}
+          value={String(visitors.now.visitors)}
+          sentence={tiles.visitors.sentence(visitors.now.visitors)}
+          pill={tiles.visitors.pill(visitors.now.visitors, visitors.before?.visitors ?? null)}
+          help={tiles.visitors.help}
+        />
+      ) : null}
       <StatTile
         id="cash-expected"
         label={tiles.cash.title}
         value={formatMoney(cash.paise)}
         sentence={tiles.cash.sentence(cash.paise, cash.visits)}
         help={tiles.cash.help}
+        wide={visitors !== null}
       />
     </section>
   );

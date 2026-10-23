@@ -1,4 +1,4 @@
-import { requestStatusLabels, type StatusTone } from "@/frontend/content/labels";
+import type { StatusTone } from "@/frontend/content/labels";
 import { bookingStatusEntry } from "@/frontend/lib/status";
 import type { BookingStatus } from "@ayurshuddhi/shared/memberBookings";
 
@@ -27,8 +27,4 @@ type StatusBadgeProps = {
 
 export function StatusBadge({ status, endsAt, now }: StatusBadgeProps) {
   return <ToneBadge {...bookingStatusEntry(status, endsAt, now)} />;
-}
-
-export function RequestStatusBadge({ status }: { status: keyof typeof requestStatusLabels }) {
-  return <ToneBadge {...requestStatusLabels[status]} />;
 }

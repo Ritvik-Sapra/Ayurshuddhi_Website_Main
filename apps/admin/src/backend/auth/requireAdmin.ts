@@ -4,7 +4,6 @@ import { forbidden, redirect } from "next/navigation";
 import { cache } from "react";
 import { profiles } from "@ayurshuddhi/db/schema";
 import { db } from "@/backend/db/client";
-import { DEV_ADMIN, hasDevSession } from "@/backend/auth/devBypass";
 import { createSupabaseServerClient } from "@/backend/supabase/server";
 
 export type Admin = { id: string; email: string; firstName: string };
@@ -19,9 +18,6 @@ export type Admin = { id: string; email: string; firstName: string };
  * `cache` makes the layout's and the page's calls share one lookup per request.
  */
 export const requireAdmin = cache(async (): Promise<Admin> => {
-  // Local preview only: the dummy developer session (all three gates, see devBypass.ts).
-  if (await hasDevSession()) return DEV_ADMIN;
-
   const supabase = await createSupabaseServerClient();
   const {
     data: { user },

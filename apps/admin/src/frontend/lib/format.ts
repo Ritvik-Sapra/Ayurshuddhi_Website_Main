@@ -91,3 +91,29 @@ export function humanizeSlug(slug: string): string {
   const text = slug.replace(/-/g, " ");
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
+
+/** Below this many visitors in the period before, a comparison would only mislead. */
+export const MIN_VISITORS_TO_COMPARE = 10;
+
+/**
+ * The pill under a website number: the comparison in words once the period before had enough
+ * visitors (`beforeVisitors`) to compare with, otherwise "New this week" / "New this month".
+ * null: nothing to say (Vercel could not answer for the earlier period, or both are empty).
+ */
+export function compareVisitorPill(
+  current: number,
+  before: number | null,
+  beforeVisitors: number,
+  days: number,
+): string | null {
+  if (before === null || (current === 0 && before === 0)) return null;
+  if (beforeVisitors >= MIN_VISITORS_TO_COMPARE) return compareWithEarlier(current, before);
+  return current === 0 ? null : days >= 30 ? "New this month" : "New this week";
+}
+
+/** "4 more than the period before", "2 fewer than the period before" or "same as the period before". */
+export function compareWithEarlier(current: number, before: number): string {
+  const gap = current - before;
+  if (gap === 0) return "same as the period before";
+  return `${Math.abs(gap)} ${gap > 0 ? "more" : "fewer"} than the period before`;
+}
