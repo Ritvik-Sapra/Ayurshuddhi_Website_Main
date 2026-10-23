@@ -2,6 +2,7 @@ import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import type { Metadata, Viewport } from "next";
 import { signOutAction } from "@/backend/actions/auth";
+import { env } from "@/backend/env";
 import { openSans } from "@/frontend/lib/fonts";
 import { site } from "@/frontend/content/site";
 import { NavBar } from "@/frontend/components/layout/NavBar";
@@ -44,8 +45,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <NavBar signOutAction={signOutAction} />
           <MotionProvider>{children}</MotionProvider>
         </MemberProvider>
-        <Analytics />
-        <SpeedInsights />
+        {/* Their scripts are served by Vercel only; elsewhere the requests return non-JS. */}
+        {env.ON_VERCEL && (
+          <>
+            <Analytics />
+            <SpeedInsights />
+          </>
+        )}
       </body>
     </html>
   );

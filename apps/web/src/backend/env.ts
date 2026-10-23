@@ -18,6 +18,8 @@ const envSchema = z.object({
   NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().min(1),
   /** Set by Vercel on its deployments; "production" only on the production one. */
   VERCEL_ENV: z.enum(["production", "preview", "development"]).optional(),
+  /** True only on Vercel (it sets VERCEL=1), where the /_vercel/* analytics scripts exist. */
+  ON_VERCEL: z.boolean(),
 });
 
 export const env = envSchema.parse({
@@ -29,4 +31,5 @@ export const env = envSchema.parse({
   NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL || undefined,
   NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || undefined,
   VERCEL_ENV: process.env.VERCEL_ENV || undefined,
+  ON_VERCEL: process.env.VERCEL === "1",
 });
