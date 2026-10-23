@@ -1,4 +1,5 @@
 import { Analytics } from "@vercel/analytics/next";
+import { SpeedInsights } from "@vercel/speed-insights/next";
 import type { Metadata, Viewport } from "next";
 import { signOutAction } from "@/backend/actions/auth";
 import { openSans } from "@/frontend/lib/fonts";
@@ -44,6 +45,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <MotionProvider>{children}</MotionProvider>
         </MemberProvider>
         <Analytics />
+        <SpeedInsights />
       </body>
     </html>
   );
