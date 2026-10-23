@@ -1,0 +1,131 @@
+@import "tailwindcss";
+
+/*
+ * Design tokens. Light mode only. Colour meaning is strict:
+ *  - stat pair (butter + green): numbers, stat cards, charts.
+ *  - info pair (vanilla + orange): notices, "needs attention", tips, empty states, info tooltips.
+ *    Text on vanilla is always --info-ink. Burnt orange is never text: icons, dots, 3px left
+ *    borders and focus rings only.
+ *  - error pair: errors only.
+ */
+:root {
+  color-scheme: light;
+  --canvas: #ffffff;
+  --surface: #fafaf7;
+  --border: #eceae3;
+  --ink: #171717;
+  --ink-muted: #5f5f5a;
+
+  --stat-bg: #ffefb3;
+  --stat-ink: #013e37;
+  --stat-line: #013e37;
+
+  --info-bg: #fff4d6;
+  --info-accent: #fc6c26;
+  --info-ink: #9a3a0e;
+
+  --error-bg: #fef3f2;
+  --error-ink: #b42318;
+
+  --page-width: 75rem;
+}
+
+@theme inline {
+  /* Only the tokens above exist as colours: Tailwind's default palette is switched off. */
+  --color-*: initial;
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-border: var(--border);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-stat-bg: var(--stat-bg);
+  --color-stat-ink: var(--stat-ink);
+  --color-stat-line: var(--stat-line);
+  --color-info-bg: var(--info-bg);
+  --color-info-accent: var(--info-accent);
+  --color-info-ink: var(--info-ink);
+  --color-error-bg: var(--error-bg);
+  --color-error-ink: var(--error-ink);
+
+  --radius-*: initial;
+  --radius-card: 8px;
+  --radius-cloud: 20px;
+
+  /* Menus are the only thing that floats above the page. */
+  --shadow-*: initial;
+  --shadow-menu: 0 8px 24px color-mix(in srgb, var(--ink) 14%, transparent);
+
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+
+  --container-page: var(--page-width);
+
+  /* Where the five Overview tiles go from 3 columns to one row of 5 (1100px). */
+  --breakpoint-wide: 68.75rem;
+
+  /* 15px base text; 32–40px headline numbers. */
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1.5;
+  --text-sm: 0.8125rem;
+  --text-sm--line-height: 1.5;
+  --text-base: 0.9375rem;
+  --text-base--line-height: 1.6;
+  --text-title: 1.75rem;
+  --text-title--line-height: 1.2;
+  --text-stat: 2.25rem;
+  --text-stat--line-height: 1.1;
+}
+
+body {
+  background: var(--canvas);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  line-height: var(--text-base--line-height);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Visible focus ring everywhere: dark green, 12:1 on white and 10:1 on butter. */
+:focus-visible {
+  outline: 2px solid var(--stat-ink);
+  outline-offset: 2px;
+}
+
+/* The avatar menu (a native popover) sits under the avatar, at the right edge of the page column. */
+.user-menu {
+  position: fixed;
+  inset: auto;
+  top: 4rem;
+  right: max(1rem, calc((100vw - var(--page-width)) / 2 + 1rem));
+  margin: 0;
+}
+
+/*
+ * The big number in a stat tile: 36px when the tile is wide, smaller in narrow tiles, and it wraps
+ * instead of spilling out when a long amount (₹1,20,500.50) still does not fit.
+ */
+.stat-number {
+  font-size: clamp(1.5rem, 16cqi, 2.25rem);
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+/* Bottom navigation on phones: pad for the home-indicator area. */
+.bottom-nav {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* Skip link: off-screen until focused. */
+.skip-link {
+  position: absolute;
+  left: 1rem;
+  top: -4rem;
+  z-index: 50;
+  padding: 0.5rem 1rem;
+  border-radius: var(--radius-card);
+  background: var(--ink);
+  color: var(--canvas);
+}
+.skip-link:focus {
+  top: 1rem;
+}

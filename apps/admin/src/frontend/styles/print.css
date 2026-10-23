@@ -1,0 +1,14 @@
+/* The reception day sheet (/bookings/today/print). Other pages are not meant to be printed. */
+@media print {
+  @page {
+    margin: 16mm;
+  }
+  body {
+    background: var(--canvas);
+    color: var(--ink);
+    font-size: 12pt;
+  }
+  tr {
+    break-inside: avoid;
+  }
+}
