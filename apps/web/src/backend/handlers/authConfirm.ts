@@ -1,7 +1,6 @@
 import "server-only";
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { after, NextResponse } from "next/server";
-import { linkGuestBookings } from "@/backend/services/guestBookings";
 import { getMemberStatus, isUsable } from "@/backend/services/profile";
 import { acceptSignUpConsent } from "@/backend/services/signupConsent";
 import { sendWelcomeEmailOnce } from "@/backend/services/welcomeEmail";
@@ -63,9 +62,6 @@ export async function handleAuthConfirm(request: Request): Promise<NextResponse>
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase.auth.verifyOtp({ type, token_hash: tokenHash });
   if (error) return failure;
-
-  // The link proved the address: bookings made as a guest with it become this member's.
-  await linkGuestBookings();
 
   const confirmed = data.user;
   if (confirmed && SIGNUP_OTP_TYPES.includes(type)) {

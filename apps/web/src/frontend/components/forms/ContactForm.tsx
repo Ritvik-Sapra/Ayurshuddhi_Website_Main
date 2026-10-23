@@ -14,7 +14,8 @@ import {
 } from "@/frontend/components/forms/TurnstileField";
 import { MemberGateNotice } from "@/frontend/components/forms/MemberGateNotice";
 import { useFormSubmit } from "@/frontend/lib/useFormSubmit";
-import { completeProfileHref, useMemberGate } from "@/frontend/lib/useMemberGate";
+import { completeProfileHref } from "@/frontend/lib/completeProfileHref";
+import { useMemberGate } from "@/frontend/lib/useMemberGate";
 import { CONTACT_SUBJECTS } from "@ayurshuddhi/shared/constants";
 import { contactSchema, type ContactInput } from "@ayurshuddhi/shared/schemas/contact";
 

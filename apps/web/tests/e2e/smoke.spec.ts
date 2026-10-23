@@ -6,11 +6,16 @@ test.describe("navigation", () => {
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1 })).toContainText("Rooted in ancient wisdom");
     await page.getByRole("link", { name: "Book Now" }).click();
-    // Guests book too: no log-in step.
     await expect(page).toHaveURL(/\/book$/);
     await expect(
       page.getByRole("heading", { level: 1, name: "Book a consultation" }),
     ).toBeVisible();
+    // Only members book: a visitor who is not logged in meets the gate, which returns here.
+    await expect(page.getByRole("main").getByRole("link", { name: "Log in" })).toHaveAttribute(
+      "href",
+      "/login?next=%2Fbook",
+    );
+    await expect(page.getByRole("button", { name: "Book consultation" })).toHaveCount(0);
   });
 
   test("menu opens, closes with Escape and returns focus", async ({ page }) => {

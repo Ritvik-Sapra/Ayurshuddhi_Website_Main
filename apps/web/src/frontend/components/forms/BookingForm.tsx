@@ -16,6 +16,7 @@ import { FormField, controlClass, textLinkClass } from "@/frontend/components/ui
 import { SelectControl } from "@/frontend/components/ui/SelectControl";
 import type { BookPageContent } from "@/frontend/content/book";
 import { cn } from "@/frontend/lib/cn";
+import { completeProfileHref } from "@/frontend/lib/completeProfileHref";
 import { formatClinicDayChip, formatClinicTime, isIsoDate } from "@ayurshuddhi/shared/dates";
 import {
   NOTES_MAX,
@@ -46,20 +47,20 @@ type Day = { date: string; hasSlots: boolean };
 type BookingFormProps = {
   content: BookPageContent;
   services: readonly BookingServiceOption[];
-  /** Prefilled from the query (service, date) and, when signed in, the member's profile. */
+  /** Prefilled from the query (service, date). */
   defaults: BookingFormValues;
   /** Today and today + 60 days in the clinic's time zone, for the date picker. */
   dateRange: { min: string; max: string };
-  signedIn: boolean;
+  /** The signed-in member, shown read-only. The server books with the profile's own copy. */
+  member: { name: string; phone: string; email: string };
+  /** /book as the member opened it, query string included: where log in and profile links return. */
+  returnTo: string;
 };
 
 const FIELDS: readonly FieldPath<BookingFormValues>[] = [
   "serviceSlug",
   "date",
   "startsAt",
-  "name",
-  "phone",
-  "email",
   "notes",
   "consent",
 ];
@@ -100,20 +101,22 @@ function useJson<T>(url: string | null, reloads: number) {
 }
 
 /**
- * The booking form on /book, for guests and signed-in members alike. The next 14 days come from
+ * The booking form on /book, for signed-in members with a complete profile (shown read-only: the
+ * server books with the profile's own copy). The next 14 days come from
  * GET /api/availability/days, the chosen day's times from GET /api/availability; the form posts
  * to /api/book.
  *
  * Every submission carries an idempotency key, made once and reused for every retry of that
  * submission (a double click or a network retry books once). After "That slot was just taken"
- * the patient's details stay, the days and times reload and the next attempt gets a new key.
+ * the notes stay, the days and times reload and the next attempt gets a new key.
  */
 export function BookingForm({
   content,
   services,
   defaults,
   dateRange,
-  signedIn,
+  member,
+  returnTo,
 }: BookingFormProps) {
   const { fields, slots: slotCopy, errors: copy } = content;
   const [booked, setBooked] = useState<BookingConfirmation | null>(null);
@@ -127,7 +130,6 @@ export function BookingForm({
     handleSubmit,
     setError,
     setValue,
-    getValues,
     reset,
     control,
     formState: { errors, isSubmitting },
@@ -205,6 +207,19 @@ export function BookingForm({
         return;
       }
       const code = result && !result.ok ? result.code : undefined;
+      // Signed out (the session ended) or a profile the server won't book for (no name or
+      // phone, consent withdrawn): say what to do and link to where.
+      if (response.status === 401) {
+        setError("root", { type: "signed_out", message: copy.signedOut });
+        return;
+      }
+      if (code === "profile_incomplete" || response.status === 403 || response.status === 422) {
+        setError("root", {
+          type: "profile_incomplete",
+          message: result && !result.ok ? result.message : copy.profileIncomplete,
+        });
+        return;
+      }
       if (response.status === 409 && code === SLOT_TAKEN.code) {
         // Keep everything typed; offer the remaining days and times with a fresh key.
         idempotencyKey.current = null;
@@ -245,11 +260,8 @@ export function BookingForm({
       <BookingConfirmed
         booking={booked}
         content={content}
-        signedIn={signedIn}
         onAnother={() => {
-          // A new booking: same patient details, new time.
-          const { name, phone, email } = getValues();
-          reset({ ...defaults, name, phone, email, date: "", startsAt: "", consent: false });
+          reset({ ...defaults, date: "", startsAt: "", consent: false });
           setReloads((count) => count + 1);
           setBooked(null);
         }}
@@ -260,6 +272,13 @@ export function BookingForm({
   if (services.length === 0) {
     return <p className="text-body">{content.noServices}</p>;
   }
+
+  const rootLinks: Record<string, { href: string; label: string } | undefined> = {
+    too_many_upcoming: { href: "/profile", label: content.confirmation.profileLabel },
+    signed_out: { href: `/login?next=${encodeURIComponent(returnTo)}`, label: copy.signedOutLabel },
+    profile_incomplete: { href: completeProfileHref(returnTo), label: copy.profileIncompleteLabel },
+  };
+  const rootLink = rootLinks[errors.root?.type ?? ""];
 
   const phoneLink = (
     <a href={content.clinic.phoneHref} className={textLinkClass}>
@@ -395,63 +414,35 @@ export function BookingForm({
         </p>
       </div>
 
-      <div className="grid gap-6 sm:grid-cols-2">
-        <FormField label={fields.name.label} htmlFor="book-name" error={errors.name?.message}>
-          <input
-            id="book-name"
-            type="text"
-            autoComplete="name"
-            placeholder={fields.name.placeholder}
-            aria-invalid={errors.name ? true : undefined}
-            aria-describedby={errors.name ? "book-name-error" : undefined}
-            className={controlClass}
-            {...register("name")}
-          />
-        </FormField>
-
-        <FormField label={fields.phone.label} htmlFor="book-phone" error={errors.phone?.message}>
-          <div className="relative">
-            <span
-              id="book-phone-prefix"
-              className="pointer-events-none absolute left-6 top-1/2 -translate-y-1/2 text-body text-white md:text-small"
-            >
-              {fields.phone.prefix}
-            </span>
-            <input
-              id="book-phone"
-              type="tel"
-              inputMode="tel"
-              autoComplete="tel-national"
-              placeholder={fields.phone.placeholder}
-              aria-invalid={errors.phone ? true : undefined}
-              aria-describedby={cn("book-phone-prefix", errors.phone && "book-phone-error")}
-              className={cn(controlClass, "pl-16")}
-              {...register("phone")}
-            />
-          </div>
-        </FormField>
-      </div>
-
-      <FormField
-        label={fields.email.label}
-        htmlFor="book-email"
-        optional
-        error={errors.email?.message}
+      <div
+        role="group"
+        aria-labelledby="book-member-title"
+        className="flex flex-col gap-2 rounded-sm bg-glass-strong px-4 py-4 text-cream"
       >
-        <input
-          id="book-email"
-          type="email"
-          autoComplete="email"
-          placeholder={fields.email.placeholder}
-          aria-invalid={errors.email ? true : undefined}
-          aria-describedby={cn("book-email-note", errors.email && "book-email-error")}
-          className={controlClass}
-          {...register("email")}
-        />
-        <p id="book-email-note" className="text-small text-cream/85">
-          {fields.email.note}
+        <p id="book-member-title" className="text-body">
+          {fields.member.title}
         </p>
-      </FormField>
+        <dl className="flex flex-col gap-1 text-small">
+          {(
+            [
+              [fields.member.name, member.name],
+              [fields.member.phone, member.phone],
+              [fields.member.email, member.email],
+            ] as const
+          ).map(([label, value]) => (
+            <div key={label} className="flex flex-wrap gap-x-2">
+              <dt className="text-cream/85">{label}</dt>
+              <dd className="wrap-break-word">{value}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="text-small text-cream/85">
+          {fields.member.edit}{" "}
+          <Link href={fields.member.editHref} className={textLinkClass}>
+            {fields.member.editLabel}
+          </Link>
+        </p>
+      </div>
 
       <FormField
         label={fields.notes.label}
@@ -520,11 +511,11 @@ export function BookingForm({
       {errors.root?.message ? (
         <p role="alert" className="text-small text-accent-soft">
           {errors.root.message}
-          {signedIn && errors.root.type === "too_many_upcoming" ? (
+          {rootLink ? (
             <>
               {" "}
-              <Link href="/profile" className={textLinkClass}>
-                {content.confirmation.profileLabel}
+              <Link href={rootLink.href} className={textLinkClass}>
+                {rootLink.label}
               </Link>
             </>
           ) : null}

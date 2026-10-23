@@ -6,7 +6,7 @@ export const signUpPage = {
       "Book and reschedule consultations online",
       "See your upcoming and past visits",
       "Keep your treatment plans and notes together",
-      "Book faster with your details saved",
+      "Book in a few taps with your details saved",
     ],
   },
   form: {

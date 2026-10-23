@@ -43,12 +43,11 @@ const copyButtonClass =
 type BookingConfirmedProps = {
   booking: BookingConfirmation;
   content: BookPageContent;
-  signedIn: boolean;
   onAnother: () => void;
 };
 
 /** The screen after a booking: reference (with Copy), the summary and Add to calendar. */
-export function BookingConfirmed({ booking, content, signedIn, onAnother }: BookingConfirmedProps) {
+export function BookingConfirmed({ booking, content, onAnother }: BookingConfirmedProps) {
   const { confirmation, calendar } = content;
   const [copied, setCopied] = useState(false);
 
@@ -98,7 +97,7 @@ export function BookingConfirmed({ booking, content, signedIn, onAnother }: Book
         >
           {confirmation.calendarLabel}
         </Button>
-        {signedIn ? <Button href="/profile">{confirmation.profileLabel}</Button> : null}
+        <Button href="/profile">{confirmation.profileLabel}</Button>
         <button
           type="button"
           className="link-underline min-h-11 text-small text-accent-soft"

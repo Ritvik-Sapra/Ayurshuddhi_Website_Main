@@ -1,4 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
+import { seedMember } from "./support/db";
+import { newTestUser, signIn } from "./support/session";
 
 /** Phone checks. Every test sets its own viewport, so they run in the "mobile" project only. */
 test.beforeEach(({}, testInfo) => {
@@ -11,14 +13,16 @@ const ROUTES = [
   "/services",
   "/ayurveda",
   "/contact",
+  // Signed out, /book shows the member gate instead of the form.
   "/book",
-  // With a service chosen, so the strip of day chips is on the page.
-  "/book?service=ayurveda",
   "/login",
   "/signup",
   "/privacy-policy",
   "/terms",
 ];
+
+/** The booking form is for members: these open it signed in, the second with a service chosen so the strip of day chips is on the page. */
+const MEMBER_ROUTES = ["/book", "/book?service=ayurveda"];
 
 const PHONES = [
   { width: 320, height: 568 },
@@ -69,29 +73,46 @@ function sidewaysOverflow(page: Page) {
   });
 }
 
+async function checkRoute(page: Page, route: string) {
+  await page.goto(route);
+  // Let entrances, fonts and late content (availability on /book) settle.
+  await page.waitForLoadState("load");
+  await page.waitForTimeout(800);
+
+  expect(await sidewaysOverflow(page)).toEqual([]);
+
+  const small = await page.locator(TYPED_CONTROLS).evaluateAll((controls) =>
+    controls
+      .filter((control) => control.getClientRects().length > 0)
+      .map((control) => ({
+        id: control.id || control.getAttribute("name") || control.tagName,
+        size: parseFloat(getComputedStyle(control).fontSize),
+      }))
+      .filter((control) => control.size < 16),
+  );
+  expect(small).toEqual([]);
+}
+
 for (const phone of PHONES) {
   test.describe(`${phone.width}x${phone.height}`, () => {
     test.use({ viewport: phone, isMobile: true, hasTouch: true });
 
     for (const route of ROUTES) {
       test(`${route}: nothing sideways, form fields at 16px+`, async ({ page }) => {
-        await page.goto(route);
-        // Let entrances, fonts and late content (availability on /book) settle.
-        await page.waitForLoadState("load");
-        await page.waitForTimeout(800);
+        await checkRoute(page, route);
+      });
+    }
 
-        expect(await sidewaysOverflow(page)).toEqual([]);
-
-        const small = await page.locator(TYPED_CONTROLS).evaluateAll((controls) =>
-          controls
-            .filter((control) => control.getClientRects().length > 0)
-            .map((control) => ({
-              id: control.id || control.getAttribute("name") || control.tagName,
-              size: parseFloat(getComputedStyle(control).fontSize),
-            }))
-            .filter((control) => control.size < 16),
-        );
-        expect(small).toEqual([]);
+    for (const route of MEMBER_ROUTES) {
+      test(`${route} as a member: nothing sideways, form fields at 16px+`, async ({
+        page,
+        context,
+        baseURL,
+      }) => {
+        const user = newTestUser();
+        await seedMember(user);
+        await signIn(context, baseURL!, user);
+        await checkRoute(page, route);
       });
     }
   });

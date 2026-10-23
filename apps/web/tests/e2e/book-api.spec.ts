@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext } from "@playwright/test";
+import { expect, test, type APIRequestContext, type BrowserContext } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { addDays, clinicToday } from "@ayurshuddhi/shared/dates";
 import {
@@ -13,8 +13,10 @@ import { newTestUser, signIn } from "./support/session";
 import { TURNSTILE_TOKEN } from "./support/turnstile";
 
 // Real POST /api/book requests against the throwaway local Postgres (tests/e2e/support/test-db.mjs)
-// and the Supabase Auth mock; never the live database. Every test books with a practitioner and
-// service of its own, so tests running in parallel never compete for a slot.
+// and the Supabase Auth mock; never the live database. Only signed-in members with a complete
+// profile (name + phone) book: their name, phone and email come from the profile, never the body.
+// Every test books with a practitioner and service of its own, and every member has a phone of
+// their own, so tests running in parallel never compete for a slot or a per-phone limit.
 
 type Service = Awaited<ReturnType<typeof seedBookableService>>;
 type Slot = { starts_at: string; ends_at: string };
@@ -34,14 +36,34 @@ async function slots(request: APIRequestContext, service: Service, date = day())
   return (await response.json()).slots;
 }
 
+/**
+ * A member with a profile, signed in on `context` (so `request` carries their session cookie).
+ * Pass `fullName: null` or `phone: null` for an incomplete profile.
+ */
+async function signedInMember(
+  context: BrowserContext,
+  baseURL: string | undefined,
+  {
+    fullName = "Profile Member",
+    phone = randomPhone(),
+    consent,
+  }: {
+    fullName?: string | null;
+    phone?: string | null;
+    consent?: "none" | "withdrawn" | "outdated";
+  } = {},
+) {
+  const user = newTestUser({ fullName: fullName ?? undefined });
+  await seedMember(user, { fullName, phone, consent });
+  await signIn(context, baseURL!, user);
+  return { user, fullName, phone, request: context.request };
+}
+
 function payload(service: Service, slot: Slot, overrides: Record<string, unknown> = {}) {
   return {
     serviceSlug: service.slug,
     date: day(),
     startsAt: slot.starts_at,
-    name: "Api Guest",
-    phone: randomPhone(),
-    email: `guest-${randomUUID().slice(0, 8)}@example.com`,
     consent: true,
     turnstileToken: TURNSTILE_TOKEN,
     idempotencyKey: randomUUID(),
@@ -63,7 +85,10 @@ test.describe("GET /api/availability/days", () => {
 
     const response = await request.get(`/api/availability/days?${query}`);
     expect(response.status()).toBe(200);
-    expect(response.headers()["cache-control"]).toBe("no-store");
+    // Edge-cached briefly (unlike the per-slot list, which stays no-store after a 409).
+    expect(response.headers()["cache-control"]).toBe(
+      "public, s-maxage=30, stale-while-revalidate=30",
+    );
     const { days } = await response.json();
     expect(days.map((day: { date: string }) => day.date)).toEqual(
       Array.from({ length: 14 }, (_, offset) => addDays(clinicToday(), offset)),
@@ -75,36 +100,51 @@ test.describe("GET /api/availability/days", () => {
 
     const invalid = await request.get("/api/availability/days?practitionerId=nope");
     expect(invalid.status()).toBe(400);
+    // Only the success response is cached.
+    expect(invalid.headers()["cache-control"]).toBe("no-store");
   });
 });
 
 test.describe("POST /api/book race safety", () => {
-  test("two people booking one slot at once: exactly one 201, one 409, one row", async ({
-    request,
+  test("two members booking one slot at once: exactly one 201, one 409, one row", async ({
+    browser,
+    context,
+    baseURL,
   }) => {
     const service = await seedBookableService();
-    const [slot] = await slots(request, service);
+    const first = await signedInMember(context, baseURL);
+    const otherContext = await browser.newContext({ baseURL });
+    try {
+      const second = await signedInMember(otherContext, baseURL);
+      const [slot] = await slots(first.request, service);
 
-    const [first, second] = await Promise.all([
-      request.post("/api/book", { data: payload(service, slot) }),
-      request.post("/api/book", { data: payload(service, slot) }),
-    ]);
-    expect([first.status(), second.status()].sort()).toEqual([201, 409]);
-    const loser = first.status() === 409 ? first : second;
-    expect(await loser.json()).toEqual({
-      ok: false,
-      code: "SLOT_TAKEN",
-      message: "That slot was just taken. Please pick another time.",
-    });
-    expect(await bookingRows(service.serviceId)).toHaveLength(1);
-    // The slot is gone from the list.
-    expect((await slots(request, service)).map((s) => s.starts_at)).not.toContain(slot.starts_at);
+      const [one, two] = await Promise.all([
+        first.request.post("/api/book", { data: payload(service, slot) }),
+        second.request.post("/api/book", { data: payload(service, slot) }),
+      ]);
+      expect([one.status(), two.status()].sort()).toEqual([201, 409]);
+      const loser = one.status() === 409 ? one : two;
+      expect(await loser.json()).toEqual({
+        ok: false,
+        code: "SLOT_TAKEN",
+        message: "That slot was just taken. Please pick another time.",
+      });
+      expect(await bookingRows(service.serviceId)).toHaveLength(1);
+      // The slot is gone from the list.
+      expect((await slots(first.request, service)).map((s) => s.starts_at)).not.toContain(
+        slot.starts_at,
+      );
+    } finally {
+      await otherContext.close();
+    }
   });
 
   test("the same submission sent twice (same key): one row, the same reference both times", async ({
-    request,
+    context,
+    baseURL,
   }) => {
     const service = await seedBookableService();
+    const { request } = await signedInMember(context, baseURL);
     const [slot] = await slots(request, service);
     const data = payload(service, slot);
 
@@ -124,8 +164,9 @@ test.describe("POST /api/book race safety", () => {
     expect(await bookingRows(service.serviceId)).toHaveLength(1);
   });
 
-  test("a key reused for a different phone or time is refused", async ({ request }) => {
+  test("a key reused for a different time is refused", async ({ context, baseURL }) => {
     const service = await seedBookableService();
+    const { request } = await signedInMember(context, baseURL);
     const [slot, other] = await slots(request, service);
     const data = payload(service, slot);
     expect((await request.post("/api/book", { data })).status()).toBe(201);
@@ -135,18 +176,87 @@ test.describe("POST /api/book race safety", () => {
     });
     expect(otherTime.status()).toBe(409);
     expect((await otherTime.json()).code).toBe("DUPLICATE_SUBMISSION");
-    const otherPhone = await request.post("/api/book", { data: { ...data, phone: randomPhone() } });
-    expect(otherPhone.status()).toBe(409);
     expect(await bookingRows(service.serviceId)).toHaveLength(1);
+  });
+
+  test("another member cannot read a booking by reusing its key", async ({
+    browser,
+    context,
+    baseURL,
+  }) => {
+    const service = await seedBookableService();
+    const owner = await signedInMember(context, baseURL);
+    const [slot] = await slots(owner.request, service);
+    const data = payload(service, slot);
+    expect((await owner.request.post("/api/book", { data })).status()).toBe(201);
+
+    const otherContext = await browser.newContext({ baseURL });
+    try {
+      const thief = await signedInMember(otherContext, baseURL);
+      const response = await thief.request.post("/api/book", { data });
+      expect(response.status()).toBe(409);
+      const body = await response.json();
+      expect(body.code).toBe("DUPLICATE_SUBMISSION");
+      expect(body.booking).toBeUndefined();
+      expect(await bookingRows(service.serviceId)).toHaveLength(1);
+    } finally {
+      await otherContext.close();
+    }
   });
 });
 
 test.describe("POST /api/book", () => {
-  test("a guest booking: everything priced and timed by the server, only the summary returned", async ({
+  test("logged out: 401 and nothing is stored, even for a key that already booked", async ({
     request,
+    context,
+    baseURL,
+  }) => {
+    const service = await seedBookableService();
+    const [slot] = await slots(request, service);
+    // Whatever contact details a (legacy) client still sends make no difference.
+    const data = payload(service, slot, {
+      name: "Anon Visitor",
+      phone: randomPhone(),
+      email: "anon@example.com",
+    });
+
+    const response = await request.post("/api/book", { data });
+    expect(response.status()).toBe(401);
+    expect(await response.json()).toMatchObject({ ok: false, code: "unauthorized" });
+    expect(await bookingRows(service.serviceId)).toHaveLength(0);
+
+    // Once a member has booked with that key, a logged-out retry still learns nothing about it.
+    const member = await signedInMember(context, baseURL);
+    expect((await member.request.post("/api/book", { data })).status()).toBe(201);
+    const retry = await request.post("/api/book", { data });
+    expect(retry.status()).toBe(401);
+    expect((await retry.json()).booking).toBeUndefined();
+    expect(await bookingRows(service.serviceId)).toHaveLength(1);
+  });
+
+  test("a member whose email is not confirmed is treated as logged out (401)", async ({
+    context,
+    baseURL,
+  }) => {
+    const service = await seedBookableService();
+    const user = newTestUser({ emailConfirmed: false });
+    await seedMember(user, { phone: randomPhone() });
+    await signIn(context, baseURL!, user);
+    const [slot] = await slots(context.request, service);
+
+    const response = await context.request.post("/api/book", { data: payload(service, slot) });
+    expect(response.status()).toBe(401);
+    expect(await response.json()).toMatchObject({ ok: false, code: "unauthorized" });
+    expect(await bookingRows(service.serviceId)).toHaveLength(0);
+  });
+
+  test("a member's booking: everything priced and timed by the server, only the summary returned", async ({
+    context,
+    baseURL,
   }) => {
     const service = await seedBookableService({ pricePaise: 123400, durationMinutes: 30 });
-    const [slot] = await slots(request, service);
+    const member = await signedInMember(context, baseURL);
+    const [slot] = await slots(member.request, service);
     const data = payload(service, slot, {
       notes: "  Wheelchair access please.  ",
       // Ignored: none of these come from the client.
@@ -156,7 +266,7 @@ test.describe("POST /api/book", () => {
       status: "completed",
     });
 
-    const response = await request.post("/api/book", { data });
+    const response = await member.request.post("/api/book", { data });
     expect(response.status()).toBe(201);
     const body = await response.json();
     expect(body).toEqual({
@@ -173,10 +283,10 @@ test.describe("POST /api/book", () => {
     const [row] = await bookingRows(service.serviceId);
     expect(row).toMatchObject({
       reference: body.booking.reference,
-      patient_id: null,
-      patient_name: "Api Guest",
-      patient_phone: data.phone,
-      patient_email: data.email,
+      patient_id: member.user.id,
+      patient_name: member.fullName,
+      patient_phone: member.phone,
+      patient_email: member.user.email,
       status: "confirmed",
       payment_mode: "pay_at_clinic",
       price_paise: 123400,
@@ -187,10 +297,130 @@ test.describe("POST /api/book", () => {
     expect(row.ends_at.toISOString()).toBe(new Date(slot.ends_at).toISOString());
   });
 
-  test("refuses missing consent, a time that is not a slot, and a time on another day", async ({
-    request,
+  test("a member's booking ignores any name, phone or email in the body", async ({
+    context,
+    baseURL,
   }) => {
     const service = await seedBookableService();
+    const member = await signedInMember(context, baseURL, { fullName: "Real Profile Name" });
+    const [slot] = await slots(member.request, service);
+    const impostorPhone = randomPhone();
+
+    const response = await member.request.post("/api/book", {
+      data: payload(service, slot, {
+        name: "Someone Else",
+        phone: impostorPhone,
+        email: "someone-else@example.com",
+      }),
+    });
+    expect(response.status()).toBe(201);
+
+    // Stored exactly as on the profile, and the profile itself is left alone.
+    const profile = await profileRow(member.user.id);
+    expect(profile).toMatchObject({ full_name: "Real Profile Name", phone: member.phone });
+    const [row] = await bookingRows(service.serviceId);
+    expect(row).toMatchObject({
+      patient_id: member.user.id,
+      patient_name: profile?.full_name,
+      patient_phone: profile?.phone,
+      patient_email: member.user.email,
+    });
+    expect(row.patient_phone).not.toBe(impostorPhone);
+  });
+
+  test("a member without a name or phone on their profile is refused (403) before anything is stored", async ({
+    browser,
+    context,
+    baseURL,
+  }) => {
+    const service = await seedBookableService();
+    const noPhone = await signedInMember(context, baseURL, { phone: null });
+    const [slot] = await slots(noPhone.request, service);
+
+    const phoneResponse = await noPhone.request.post("/api/book", {
+      data: payload(service, slot, { phone: randomPhone() }),
+    });
+    expect(phoneResponse.status()).toBe(403);
+    expect(await phoneResponse.json()).toMatchObject({ ok: false, code: "profile_incomplete" });
+    // The phone sent in the body does not fill the gap.
+    expect((await profileRow(noPhone.user.id))?.phone).toBeNull();
+
+    const otherContext = await browser.newContext({ baseURL });
+    try {
+      const noName = await signedInMember(otherContext, baseURL, { fullName: null });
+      const nameResponse = await noName.request.post("/api/book", {
+        data: payload(service, slot, { name: "Typed In Body" }),
+      });
+      expect(nameResponse.status()).toBe(403);
+      expect(await nameResponse.json()).toMatchObject({ ok: false, code: "profile_incomplete" });
+    } finally {
+      await otherContext.close();
+    }
+    expect(await bookingRows(service.serviceId)).toHaveLength(0);
+  });
+
+  test("a member without current consent to the Terms is refused (403) before anything is stored", async ({
+    browser,
+    context,
+    baseURL,
+  }) => {
+    const service = await seedBookableService();
+    const none = await signedInMember(context, baseURL, { consent: "none" });
+    const [slot] = await slots(none.request, service);
+    const response = await none.request.post("/api/book", { data: payload(service, slot) });
+    expect(response.status()).toBe(403);
+    expect(await response.json()).toMatchObject({ ok: false, code: "consent_required" });
+
+    for (const consent of ["withdrawn", "outdated"] as const) {
+      const otherContext = await browser.newContext({ baseURL });
+      try {
+        const member = await signedInMember(otherContext, baseURL, { consent });
+        const refused = await member.request.post("/api/book", { data: payload(service, slot) });
+        expect(refused.status()).toBe(403);
+        expect(await refused.json()).toMatchObject({ ok: false, code: "consent_required" });
+      } finally {
+        await otherContext.close();
+      }
+    }
+    expect(await bookingRows(service.serviceId)).toHaveLength(0);
+  });
+
+  test("a profile phone or name the booking checks would refuse counts as incomplete (403)", async ({
+    browser,
+    context,
+    baseURL,
+  }) => {
+    const service = await seedBookableService();
+    // 8 characters: fine for the profile, outside the 10-16 the booking's phone check allows.
+    const shortPhone = await signedInMember(context, baseURL, { phone: "12345678" });
+    const [slot] = await slots(shortPhone.request, service);
+    const phoneResponse = await shortPhone.request.post("/api/book", {
+      data: payload(service, slot),
+    });
+    expect(phoneResponse.status()).toBe(403);
+    expect(await phoneResponse.json()).toMatchObject({ ok: false, code: "profile_incomplete" });
+
+    // 1 character: the booking's name check needs 2-120.
+    const otherContext = await browser.newContext({ baseURL });
+    try {
+      const shortName = await signedInMember(otherContext, baseURL, { fullName: "A" });
+      const nameResponse = await shortName.request.post("/api/book", {
+        data: payload(service, slot),
+      });
+      expect(nameResponse.status()).toBe(403);
+      expect(await nameResponse.json()).toMatchObject({ ok: false, code: "profile_incomplete" });
+    } finally {
+      await otherContext.close();
+    }
+    expect(await bookingRows(service.serviceId)).toHaveLength(0);
+  });
+
+  test("refuses missing consent, a time that is not a slot, and a time on another day", async ({
+    context,
+    baseURL,
+  }) => {
+    const service = await seedBookableService();
+    const { request } = await signedInMember(context, baseURL);
     const [slot] = await slots(request, service);
 
     const noConsent = await request.post("/api/book", {
@@ -218,88 +448,24 @@ test.describe("POST /api/book", () => {
     expect(await bookingRows(service.serviceId)).toHaveLength(0);
   });
 
-  test("a phone with 2 upcoming bookings is refused (429)", async ({ request }) => {
+  test("a member with 2 upcoming bookings is refused (429)", async ({ context, baseURL }) => {
     const service = await seedBookableService();
-    const phone = randomPhone();
+    const member = await signedInMember(context, baseURL);
     const tomorrow = new Date(`${addDays(clinicToday(), 1)}T10:00:00+05:30`);
-    await seedBookingRow(service, { startsAt: tomorrow, phone });
+    await seedBookingRow(service, {
+      startsAt: tomorrow,
+      patientId: member.user.id,
+      phone: member.phone!,
+    });
     await seedBookingRow(service, {
       startsAt: new Date(tomorrow.getTime() + 2 * 3600_000),
-      phone,
+      patientId: member.user.id,
+      phone: member.phone!,
     });
-    const [slot] = await slots(request, service);
-    const response = await request.post("/api/book", { data: payload(service, slot, { phone }) });
+    const [slot] = await slots(member.request, service);
+    const response = await member.request.post("/api/book", { data: payload(service, slot) });
     expect(response.status()).toBe(429);
     expect((await response.json()).code).toBe("too_many_upcoming");
     expect(await bookingRows(service.serviceId)).toHaveLength(2);
-  });
-
-  test("a signed-in member's booking is theirs and saves the phone their profile lacked", async ({
-    page,
-    context,
-    baseURL,
-  }) => {
-    const user = newTestUser();
-    await seedMember(user, { phone: null, consent: "none" });
-    await signIn(context, baseURL!, user);
-    const service = await seedBookableService();
-    const [slot] = await slots(page.request, service);
-    const data = payload(service, slot);
-
-    const response = await page.request.post("/api/book", { data });
-    expect(response.status()).toBe(201);
-    const [row] = await bookingRows(service.serviceId);
-    expect(row.patient_id).toBe(user.id);
-    expect((await profileRow(user.id))?.phone).toBe(data.phone);
-  });
-});
-
-test.describe("guest bookings join the account once its email is confirmed", () => {
-  test("confirming the email links bookings with that address only and fills empty profile fields", async ({
-    page,
-  }) => {
-    const service = await seedBookableService();
-    const email = `Linked-${randomUUID().slice(0, 8)}@Example.com`;
-    const id = randomUUID();
-    const start = new Date(`${addDays(clinicToday(), 2)}T11:00:00+05:30`);
-    const mine = await seedBookingRow(service, {
-      startsAt: start,
-      email,
-      name: "Guest Name",
-      phone: "+919812345678",
-    });
-    const sameEmailOtherCase = await seedBookingRow(service, {
-      startsAt: new Date(start.getTime() + 3600_000),
-      email: email.toLowerCase(),
-      phone: "+919812345678",
-    });
-    // Same phone, different email: never linked.
-    const notMine = await seedBookingRow(service, {
-      startsAt: new Date(start.getTime() + 2 * 3600_000),
-      email: "someone-else@example.com",
-      phone: "+919812345678",
-    });
-
-    await page.goto(
-      `/auth/confirm?token_hash=${encodeURIComponent(`valid:${id}:${email}`)}&type=signup`,
-    );
-    const rows = await bookingRows(service.serviceId);
-    const owner = (bookingId: string) => rows.find((row) => row.id === bookingId)?.patient_id;
-    expect(owner(mine.id)).toBe(id);
-    expect(owner(sameEmailOtherCase.id)).toBe(id);
-    expect(owner(notMine.id)).toBeNull();
-    // The mock's confirmed user already has a name; only the empty phone is filled in.
-    expect(await profileRow(id)).toMatchObject({
-      full_name: "Confirmed Member",
-      phone: "+919812345678",
-    });
-
-    // Idempotent: confirming again changes nothing.
-    await page.goto(
-      `/auth/confirm?token_hash=${encodeURIComponent(`valid:${id}:${email}`)}&type=signup`,
-    );
-    expect((await bookingRows(service.serviceId)).map((row) => row.patient_id)).toEqual(
-      rows.map((row) => row.patient_id),
-    );
   });
 });

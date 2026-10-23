@@ -1,17 +1,18 @@
 import "server-only";
-import { and, eq, isNull, or, sql } from "drizzle-orm";
+import { eq, or, sql } from "drizzle-orm";
 import { db } from "@/backend/db/client";
 import { dbErrorCode, dbErrorConstraint } from "@ayurshuddhi/db/errors";
-import { bookings, profiles, services } from "@ayurshuddhi/db/schema";
+import { bookings, services } from "@ayurshuddhi/db/schema";
 import { isoUtc } from "@ayurshuddhi/db/sql";
-import { json } from "@/backend/handlers/http";
+import { json, memberAccessDenied } from "@/backend/handlers/http";
 import { getBookableService, type BookableService } from "@/backend/services/bookableServices";
-import { syncProfileFromAuth } from "@/backend/services/profile";
+import { getMemberStatus, syncProfileFromAuth } from "@/backend/services/profile";
 import { clientIp, verifyTurnstile } from "@/backend/services/spam";
 import { createSupabaseServerClient } from "@/backend/supabase/server";
 import { BOT_CHECK_FAILED_MESSAGE } from "@ayurshuddhi/shared/constants";
 import { botCheckMissing } from "@ayurshuddhi/shared/schemas/turnstile";
 import { clinicDateOf } from "@ayurshuddhi/shared/dates";
+import { normaliseIndianMobile } from "@ayurshuddhi/shared/schemas/phone";
 import {
   SLOT_TAKEN,
   bookingRequestSchema,
@@ -28,6 +29,9 @@ const IDEMPOTENCY_CONSTRAINT = "bookings_idempotency_key_key";
 
 const sameInstant = (a: string, b: string) => Date.parse(a) === Date.parse(b);
 
+/** The profile's phone as bookings store it: +91XXXXXXXXXX when it is an Indian mobile, else spaces and dashes dropped. */
+const bookingPhone = (phone: string) => normaliseIndianMobile(phone) ?? phone.replace(/[\s-]/g, "");
+
 /** `db` or a transaction: anything that can run a select. */
 type Executor = Pick<typeof db, "select">;
 
@@ -36,7 +40,7 @@ async function findByIdempotencyKey(key: string, executor: Executor = db) {
   const [row] = await executor
     .select({
       reference: bookings.reference,
-      patientPhone: bookings.patientPhone,
+      patientId: bookings.patientId,
       serviceName: services.name,
       startsAt: isoUtc(bookings.startsAt),
       endsAt: isoUtc(bookings.endsAt),
@@ -50,17 +54,15 @@ async function findByIdempotencyKey(key: string, executor: Executor = db) {
 
 /**
  * A retry of a submission that already went through (double click, network retry): the same
- * booking again, but only when it is for the same phone and start time. Anything else reusing the
- * key is refused, so a key can never be used to read someone else's booking.
+ * booking again, but only when it is the same member's and the same start time. Anything else
+ * reusing the key is refused, so a key can never be used to read someone else's booking.
  */
 function replay(
   existing: NonNullable<Awaited<ReturnType<typeof findByIdempotencyKey>>>,
   request: BookingRequest,
+  userId: string,
 ): Response {
-  if (
-    existing.patientPhone !== request.phone ||
-    !sameInstant(existing.startsAt, request.startsAt)
-  ) {
+  if (existing.patientId !== userId || !sameInstant(existing.startsAt, request.startsAt)) {
     return json(
       {
         ok: false,
@@ -78,9 +80,9 @@ function replay(
  * The slot is gone. If this very submission took it (its first attempt committed in the
  * meantime), answer with that booking; otherwise someone else did: 409 SLOT_TAKEN.
  */
-async function slotTakenOrReplay(request: BookingRequest): Promise<Response> {
+async function slotTakenOrReplay(request: BookingRequest, userId: string): Promise<Response> {
   const existing = await findByIdempotencyKey(request.idempotencyKey);
-  return existing ? replay(existing, request) : json({ ok: false, ...SLOT_TAKEN }, 409);
+  return existing ? replay(existing, request, userId) : json({ ok: false, ...SLOT_TAKEN }, 409);
 }
 
 /**
@@ -102,10 +104,11 @@ async function findSlot(service: BookableService, date: string, startsAt: string
 }
 
 /**
- * POST /api/book: books a consultation for a guest or a signed-in member, paid in cash at the
+ * POST /api/book: books a consultation for a signed-in member (401 otherwise), paid in cash at the
  * clinic. Everything that matters is decided here, never taken from the client: the service,
  * price, duration, practitioner and end time come from the database, the member from the
- * verified session (`getUser()`), and the slot must be one get_available_slots offers.
+ * verified session (`getUser()`), their name, phone and email from their profile row (403
+ * profile_incomplete without a name and phone), and the slot must be one get_available_slots offers.
  *
  * Race safety: two people booking one slot both get past the slot check; the database's
  * no_double_booking exclusion constraint lets exactly one insert through and the other gets
@@ -144,15 +147,37 @@ export async function handleBooking(request: Request): Promise<Response> {
     return json({ ok: false, code: "turnstile_failed", message: BOT_CHECK_FAILED_MESSAGE }, 400);
   }
 
-  // Optional: guests book too. When signed in, the booking is theirs (patient_id).
+  // Members only: the booking is theirs (patient_id), with the contact details on their profile.
   const supabase = await createSupabaseServerClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
+  // No session, or an address that was never confirmed: both are "not signed in".
+  if (!user?.email_confirmed_at) {
+    return json(
+      { ok: false, code: "unauthorized", message: "Please log in to book a consultation." },
+      401,
+    );
+  }
 
   try {
+    // bookings.patient_id references profiles: recreate the member's row if it was deleted.
+    // Name, phone and email come from this row, never from the request body.
+    const { row: profile } = await syncProfileFromAuth(user);
+    const name = profile?.fullName?.trim() ?? "";
+    const phone = bookingPhone(profile?.phone ?? "");
+    // A name or phone the bookings CHECKs would refuse (2-120 and 10-16 characters) counts as
+    // missing, so the member is sent to fix their profile instead of getting a generic 400.
+    const fits = name.length >= 2 && name.length <= 120 && phone.length >= 10 && phone.length <= 16;
+    // Account-wide consent to the current Terms (403 consent_required without it), on top of the
+    // per-booking checkbox validated above.
+    const { hasConsent } = await getMemberStatus(user.id);
+    const denied = memberAccessDenied({ profileComplete: fits, hasConsent });
+    if (denied) return denied;
+    const email = profile?.email?.trim() || user.email || null;
+
     const existing = await findByIdempotencyKey(booking.idempotencyKey);
-    if (existing) return replay(existing, booking);
+    if (existing) return replay(existing, booking, user.id);
 
     const service = await getBookableService(booking.serviceSlug);
     if (!service) {
@@ -177,29 +202,22 @@ export async function handleBooking(request: Request): Promise<Response> {
       );
     }
     const slot = await findSlot(service, booking.date, booking.startsAt);
-    if (!slot) return await slotTakenOrReplay(booking);
-
-    // bookings.patient_id references profiles: recreate the member's row if it was deleted.
-    if (user) await syncProfileFromAuth(user);
+    if (!slot) return await slotTakenOrReplay(booking, user.id);
 
     const result = await db.transaction(async (tx) => {
       // One booking at a time per phone number (and member), so parallel requests can't both
       // slip under the limits. Only the limits: the slot itself is guarded by no_double_booking.
       await tx.execute(
-        sql`select pg_advisory_xact_lock(hashtextextended(${`book:phone:${booking.phone}`}, 0))`,
+        sql`select pg_advisory_xact_lock(hashtextextended(${`book:phone:${phone}`}, 0))`,
       );
-      if (user) {
-        await tx.execute(
-          sql`select pg_advisory_xact_lock(hashtextextended(${`book:user:${user.id}`}, 0))`,
-        );
-      }
+      await tx.execute(
+        sql`select pg_advisory_xact_lock(hashtextextended(${`book:user:${user.id}`}, 0))`,
+      );
       // A retry that waited on the lock for its own first attempt: answer with that booking.
       const earlier = await findByIdempotencyKey(booking.idempotencyKey, tx);
       if (earlier) return { kind: "earlier", earlier } as const;
 
-      const holder = user
-        ? or(eq(bookings.patientPhone, booking.phone), eq(bookings.patientId, user.id))
-        : eq(bookings.patientPhone, booking.phone);
+      const holder = or(eq(bookings.patientPhone, phone), eq(bookings.patientId, user.id));
       const [counts] = await tx
         .select({
           upcoming:
@@ -223,7 +241,7 @@ export async function handleBooking(request: Request): Promise<Response> {
       const [created] = await tx
         .insert(bookings)
         .values({
-          patientId: user?.id ?? null,
+          patientId: user.id,
           practitionerId: service.practitionerId,
           serviceId: service.serviceId,
           startsAt: slot.startsAt,
@@ -235,29 +253,16 @@ export async function handleBooking(request: Request): Promise<Response> {
           pricePaise: service.pricePaise,
           notes: booking.notes ?? null,
           idempotencyKey: booking.idempotencyKey,
-          patientName: booking.name,
-          patientPhone: booking.phone,
-          patientEmail: booking.email ?? null,
+          patientName: name,
+          patientPhone: phone,
+          patientEmail: email,
           consentAt: sql`now()`,
         })
         .returning({ reference: bookings.reference });
-
-      if (user) {
-        // Keep the number on the member's profile if they have none yet.
-        await tx
-          .update(profiles)
-          .set({ phone: booking.phone })
-          .where(
-            and(
-              eq(profiles.id, user.id),
-              or(isNull(profiles.phone), sql`btrim(${profiles.phone}) = ''`),
-            ),
-          );
-      }
       return { kind: "created", reference: created.reference } as const;
     });
 
-    if (result.kind === "earlier") return replay(result.earlier, booking);
+    if (result.kind === "earlier") return replay(result.earlier, booking, user.id);
     if (result.kind === "limit") {
       return json(
         {
@@ -286,7 +291,7 @@ export async function handleBooking(request: Request): Promise<Response> {
       // Either a retry of this submission that raced its first attempt (the first one won, with
       // this same key), or someone else got the slot.
       try {
-        return await slotTakenOrReplay(booking);
+        return await slotTakenOrReplay(booking, user.id);
       } catch (lookupError) {
         console.error("[api/book] replay lookup failed:", dbErrorCode(lookupError) ?? "unknown");
         return json(
