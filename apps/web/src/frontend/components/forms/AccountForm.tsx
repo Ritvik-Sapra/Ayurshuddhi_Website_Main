@@ -1,8 +1,13 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm, type FieldPath, type Resolver } from "react-hook-form";
+import { type BaseSyntheticEvent, useRef } from "react";
+import { useForm, type FieldPath, type Resolver, useWatch } from "react-hook-form";
 import { ConsentField, SignUpAgreement } from "@/frontend/components/forms/ConsentField";
+import {
+  TurnstileField,
+  type TurnstileFieldHandle,
+} from "@/frontend/components/forms/TurnstileField";
 import { Button } from "@/frontend/components/ui/Button";
 import { FormField, controlClass } from "@/frontend/components/ui/FormField";
 import type { SignUpPageContent } from "@/frontend/content/signup";
@@ -52,6 +57,8 @@ export function AccountForm(props: AccountFormProps) {
     register,
     handleSubmit,
     setError,
+    setValue,
+    control,
     formState: { errors, isSubmitting },
   } = useForm<AccountFormValues>({
     // The complete-profile schema types the checkbox as `true` (the only valid answer); the form
@@ -65,26 +72,33 @@ export function AccountForm(props: AccountFormProps) {
       email: signup ? "" : props.defaults.email,
       password: "",
       website: "",
+      turnstileToken: "",
       // Never pre-ticked, and never taken from the URL. Email sign-up has no checkbox.
       ...(signup ? {} : { consent: false }),
     },
   });
 
-  const onSubmit = handleSubmit(async (values) => {
-    // On success the action redirects (or asks the member to check their email).
-    const result = await action(values, next);
-    if (result.ok) {
-      if (result.checkEmail) onCheckEmail?.();
-      return;
-    }
-    for (const [field, messages] of Object.entries(result.fieldErrors ?? {})) {
-      const message = messages?.[0];
-      if (message && (FIELDS as readonly string[]).includes(field)) {
-        setError(field as FieldPath<AccountFormValues>, { message });
+  const turnstile = useRef<TurnstileFieldHandle>(null);
+  const token = useWatch({ control, name: "turnstileToken" });
+
+  const onSubmit = (event: BaseSyntheticEvent) =>
+    handleSubmit(async (values) => {
+      // The token in `values` is spent by this request: get a new one while it is in flight.
+      turnstile.current?.reset();
+      // On success the action redirects (or asks the member to check their email).
+      const result = await action(values, next);
+      if (result.ok) {
+        if (result.checkEmail) onCheckEmail?.();
+        return;
       }
-    }
-    setError("root", { message: result.message || authErrorMessage });
-  });
+      for (const [field, messages] of Object.entries(result.fieldErrors ?? {})) {
+        const message = messages?.[0];
+        if (message && (FIELDS as readonly string[]).includes(field)) {
+          setError(field as FieldPath<AccountFormValues>, { message });
+        }
+      }
+      setError("root", { message: result.message || authErrorMessage });
+    })(event);
 
   const id = (name: string) => `${props.mode}-${name}`;
   return (
@@ -194,9 +208,13 @@ export function AccountForm(props: AccountFormProps) {
         </p>
       ) : null}
 
+      {signup ? (
+        <TurnstileField ref={turnstile} onToken={(value) => setValue("turnstileToken", value)} />
+      ) : null}
+
       <Button
         type="submit"
-        disabled={isSubmitting}
+        disabled={isSubmitting || (signup && !token)}
         aria-busy={isSubmitting}
         className="w-full md:w-fit"
       >

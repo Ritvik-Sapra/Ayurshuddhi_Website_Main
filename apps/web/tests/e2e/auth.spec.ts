@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { safeNextPath } from "@ayurshuddhi/shared/safeNextPath";
+import { TURNSTILE_TOKEN } from "./support/turnstile";
 
 // The web server talks to a local Supabase Auth mock (see playwright.config.ts), and every
 // browser request to Supabase Auth is fulfilled here, so nothing in this file reaches a real project.
@@ -141,6 +142,7 @@ test.describe("contact gate", () => {
         subject: "General Inquiry",
         message: "Hello, I would like to know more about Panchakarma.",
         website: "",
+        turnstileToken: TURNSTILE_TOKEN,
       },
     });
     expect(response.status()).toBe(401);

@@ -80,6 +80,7 @@ export default async function BookPage({ searchParams }: PageProps<"/book">) {
               member?.phone ||
               "",
             email: member?.email ?? "",
+            turnstileToken: "",
             notes: "",
             consent: false,
             website: "",

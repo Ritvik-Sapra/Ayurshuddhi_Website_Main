@@ -2,7 +2,8 @@ import "server-only";
 import { z } from "zod";
 
 /**
- * The only file that reads process.env. DATABASE_URL, RESEND_API_KEY (the welcome email) and the
+ * The only file that reads process.env. DATABASE_URL, RESEND_API_KEY (the welcome email),
+ * TURNSTILE_SECRET_KEY (the bot check: forms fail closed without it) and the
  * NEXT_PUBLIC_SUPABASE_* pair are required (the catalog and contact endpoints read and write the
  * live database); every other key is optional and its service falls back to logging until the key
  * is added.
@@ -12,7 +13,7 @@ const envSchema = z.object({
   RESEND_API_KEY: z.string().min(1),
   CONTACT_TO_EMAIL: z.email().optional(),
   CONTACT_FROM_EMAIL: z.string().min(3).optional(),
-  TURNSTILE_SECRET_KEY: z.string().min(1).optional(),
+  TURNSTILE_SECRET_KEY: z.string().min(1),
   NEXT_PUBLIC_SUPABASE_URL: z.url(),
   NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().min(1),
   /** Set by Vercel on its deployments; "production" only on the production one. */

@@ -193,7 +193,7 @@ export const privacyPolicy: LegalDocument = {
           'From Google, only if you choose "Continue with Google": Google shares your name, email address and profile picture link with us. Google\'s own privacy policy applies to your Google account.',
           "Through strictly necessary cookies set by our sign-in system (Supabase) to keep you signed in and to complete sign-in safely. The website does not work without them, so there is no option to switch them off.",
           "Our site also stores two small flags in your browser's session storage so the opening animations are not replayed on every page. They contain no personal data and are cleared when you close the tab.",
-          "When your browser loads the videos and images on our pages, the request (including your IP address) reaches the company that delivers them (Cloudflare). No account details are sent.",
+          "When your browser loads the videos and images on our pages, the request (including your IP address) reaches the company that delivers them (Cloudflare). No account details are sent. The sign-up, booking, contact and password forms also load a Cloudflare Turnstile check that tells people from bots: Cloudflare receives your IP address and some browser details for it. [CONFIRM: what Turnstile stores in the browser, and whether it needs a separate disclosure or consent]",
         ),
       ],
     },
@@ -207,7 +207,7 @@ export const privacyPolicy: LegalDocument = {
           "Vercel, which hosts our website and processes requests on our behalf.",
           "Resend, which delivers the emails we send you, such as your welcome email, and processes your email address on our behalf.",
           "Google, only if you use Google sign-in, to confirm who you are.",
-          "Cloudflare, which delivers the images and videos on our pages.",
+          "Cloudflare, which delivers the images and videos on our pages and runs the Turnstile bot check on our forms.",
           "Authorities, courts or others where Indian law requires us to, for example under a lawful order.",
         ),
         p(

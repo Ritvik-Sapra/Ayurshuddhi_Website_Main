@@ -13,6 +13,7 @@ import { SERVICES } from "@ayurshuddhi/shared/services";
 import { mockAvailability, tomorrow } from "./support/availability";
 import { seedMember } from "./support/db";
 import { newTestUser, signIn } from "./support/session";
+import { TURNSTILE_TOKEN } from "./support/turnstile";
 
 // The server's Supabase Auth is the local mock and its database the throwaway local Postgres
 // (tests/e2e/support), seeded with the services "ayurveda" (45 min) and "panchakarma" (60 min).
@@ -42,6 +43,22 @@ async function fillGuest(page: Page) {
   await main(page).getByLabel("Mobile number").fill("98765 43210");
   await main(page).getByLabel("Email").fill("asha@example.com");
   await main(page).getByText(CONSENT).click();
+  // The submit button waits for the bot check; click only once it has passed.
+  await expect(main(page).locator("input[name='turnstileToken']")).not.toHaveValue("");
+}
+
+/**
+ * Clicks "Book consultation" once the bot check has passed. The site scrolls smoothly, and the
+ * button waits for a new token after every submit, so scroll it into view instantly first:
+ * otherwise Playwright can click while the page is still moving and miss the button.
+ */
+async function submitBooking(page: Page) {
+  const button = main(page).getByRole("button", { name: "Book consultation" });
+  await expect(button).toBeEnabled();
+  await button.evaluate((element) =>
+    element.scrollIntoView({ behavior: "instant", block: "center" }),
+  );
+  await button.click();
 }
 
 const bookedResponse = () => ({
@@ -63,6 +80,7 @@ test.describe("booking rules", () => {
     phone: "9876543210",
     consent: true,
     idempotencyKey: crypto.randomUUID(),
+    turnstileToken: TURNSTILE_TOKEN,
   });
 
   test("phone numbers normalise to +91XXXXXXXXXX", () => {
@@ -180,7 +198,7 @@ test.describe("/book for guests", () => {
 
     // A failed submit marks every missing field and focuses the first one.
     await main(page).getByText("9:00 AM", { exact: true }).click();
-    await main(page).getByRole("button", { name: "Book consultation" }).click();
+    await submitBooking(page);
     await expect(main(page).getByText("Please enter your full name")).toBeVisible();
     await expect(
       main(page).getByText("Please enter a 10-digit Indian mobile number"),
@@ -194,7 +212,7 @@ test.describe("/book for guests", () => {
     await main(page).getByLabel("Anything we should know").fill("I'd prefer Hindi.");
     await expect(main(page)).toContainText(`${whenTomorrow()} · Panchakarma`);
     await expect(main(page)).toContainText("To reschedule or cancel, call +91 8510049114.");
-    await main(page).getByRole("button", { name: "Book consultation" }).click();
+    await submitBooking(page);
 
     const status = main(page).getByRole("status");
     await expect(status).toContainText("You're booked");
@@ -235,6 +253,7 @@ test.describe("/book for guests", () => {
       notes: "I'd prefer Hindi.",
       consent: true,
       website: "",
+      turnstileToken: TURNSTILE_TOKEN,
       idempotencyKey: expect.stringMatching(UUID),
     });
   });
@@ -258,7 +277,7 @@ test.describe("/book for guests", () => {
     await open(page, "?service=panchakarma");
     await fillGuest(page);
     expect(slotRequests).toEqual([tomorrow()]);
-    await main(page).getByRole("button", { name: "Book consultation" }).click();
+    await submitBooking(page);
 
     await expect(main(page).locator("form [role='alert']")).toContainText(
       "That slot was just taken. Please pick another time.",
@@ -269,7 +288,7 @@ test.describe("/book for guests", () => {
     await expect(main(page).getByRole("radio", { name: "9:00 AM" })).not.toBeChecked();
 
     await main(page).getByText("9:45 AM", { exact: true }).click();
-    await main(page).getByRole("button", { name: "Book consultation" }).click();
+    await submitBooking(page);
     await expect(main(page).getByRole("status")).toContainText("You're booked");
     expect(keys).toHaveLength(2);
     expect(keys[1]).not.toBe(keys[0]);
@@ -286,9 +305,9 @@ test.describe("/book for guests", () => {
     });
     await open(page, "?service=panchakarma");
     await fillGuest(page);
-    await main(page).getByRole("button", { name: "Book consultation" }).click();
+    await submitBooking(page);
     await expect(main(page).locator("form [role='alert']")).toContainText("Check your connection");
-    await main(page).getByRole("button", { name: "Book consultation" }).click();
+    await submitBooking(page);
     await expect(main(page).getByRole("status")).toContainText("You're booked");
     expect(keys).toHaveLength(2);
     expect(keys[1]).toBe(keys[0]);
@@ -306,7 +325,7 @@ test.describe("/book for guests", () => {
     });
     await open(page, "?service=panchakarma");
     await fillGuest(page);
-    await main(page).getByRole("button", { name: "Book consultation" }).click();
+    await submitBooking(page);
     const sending = main(page).getByRole("button", { name: "Booking…" });
     await expect(sending).toBeDisabled();
     await sending.click({ force: true });
@@ -331,7 +350,7 @@ test.describe("/book for guests", () => {
       );
       await open(page, "?service=ayurveda");
       await fillGuest(page);
-      await main(page).getByRole("button", { name: "Book consultation" }).click();
+      await submitBooking(page);
       await expect(main(page).locator("form [role='alert']")).toContainText(failure.text);
       await expect(main(page).getByRole("button", { name: "Book consultation" })).toBeEnabled();
     });
@@ -357,7 +376,7 @@ test.describe("/book signed in", () => {
 
     await main(page).getByText("9:45 AM", { exact: true }).click();
     await main(page).getByText(CONSENT).click();
-    await main(page).getByRole("button", { name: "Book consultation" }).click();
+    await submitBooking(page);
     await expect(
       main(page).getByRole("status").getByRole("link", { name: "See your bookings" }),
     ).toHaveAttribute("href", "/profile");

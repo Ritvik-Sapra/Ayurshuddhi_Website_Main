@@ -1,7 +1,30 @@
 import { defineConfig, devices } from "@playwright/test";
 import { TEST_SITE_URL } from "./tests/e2e/support/site";
+import {
+  FAIL_SECRET,
+  FAIL_SERVER_PORT,
+  PASS_SECRET,
+  PASS_SITE_KEY,
+} from "./tests/e2e/support/turnstile";
 
 const PORT = 3100;
+
+/** Environment of the app server (and of the second, bot-check-always-fails one). */
+const appEnv = {
+  NEXT_PUBLIC_SUPABASE_URL: "http://localhost:54329",
+  NEXT_PUBLIC_SUPABASE_ANON_KEY: "sb_publishable_test",
+  DATABASE_URL: "postgres://postgres:postgres@127.0.0.1:54330/postgres",
+  // The welcome email goes to the mock (it stands in for Resend), never to the real API.
+  RESEND_API_KEY: "re_test_key",
+  RESEND_BASE_URL: "http://localhost:54329",
+  // Production builds require a public origin; the pages are still served from localhost.
+  NEXT_PUBLIC_SITE_URL: TEST_SITE_URL,
+  // As on Vercel's production deployment, so the *.vercel.app redirect is live (seo.spec.ts).
+  VERCEL_ENV: "production",
+  // Cloudflare's test keys: the widget always passes, and the secret accepts any token.
+  NEXT_PUBLIC_TURNSTILE_SITE_KEY: PASS_SITE_KEY,
+  TURNSTILE_SECRET_KEY: PASS_SECRET,
+};
 
 export default defineConfig({
   testDir: "./tests/e2e",
@@ -38,22 +61,20 @@ export default defineConfig({
       reuseExistingServer: !process.env.CI,
     },
     {
-      env: {
-        NEXT_PUBLIC_SUPABASE_URL: "http://localhost:54329",
-        NEXT_PUBLIC_SUPABASE_ANON_KEY: "sb_publishable_test",
-        DATABASE_URL: "postgres://postgres:postgres@127.0.0.1:54330/postgres",
-        // The welcome email goes to the mock (it stands in for Resend), never to the real API.
-        RESEND_API_KEY: "re_test_key",
-        RESEND_BASE_URL: "http://localhost:54329",
-        // Production builds require a public origin; the pages are still served from localhost.
-        NEXT_PUBLIC_SITE_URL: TEST_SITE_URL,
-        // As on Vercel's production deployment, so the *.vercel.app redirect is live (seo.spec.ts).
-        VERCEL_ENV: "production",
-      },
+      env: appEnv,
       command: `npm run build && npm run start -- -p ${PORT}`,
       url: `http://localhost:${PORT}`,
       reuseExistingServer: !process.env.CI,
       timeout: 300_000,
+    },
+    {
+      // Needs the build above (a webServer starts only after the previous one is up). Same app,
+      // but Cloudflare's always-fail secret, to prove the server really rejects a failed check.
+      env: { ...appEnv, TURNSTILE_SECRET_KEY: FAIL_SECRET },
+      command: `npm run start -- -p ${FAIL_SERVER_PORT}`,
+      url: `http://localhost:${FAIL_SERVER_PORT}`,
+      reuseExistingServer: !process.env.CI,
+      timeout: 60_000,
     },
   ],
 });

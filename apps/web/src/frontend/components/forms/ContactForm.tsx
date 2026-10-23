@@ -2,11 +2,16 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
-import { useForm } from "react-hook-form";
+import { useRef } from "react";
+import { useForm, useWatch } from "react-hook-form";
 import { Button } from "@/frontend/components/ui/Button";
 import { FormField, controlClass } from "@/frontend/components/ui/FormField";
 import { SelectControl } from "@/frontend/components/ui/SelectControl";
 import { cn } from "@/frontend/lib/cn";
+import {
+  TurnstileField,
+  type TurnstileFieldHandle,
+} from "@/frontend/components/forms/TurnstileField";
 import { MemberGateNotice } from "@/frontend/components/forms/MemberGateNotice";
 import { useFormSubmit } from "@/frontend/lib/useFormSubmit";
 import { completeProfileHref, useMemberGate } from "@/frontend/lib/useMemberGate";
@@ -19,6 +24,8 @@ export function ContactForm({ className }: { className?: string }) {
     register,
     handleSubmit,
     setError,
+    setValue,
+    control,
     reset,
     formState: { errors, isSubmitting },
   } = useForm<ContactInput>({
@@ -30,8 +37,11 @@ export function ContactForm({ className }: { className?: string }) {
       subject: "General Inquiry",
       message: "",
       website: "",
+      turnstileToken: "",
     },
   });
+  const turnstile = useRef<TurnstileFieldHandle>(null);
+  const token = useWatch({ control, name: "turnstileToken" });
 
   const router = useRouter();
   const gate = useMemberGate();
@@ -73,7 +83,14 @@ export function ContactForm({ className }: { className?: string }) {
       {gate.notice ? <MemberGateNotice /> : null}
       <form
         noValidate
-        onSubmit={handleSubmit((values) => (gate.blocked ? gate.showNotice() : submit(values)))}
+        onSubmit={(event) =>
+          handleSubmit(async (values) => {
+            // The token in `values` is spent by this request: get a new one while it is in flight.
+            turnstile.current?.reset();
+            if (gate.blocked) gate.showNotice();
+            else await submit(values);
+          })(event)
+        }
         className="flex flex-col gap-4 lg:gap-6"
         {...gate.captureProps}
       >
@@ -168,9 +185,11 @@ export function ContactForm({ className }: { className?: string }) {
           </p>
         ) : null}
 
+        <TurnstileField ref={turnstile} onToken={(value) => setValue("turnstileToken", value)} />
+
         <Button
           type="submit"
-          disabled={isSubmitting}
+          disabled={isSubmitting || !token}
           aria-busy={isSubmitting}
           className="w-full md:w-fit"
         >

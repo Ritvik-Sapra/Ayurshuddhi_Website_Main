@@ -2,6 +2,7 @@ import { z } from "zod";
 import { BOOKING_MAX_DAYS_AHEAD } from "../constants";
 import { addDays, clinicToday, isIsoDate } from "../dates";
 import { indianMobileSchema } from "./phone";
+import { turnstileTokenField } from "./turnstile";
 
 export const CONSULTATION_TYPES = ["in_person", "online_video"] as const;
 export type ConsultationType = (typeof CONSULTATION_TYPES)[number];
@@ -67,14 +68,14 @@ export const bookingFieldsSchema = z.object({
   consent: z.literal(true, BOOKING_CONSENT_MESSAGE),
   /** Honeypot. Real visitors never see or fill this field. */
   website: z.string().max(200).optional(),
+  /** Cloudflare Turnstile token from the widget on the form. */
+  turnstileToken: turnstileTokenField,
 });
 
 /** POST /api/book: the fields plus what the form adds when it submits. */
 export const bookingRequestSchema = bookingFieldsSchema.extend({
   /** Made once per form view (crypto.randomUUID()) and reused for every retry of that submission. */
   idempotencyKey: z.uuid(),
-  /** Cloudflare Turnstile token, once the widget is on the page. */
-  turnstileToken: z.string().max(2048).optional(),
 });
 
 /** Form values: the consent checkbox starts unticked, so its input type is boolean. */

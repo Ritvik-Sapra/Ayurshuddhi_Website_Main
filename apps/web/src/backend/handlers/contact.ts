@@ -7,16 +7,11 @@ import { sendEmail } from "@/backend/services/email";
 import { clientIp, isRateLimited, verifyTurnstile } from "@/backend/services/spam";
 import { getCurrentMember } from "@/backend/services/profile";
 import { json, memberAccessDenied } from "@/backend/handlers/http";
+import { BOT_CHECK_FAILED_MESSAGE } from "@ayurshuddhi/shared/constants";
+import { botCheckMissing } from "@ayurshuddhi/shared/schemas/turnstile";
 
 /** POST /api/contact: validates a contact message and stores it in `contact_messages`. */
 export async function handleContact(request: Request): Promise<Response> {
-  if (isRateLimited(clientIp(request))) {
-    return json(
-      { ok: false, message: "Too many requests. Please try again in a few minutes." },
-      429,
-    );
-  }
-
   let payload: unknown;
   try {
     payload = await request.json();
@@ -26,6 +21,10 @@ export async function handleContact(request: Request): Promise<Response> {
 
   const parsed = contactSchema.safeParse(payload);
   if (!parsed.success) {
+    // The bot check comes first: no token (or a malformed one) is a failed check, whatever else is wrong.
+    if (botCheckMissing(parsed.error)) {
+      return json({ ok: false, code: "turnstile_failed", message: BOT_CHECK_FAILED_MESSAGE }, 400);
+    }
     return json(
       {
         ok: false,
@@ -35,19 +34,26 @@ export async function handleContact(request: Request): Promise<Response> {
       400,
     );
   }
+  const { website, ...message } = parsed.data;
+  void website;
+
+  // First, before any rate-limit, database or email work.
+  if (!(await verifyTurnstile(message.turnstileToken, clientIp(request)))) {
+    return json({ ok: false, code: "turnstile_failed", message: BOT_CHECK_FAILED_MESSAGE }, 400);
+  }
+  if (isRateLimited(clientIp(request))) {
+    return json(
+      { ok: false, message: "Too many requests. Please try again in a few minutes." },
+      429,
+    );
+  }
+
   const member = await getCurrentMember();
   if (!member) {
     return json({ ok: false, message: "Please log in to send your details." }, 401);
   }
   const denied = memberAccessDenied(member);
   if (denied) return denied;
-  if (!(await verifyTurnstile())) {
-    return json({ ok: false, message: "Spam check failed. Please try again." }, 400);
-  }
-
-  const { website, ...message } = parsed.data;
-  void website;
-
   try {
     await db.insert(contactMessages).values({
       name: message.fullName,

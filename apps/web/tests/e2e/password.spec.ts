@@ -2,6 +2,7 @@ import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { passwordSchema, resetPasswordSchema } from "@ayurshuddhi/shared/schemas/password";
 import { signUpSchema } from "@ayurshuddhi/shared/schemas/signup";
 import { MOCK_SUPABASE_URL, newTestUser, signIn } from "./support/session";
+import { TURNSTILE_TOKEN } from "./support/turnstile";
 
 // Passwords are only ever handled by Supabase Auth (here: the local mock in support/). The value
 // below is a fake test password, not a credential for anything. The mock accepts it only for
@@ -43,6 +44,7 @@ test.describe("password rule (shared by the forms and the server actions)", () =
       fullName: "Test Person",
       phone: "+91 98765 43210",
       email: "a@example.com",
+      turnstileToken: TURNSTILE_TOKEN,
     };
     expect(signUpSchema.safeParse({ ...account, password: "a".repeat(9) }).success).toBe(false);
     expect(signUpSchema.safeParse({ ...account, password: "आ".repeat(25) }).success).toBe(false);

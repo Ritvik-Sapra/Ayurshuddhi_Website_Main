@@ -2,11 +2,16 @@
 import "server-only";
 import { redirect } from "next/navigation";
 import { requestIp } from "@/backend/requestContext";
-import { isRateLimited } from "@/backend/services/spam";
+import { isRateLimited, verifyTurnstile } from "@/backend/services/spam";
 import { createSupabaseServerClient } from "@/backend/supabase/server";
 import type { FormResult } from "@ayurshuddhi/shared/schemas/result";
+import { botCheckMissing } from "@ayurshuddhi/shared/schemas/turnstile";
 import { signUpSchema } from "@ayurshuddhi/shared/schemas/signup";
-import { PRIVACY_VERSION, TERMS_VERSION } from "@ayurshuddhi/shared/constants";
+import {
+  BOT_CHECK_FAILED_MESSAGE,
+  PRIVACY_VERSION,
+  TERMS_VERSION,
+} from "@ayurshuddhi/shared/constants";
 import { safeNextPath } from "@ayurshuddhi/shared/safeNextPath";
 
 /** Per IP: 5 sign-up attempts an hour. */
@@ -30,6 +35,10 @@ function isRateLimitError(error: { code?: string; status?: number }): boolean {
 export async function signUpAction(input: unknown, next: unknown): Promise<FormResult> {
   const parsed = signUpSchema.safeParse(input);
   if (!parsed.success) {
+    // The bot check comes first: no token (or a malformed one) is a failed check, whatever else is wrong.
+    if (botCheckMissing(parsed.error)) {
+      return { ok: false, code: "turnstile_failed", message: BOT_CHECK_FAILED_MESSAGE };
+    }
     return {
       ok: false,
       message: "Please check the highlighted fields.",
@@ -38,7 +47,12 @@ export async function signUpAction(input: unknown, next: unknown): Promise<FormR
   }
   // Honeypot filled: a bot. Look successful, and never reach Supabase (no account, no email).
   if (parsed.data.website) return { ok: true, checkEmail: true };
-  if (isRateLimited(`signup:${await requestIp()}`, SIGNUP_LIMIT)) {
+  // First, before any rate-limit or Supabase work (each sign-up sends an email).
+  const ip = await requestIp();
+  if (!(await verifyTurnstile(parsed.data.turnstileToken, ip))) {
+    return { ok: false, code: "turnstile_failed", message: BOT_CHECK_FAILED_MESSAGE };
+  }
+  if (isRateLimited(`signup:${ip}`, SIGNUP_LIMIT)) {
     return { ok: false, message: "Too many attempts. Please try again in an hour." };
   }
 

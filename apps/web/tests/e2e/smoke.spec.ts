@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { TURNSTILE_TOKEN } from "./support/turnstile";
 
 test.describe("navigation", () => {
   test("home shows the hero and Book Now links to the booking page", async ({ page }) => {
@@ -235,6 +236,7 @@ test.describe("forms", () => {
         subject: "Other",
         message: "Buy cheap pills now please",
         website: "http://spam.example",
+        turnstileToken: TURNSTILE_TOKEN,
       },
     });
     expect(response.status()).toBe(400);
