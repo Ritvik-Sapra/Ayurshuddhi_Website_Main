@@ -20,6 +20,12 @@ const envSchema = z.object({
   VERCEL_ENV: z.enum(["production", "preview", "development"]).optional(),
   /** True only on Vercel (it sets VERCEL=1), where the /_vercel/* analytics scripts exist. */
   ON_VERCEL: z.boolean(),
+  /**
+   * True once CAPTCHA protection is switched on in the Supabase dashboard (Auth > Attack
+   * Protection, Cloudflare Turnstile). Supabase then checks the token the auth forms send as
+   * `captchaToken`, so this server must not check (and use up) the same token first.
+   */
+  SUPABASE_CAPTCHA: z.boolean(),
 });
 
 export const env = envSchema.parse({
@@ -32,4 +38,5 @@ export const env = envSchema.parse({
   NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || undefined,
   VERCEL_ENV: process.env.VERCEL_ENV || undefined,
   ON_VERCEL: process.env.VERCEL === "1",
+  SUPABASE_CAPTCHA: process.env.SUPABASE_CAPTCHA === "1",
 });

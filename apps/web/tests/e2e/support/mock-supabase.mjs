@@ -10,6 +10,9 @@ const PORT = Number(process.env.MOCK_SUPABASE_PORT ?? 54329);
 const signupsSeen = new Set();
 const signupMetadata = new Map();
 
+/** The captcha token (gotrue_meta_security.captcha_token) each auth request carried, by "endpoint:email". */
+const captchaTokens = new Map();
+
 /** Every request URL (path and query) this mock received, to prove no password was put in one. */
 const urlsSeen = [];
 
@@ -56,6 +59,15 @@ async function readJson(request) {
   } catch {
     return {};
   }
+}
+
+/** Supabase's answer when its CAPTCHA protection is on and the token is missing, used or wrong. */
+function captchaFailed(send) {
+  return send(400, {
+    code: 400,
+    error_code: "captcha_failed",
+    msg: "captcha protection: request disallowed (timeout-or-duplicate)",
+  });
 }
 
 const server = createServer(async (request, response) => {
@@ -115,6 +127,13 @@ const server = createServer(async (request, response) => {
     return send(200, { emails: emailsSent.filter((email) => email.to.includes(to)) });
   }
 
+  // Tests ask which captcha token the last auth request of this kind (signup, password, recover,
+  // resend) for this address carried: null if none was recorded, "" if the request carried none.
+  if (path === "/__captcha-token") {
+    const key = `${url.searchParams.get("endpoint")}:${url.searchParams.get("email")}`;
+    return send(200, { token: captchaTokens.has(key) ? captchaTokens.get(key) : null });
+  }
+
   // Tests ask what user metadata a sign-up for this address sent.
   if (path === "/__signup-data") {
     return send(200, { data: signupMetadata.get(url.searchParams.get("email") ?? "") ?? null });
@@ -140,6 +159,9 @@ const server = createServer(async (request, response) => {
     }
     const body = await readJson(request);
     const email = String(body.email ?? "");
+    captchaTokens.set(`signup:${email}`, body.gotrue_meta_security?.captcha_token ?? "");
+    // Like Supabase with CAPTCHA protection on, addresses starting "captcha-bad" are refused.
+    if (email.startsWith("captcha-bad")) return captchaFailed(send);
     signupsSeen.add(email);
     signupMetadata.set(email, body.data ?? {});
     if (email.startsWith("weak")) {
@@ -170,6 +192,8 @@ const server = createServer(async (request, response) => {
   if (path === "/auth/v1/token" && url.searchParams.get("grant_type") === "password") {
     const body = await readJson(request);
     const email = String(body.email ?? "");
+    captchaTokens.set(`password:${email}`, body.gotrue_meta_security?.captcha_token ?? "");
+    if (email.startsWith("captcha-bad")) return captchaFailed(send);
     if (!email.startsWith("login-ok") || body.password !== "a-strong-password") {
       return send(400, {
         code: 400,
@@ -252,6 +276,8 @@ const server = createServer(async (request, response) => {
   // "limited" hit Supabase's email rate limit.
   if (path === "/auth/v1/resend" && request.method === "POST") {
     const body = await readJson(request);
+    captchaTokens.set(`resend:${body.email ?? ""}`, body.gotrue_meta_security?.captcha_token ?? "");
+    if (String(body.email ?? "").startsWith("captcha-bad")) return captchaFailed(send);
     if (body.type !== "signup") {
       return send(400, { code: 400, error_code: "validation_failed", msg: "unexpected type" });
     }
@@ -266,7 +292,15 @@ const server = createServer(async (request, response) => {
   }
 
   // Password reset email: always "sent".
-  if (path === "/auth/v1/recover" && request.method === "POST") return send(200, {});
+  if (path === "/auth/v1/recover" && request.method === "POST") {
+    const body = await readJson(request);
+    captchaTokens.set(
+      `recover:${body.email ?? ""}`,
+      body.gotrue_meta_security?.captcha_token ?? "",
+    );
+    if (String(body.email ?? "").startsWith("captcha-bad")) return captchaFailed(send);
+    return send(200, {});
+  }
   if (path === "/auth/v1/logout") return send(204);
 
   return send(404, { code: 404, error_code: "not_found", msg: "mock: not implemented" });

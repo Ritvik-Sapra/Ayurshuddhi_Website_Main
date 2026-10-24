@@ -1,6 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 import { TEST_SITE_URL } from "./tests/e2e/support/site";
 import {
+  CAPTCHA_SERVER_PORT,
   FAIL_SECRET,
   FAIL_SERVER_PORT,
   PASS_SECRET,
@@ -73,6 +74,15 @@ export default defineConfig({
       env: { ...appEnv, TURNSTILE_SECRET_KEY: FAIL_SECRET },
       command: `npm run start -- -p ${FAIL_SERVER_PORT}`,
       url: `http://localhost:${FAIL_SERVER_PORT}`,
+      reuseExistingServer: !process.env.CI,
+      timeout: 60_000,
+    },
+    {
+      // Supabase's CAPTCHA protection on (SUPABASE_CAPTCHA=1): this server must leave the token
+      // for Supabase. Always-fail secret, so a check made here would refuse every request.
+      env: { ...appEnv, TURNSTILE_SECRET_KEY: FAIL_SECRET, SUPABASE_CAPTCHA: "1" },
+      command: `npm run start -- -p ${CAPTCHA_SERVER_PORT}`,
+      url: `http://localhost:${CAPTCHA_SERVER_PORT}`,
       reuseExistingServer: !process.env.CI,
       timeout: 60_000,
     },

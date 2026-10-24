@@ -2,7 +2,7 @@
 import "server-only";
 import { redirect } from "next/navigation";
 import { requestIp } from "@/backend/requestContext";
-import { isRateLimited, verifyTurnstile } from "@/backend/services/spam";
+import { isCaptchaError, isRateLimited, verifyBeforeSupabase } from "@/backend/services/spam";
 import { createSupabaseServerClient } from "@/backend/supabase/server";
 import type { FormResult } from "@ayurshuddhi/shared/schemas/result";
 import { botCheckMissing } from "@ayurshuddhi/shared/schemas/turnstile";
@@ -49,20 +49,22 @@ export async function signUpAction(input: unknown, next: unknown): Promise<FormR
   if (parsed.data.website) return { ok: true, checkEmail: true };
   // First, before any rate-limit or Supabase work (each sign-up sends an email).
   const ip = await requestIp();
-  if (!(await verifyTurnstile(parsed.data.turnstileToken, ip))) {
+  if (!(await verifyBeforeSupabase(parsed.data.turnstileToken, ip))) {
     return { ok: false, code: "turnstile_failed", message: BOT_CHECK_FAILED_MESSAGE };
   }
   if (isRateLimited(`signup:${ip}`, SIGNUP_LIMIT)) {
     return { ok: false, message: "Too many attempts. Please try again in an hour." };
   }
 
-  const { email, password, fullName, phone } = parsed.data;
+  const { email, password, fullName, phone, turnstileToken } = parsed.data;
   const target = safeNextPath(typeof next === "string" ? next : null);
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase.auth.signUp({
     email,
     password,
     options: {
+      // Single-use: Supabase checks it itself once its CAPTCHA protection is on, and ignores it before.
+      captchaToken: turnstileToken,
       data: {
         full_name: fullName,
         phone,
@@ -73,6 +75,9 @@ export async function signUpAction(input: unknown, next: unknown): Promise<FormR
   });
 
   if (error) {
+    if (isCaptchaError(error)) {
+      return { ok: false, code: "turnstile_failed", message: BOT_CHECK_FAILED_MESSAGE };
+    }
     if (error.code === "weak_password") {
       return {
         ok: false,

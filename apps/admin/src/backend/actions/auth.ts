@@ -16,7 +16,10 @@ const credentialsSchema = z.object({
   password: z.string().min(1),
 });
 
-export type SignInState = { error: "invalid" | "failed" } | null;
+/** Cloudflare Turnstile token from the form. Supabase Auth checks it once its CAPTCHA protection is on. */
+const turnstileTokenSchema = z.string().min(1).max(2048);
+
+export type SignInState = { error: "invalid" | "failed" | "bot" } | null;
 
 /** Email and password sign-in. There is no sign-up: admin accounts are created by the owner. */
 export async function signInWithPasswordAction(
@@ -28,10 +31,16 @@ export async function signInWithPasswordAction(
     password: formData.get("password"),
   });
   if (!parsed.success) return { error: "invalid" };
+  // A missing token is a failed bot check, whatever else is wrong. Supabase does the checking.
+  const captchaToken = turnstileTokenSchema.safeParse(formData.get("turnstileToken"));
+  if (!captchaToken.success) return { error: "bot" };
 
   const supabase = await createSupabaseServerClient();
-  const { error } = await supabase.auth.signInWithPassword(parsed.data);
-  if (error) return { error: "failed" };
+  const { error } = await supabase.auth.signInWithPassword({
+    ...parsed.data,
+    options: { captchaToken: captchaToken.data },
+  });
+  if (error) return { error: error.code === "captcha_failed" ? "bot" : "failed" };
   redirect("/");
 }
 

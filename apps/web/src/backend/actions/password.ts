@@ -2,7 +2,7 @@
 import "server-only";
 import { redirect } from "next/navigation";
 import { requestIp, requestOrigin } from "@/backend/requestContext";
-import { isRateLimited, verifyTurnstile } from "@/backend/services/spam";
+import { isCaptchaError, isRateLimited, verifyBeforeSupabase } from "@/backend/services/spam";
 import { createSupabaseServerClient } from "@/backend/supabase/server";
 import { BOT_CHECK_FAILED_MESSAGE } from "@ayurshuddhi/shared/constants";
 import { forgotPasswordSchema, resetPasswordSchema } from "@ayurshuddhi/shared/schemas/password";
@@ -32,7 +32,7 @@ export async function forgotPasswordAction(input: unknown): Promise<FormResult> 
   }
   // First, before any rate-limit or Supabase work (each request sends an email).
   const ip = await requestIp();
-  if (!(await verifyTurnstile(parsed.data.turnstileToken, ip))) {
+  if (!(await verifyBeforeSupabase(parsed.data.turnstileToken, ip))) {
     return { ok: false, code: "turnstile_failed", message: BOT_CHECK_FAILED_MESSAGE };
   }
   if (isRateLimited(`forgot:${ip}`, FORGOT_LIMIT)) {
@@ -41,8 +41,16 @@ export async function forgotPasswordAction(input: unknown): Promise<FormResult> 
 
   const supabase = await createSupabaseServerClient();
   const redirectTo = `${await requestOrigin()}/auth/callback?next=${encodeURIComponent(RESET_PASSWORD_PATH)}`;
-  // The outcome is deliberately ignored (see above). Nothing about the address is logged.
-  await supabase.auth.resetPasswordForEmail(parsed.data.email, { redirectTo });
+  const { error } = await supabase.auth.resetPasswordForEmail(parsed.data.email, {
+    redirectTo,
+    // Single-use: Supabase checks it itself once its CAPTCHA protection is on, and ignores it before.
+    captchaToken: parsed.data.turnstileToken,
+  });
+  // Only a failed bot check is reported (it says nothing about the address); every other outcome
+  // is deliberately ignored (see above). Nothing about the address is logged.
+  if (error && isCaptchaError(error)) {
+    return { ok: false, code: "turnstile_failed", message: BOT_CHECK_FAILED_MESSAGE };
+  }
   return { ok: true };
 }
 

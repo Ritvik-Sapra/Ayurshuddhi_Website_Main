@@ -11,6 +11,7 @@ export const login = {
   errors: {
     invalid: "Please enter your email address and password.",
     failed: "That email and password did not match. Please try again.",
+    bot: "Bot check failed. Please try again.",
     auth: "Sign-in did not finish. Please try again.",
     google: "Google sign-in could not start. Please try again.",
   },
