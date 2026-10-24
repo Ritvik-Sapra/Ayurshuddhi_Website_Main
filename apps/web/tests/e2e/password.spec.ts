@@ -1,6 +1,8 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { randomUUID } from "node:crypto";
 import { passwordSchema, resetPasswordSchema } from "@ayurshuddhi/shared/schemas/password";
 import { signUpSchema } from "@ayurshuddhi/shared/schemas/signup";
+import { emailsTo } from "./support/emails";
 import { MOCK_SUPABASE_URL, newTestUser, signIn } from "./support/session";
 import { TURNSTILE_TOKEN } from "./support/turnstile";
 
@@ -197,5 +199,179 @@ test.describe("the password goes nowhere but Supabase", () => {
     await page.getByRole("button", { name: "Save new password" }).click();
     await expect(page.getByText("Passwords do not match")).toBeVisible();
     await expectNoPasswordAnywhere(page, context);
+  });
+});
+
+// Reset by email: forgot password -> email with a one-time link -> /auth/confirm -> /reset-password.
+// The mock plays Supabase (support/mock-supabase.mjs): /auth/v1/recover emails a real link to
+// registered addresses only, each link works once, and a changed password is what sign-in checks.
+test.describe("reset password by email", () => {
+  const SENT = "If an account exists for that address, we've sent a link to reset your password.";
+  const EXPIRED = "That reset link has expired";
+  const OLD_PASSWORD = "an-old-fake-password";
+  const NEW_PASSWORD = "a-brand-new-fake-password";
+
+  // Reset emails are limited to 5 an hour per IP: give each test its own.
+  test.beforeEach(async ({ page }) => {
+    await page.setExtraHTTPHeaders({
+      "x-forwarded-for": `10.9.${Math.floor(Math.random() * 255)}.1`,
+    });
+  });
+
+  const newAddress = () => `reset-${randomUUID().slice(0, 8)}@example.com`;
+
+  async function register(email: string, password = OLD_PASSWORD) {
+    const query = new URLSearchParams({ email, password });
+    await fetch(`${MOCK_SUPABASE_URL}/__register?${query}`);
+  }
+
+  /** Asks for a reset link on /forgot-password; returns what the page answered. */
+  async function requestReset(page: Page, email: string) {
+    await page.goto("/forgot-password");
+    await page.getByLabel("Email").fill(email);
+    await page.getByRole("button", { name: "Send reset link" }).click();
+    const answer = page.getByRole("status");
+    await expect(answer).toContainText(SENT);
+    return answer.innerText();
+  }
+
+  /** The path of the link in the reset email "sent" to this address. */
+  async function resetLink(email: string) {
+    await expect.poll(async () => (await emailsTo(email)).length).toBe(1);
+    const [mail] = await emailsTo(email);
+    const link = new URL(mail.text.split(": ")[1]);
+    return `${link.pathname}${link.search}`;
+  }
+
+  async function signInWith(page: Page, email: string, password: string) {
+    await page.goto("/login");
+    await page.getByLabel("Email").fill(email);
+    await page.getByLabel("Password", { exact: true }).fill(password);
+    await page.getByRole("button", { name: "Log In" }).click();
+  }
+
+  async function chooseNewPassword(page: Page, password: string) {
+    await page.getByLabel("New password", { exact: true }).fill(password);
+    await page.getByLabel("Confirm new password").fill(password);
+    await page.getByRole("button", { name: "Save new password" }).click();
+  }
+
+  /** Registers an account, asks for a reset and opens the link: ends on /reset-password. */
+  async function openResetPage(page: Page) {
+    const email = newAddress();
+    await register(email);
+    await requestReset(page, email);
+    await page.goto(await resetLink(email));
+    await expect(page).toHaveURL(/\/reset-password$/);
+    return email;
+  }
+
+  const expectExpiredNotice = async (page: Page) => {
+    await expect(page).toHaveURL(/\/forgot-password\?error=expired$/);
+    await expect(page.getByRole("alert").filter({ hasText: EXPIRED })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Send reset link" })).toBeVisible();
+  };
+
+  test("answers the same for a known and an unknown address, and hides Supabase's errors", async ({
+    page,
+  }) => {
+    const known = newAddress();
+    await register(known);
+    // "limited…" makes the mock answer 429 over_email_send_rate_limit, as Supabase does per address.
+    const addresses = [known, newAddress(), `limited-${randomUUID().slice(0, 8)}@example.com`];
+    const answers = [];
+    for (const email of addresses) answers.push(await requestReset(page, email));
+
+    expect(new Set(answers).size).toBe(1);
+    expect(await emailsTo(known)).toHaveLength(1);
+    expect(await emailsTo(addresses[1])).toHaveLength(0);
+    expect(await emailsTo(addresses[2])).toHaveLength(0);
+  });
+
+  test("a reset link, a new password, then sign-in with it (and not the old one)", async ({
+    page,
+    context,
+  }) => {
+    const email = await openResetPage(page);
+    await expect(page.getByRole("heading", { name: "Choose a new password" })).toBeVisible();
+    await chooseNewPassword(page, NEW_PASSWORD);
+    await expect(page).toHaveURL(/\/profile$/);
+
+    // Every other session of the account was signed out.
+    const urls: string[] = (await (await fetch(`${MOCK_SUPABASE_URL}/__urls-seen`)).json()).urls;
+    expect(urls).toContain("/auth/v1/logout?scope=others");
+
+    await context.clearCookies();
+    await signInWith(page, email, OLD_PASSWORD);
+    await expect(page.getByText("Invalid email or password.").first()).toBeVisible();
+    await signInWith(page, email, NEW_PASSWORD);
+    await expect(page).not.toHaveURL(/\/login$/);
+  });
+
+  test("an invalid link sends the member to ask for a new one", async ({ page, request }) => {
+    await page.goto("/auth/confirm?token_hash=recovery%3Anot-a-real-token&type=recovery");
+    await expectExpiredNotice(page);
+    expect((await request.get("/api/me")).status()).toBe(401);
+  });
+
+  test("a link works once", async ({ page, context }) => {
+    const email = newAddress();
+    await register(email);
+    await requestReset(page, email);
+    const link = await resetLink(email);
+
+    await page.goto(link);
+    await expect(page).toHaveURL(/\/reset-password$/);
+    // Opened again (here with no session, as in another browser), the same link is dead.
+    await context.clearCookies();
+    await page.goto(link);
+    await expectExpiredNotice(page);
+  });
+
+  test("a link of another type is not a reset link", async ({ page }) => {
+    const email = newAddress();
+    await register(email);
+    await requestReset(page, email);
+    const link = (await resetLink(email)).replace("type=recovery", "type=email");
+    await page.goto(link);
+    await expect(page).toHaveURL(/\/login\?error=confirmation_failed$/);
+  });
+
+  test("a weak password is refused under the password field", async ({ page }) => {
+    await openResetPage(page);
+    await chooseNewPassword(page, "weak-fake-password");
+    await expect(page.getByText("Please choose a stronger password").first()).toBeVisible();
+    await expect(page).toHaveURL(/\/reset-password$/);
+  });
+
+  test("the current password is refused", async ({ page }) => {
+    const email = newAddress();
+    await register(email);
+    await requestReset(page, email);
+    await page.goto(await resetLink(email));
+    await chooseNewPassword(page, OLD_PASSWORD);
+    await expect(
+      page.getByText("Please choose a different password from your current one").first(),
+    ).toBeVisible();
+  });
+
+  test("a mismatched confirmation is refused before anything is sent", async ({ page }) => {
+    await openResetPage(page);
+    await page.getByLabel("New password", { exact: true }).fill(NEW_PASSWORD);
+    await page.getByLabel("Confirm new password").fill(`${NEW_PASSWORD}-typo`);
+    await page.getByRole("button", { name: "Save new password" }).click();
+    await expect(page.getByText("Passwords do not match")).toBeVisible();
+    await expect(page).toHaveURL(/\/reset-password$/);
+  });
+
+  test("/reset-password without a session sends the member to /forgot-password", async ({
+    page,
+  }) => {
+    await page.goto("/reset-password");
+    await expectExpiredNotice(page);
+    await expect(page.getByLabel("New password")).toHaveCount(0);
+    // The notice only shows after a dead link, not on a normal visit.
+    await page.goto("/forgot-password");
+    await expect(page.getByText(EXPIRED)).toHaveCount(0);
   });
 });

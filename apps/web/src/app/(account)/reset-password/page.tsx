@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { resetPasswordAction } from "@/backend/actions/password";
 import { createSupabaseServerClient } from "@/backend/supabase/server";
 import { ResetPasswordForm } from "@/frontend/components/forms/ResetPasswordForm";
 import { AccountShell } from "@/frontend/components/layout/AccountShell";
-import { Button } from "@/frontend/components/ui/Button";
 import { GlassCard } from "@/frontend/components/ui/GlassCard";
 import { getResetPasswordPage } from "@/frontend/content";
 
@@ -15,8 +15,9 @@ export const metadata: Metadata = {
 };
 
 /**
- * Reached from the reset email through /auth/callback, which signs the member in. Without a
- * session (link expired, used, or opened in another browser) it offers a new link instead.
+ * Reached from the reset email through /auth/confirm (or /auth/callback), which signs the member
+ * in. Without a session (link expired, used, or opened in another browser) it sends them to
+ * /forgot-password, which says so and offers a new link.
  */
 export default async function ResetPasswordPage() {
   const [page, supabase] = await Promise.all([
@@ -26,6 +27,7 @@ export default async function ResetPasswordPage() {
   const {
     data: { user },
   } = await supabase.auth.getUser();
+  if (!user) redirect("/forgot-password?error=expired");
 
   return (
     <AccountShell className="items-center px-6 py-16 lg:py-40">
@@ -35,25 +37,11 @@ export default async function ResetPasswordPage() {
         className="flex w-full max-w-120 flex-col gap-6 px-6 py-10 text-cream"
       >
         <p className="text-body text-accent-soft lg:text-body-l">{page.eyebrow}</p>
-        {user ? (
-          <>
-            <h1 id="reset-heading" className="text-h4 lg:text-h2">
-              {page.title}
-            </h1>
-            <p className="text-body">{page.intro}</p>
-            <ResetPasswordForm content={page} action={resetPasswordAction} />
-          </>
-        ) : (
-          <>
-            <h1 id="reset-heading" className="text-h4 lg:text-h2">
-              {page.expired.title}
-            </h1>
-            <p className="text-body">{page.expired.body}</p>
-            <Button href={page.expired.action.href} className="w-full md:w-fit">
-              {page.expired.action.label}
-            </Button>
-          </>
-        )}
+        <h1 id="reset-heading" className="text-h4 lg:text-h2">
+          {page.title}
+        </h1>
+        <p className="text-body">{page.intro}</p>
+        <ResetPasswordForm content={page} action={resetPasswordAction} />
       </GlassCard>
     </AccountShell>
   );

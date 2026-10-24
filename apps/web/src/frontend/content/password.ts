@@ -11,6 +11,11 @@ export const forgotPasswordPage = {
     title: "Check your email",
     body: "If an account exists for that address, we've sent a link to reset your password. It may take a few minutes to arrive.",
   },
+  /** Shown when a reset link was used, expired or opened without a session (/forgot-password?error=expired). */
+  expired: {
+    title: "That reset link has expired",
+    body: "Password reset links work once and only for a short time. Enter your email and we'll send you a new one.",
+  },
   googleNote:
     "Signed up with Google? You don't need a password: use Continue with Google to log in.",
   backToLogin: { label: "Back to log in", href: "/login" },
@@ -26,11 +31,6 @@ export const resetPasswordPage = {
   submit: "Save new password",
   submitting: "Saving…",
   errorMessage: "We couldn't change your password. Please try again.",
-  expired: {
-    title: "This link has expired",
-    body: "Password reset links work once and only for a short time. Request a new one to continue.",
-    action: { label: "Request a new link", href: "/forgot-password" },
-  },
 };
 
 export type ForgotPasswordPageContent = typeof forgotPasswordPage;

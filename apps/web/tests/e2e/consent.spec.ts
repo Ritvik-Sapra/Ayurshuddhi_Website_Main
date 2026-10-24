@@ -452,15 +452,6 @@ test.describe("passwords", () => {
     });
   }
 
-  test("reset password without a session shows the expired state", async ({ page }) => {
-    await page.goto("/reset-password");
-    await expect(page.getByRole("heading", { name: "This link has expired" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Request a new link" })).toHaveAttribute(
-      "href",
-      "/forgot-password",
-    );
-  });
-
   test("reset password with a session validates the new password", async ({
     page,
     context,
