@@ -57,3 +57,17 @@ export async function verifyTurnstile(token: string, ip: string): Promise<boolea
     return false;
   }
 }
+
+/**
+ * The bot check for a form whose token also goes to Supabase Auth as `captchaToken`. A token works
+ * once, so when Supabase's own CAPTCHA protection is on (SUPABASE_CAPTCHA=1) Supabase does the
+ * check and we must not use the token up first. Until then this server checks it, as before.
+ */
+export async function verifyBeforeSupabase(token: string, ip: string): Promise<boolean> {
+  return env.SUPABASE_CAPTCHA || verifyTurnstile(token, ip);
+}
+
+/** True when Supabase Auth refused a request because its CAPTCHA check failed. */
+export function isCaptchaError(error: { code?: string }): boolean {
+  return error.code === "captcha_failed";
+}

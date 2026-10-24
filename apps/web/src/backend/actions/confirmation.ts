@@ -1,7 +1,7 @@
 "use server";
 import "server-only";
 import { requestIp } from "@/backend/requestContext";
-import { isRateLimited, verifyTurnstile } from "@/backend/services/spam";
+import { isCaptchaError, isRateLimited, verifyBeforeSupabase } from "@/backend/services/spam";
 import { createSupabaseServerClient } from "@/backend/supabase/server";
 import { BOT_CHECK_FAILED_MESSAGE } from "@ayurshuddhi/shared/constants";
 import type { FormResult } from "@ayurshuddhi/shared/schemas/result";
@@ -32,7 +32,7 @@ export async function resendConfirmationAction(input: unknown): Promise<FormResu
   }
   // First, before any rate-limit or Supabase work (each request sends an email).
   const ip = await requestIp();
-  if (!(await verifyTurnstile(parsed.data.turnstileToken, ip))) {
+  if (!(await verifyBeforeSupabase(parsed.data.turnstileToken, ip))) {
     return { ok: false, code: "turnstile_failed", message: BOT_CHECK_FAILED_MESSAGE };
   }
   if (isRateLimited(`resend:${ip}`, RESEND_LIMIT)) {
@@ -44,7 +44,15 @@ export async function resendConfirmationAction(input: unknown): Promise<FormResu
   }
 
   const supabase = await createSupabaseServerClient();
-  const { error } = await supabase.auth.resend({ type: "signup", email: parsed.data.email });
+  const { error } = await supabase.auth.resend({
+    type: "signup",
+    email: parsed.data.email,
+    // Single-use: Supabase checks it itself once its CAPTCHA protection is on, and ignores it before.
+    options: { captchaToken: parsed.data.turnstileToken },
+  });
+  if (error && isCaptchaError(error)) {
+    return { ok: false, code: "turnstile_failed", message: BOT_CHECK_FAILED_MESSAGE };
+  }
   if (error && (error.status === 429 || error.code?.includes("rate_limit"))) {
     return {
       ok: false,

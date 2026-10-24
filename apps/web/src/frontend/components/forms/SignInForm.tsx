@@ -3,13 +3,19 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useForm } from "react-hook-form";
+import { type BaseSyntheticEvent, useRef } from "react";
+import { useForm, useWatch } from "react-hook-form";
 import { GoogleButton } from "@/frontend/components/forms/GoogleButton";
 import { OrDivider } from "@/frontend/components/forms/OrDivider";
+import {
+  TurnstileField,
+  type TurnstileFieldHandle,
+} from "@/frontend/components/forms/TurnstileField";
 import { Button } from "@/frontend/components/ui/Button";
 import { FormField, controlClass, textLinkClass } from "@/frontend/components/ui/FormField";
 import type { SignInFormCopy } from "@/frontend/content/signin";
 import { createSupabaseBrowserClient } from "@/frontend/lib/supabaseBrowser";
+import { BOT_CHECK_FAILED_MESSAGE } from "@ayurshuddhi/shared/constants";
 import { signInSchema, type SignInInput } from "@ayurshuddhi/shared/schemas/signin";
 
 type SignInFormProps = {
@@ -27,31 +33,47 @@ export function SignInForm({ copy, next, authFailed = false }: SignInFormProps) 
     register,
     handleSubmit,
     setError,
+    setValue,
+    control,
     formState: { errors, isSubmitting },
   } = useForm<SignInInput>({
     resolver: zodResolver(signInSchema),
-    defaultValues: { email: "", password: "" },
+    defaultValues: { email: "", password: "", turnstileToken: "" },
   });
+  const turnstile = useRef<TurnstileFieldHandle>(null);
+  const token = useWatch({ control, name: "turnstileToken" });
 
-  const onSubmit = handleSubmit(async ({ email, password }) => {
-    const { error } = await createSupabaseBrowserClient().auth.signInWithPassword({
-      email,
-      password,
-    });
-    if (error) {
-      // Credential failures are 400s; anything else (network, rate limit) gets the generic text.
-      setError("root", {
-        type: error.status === 400 ? "credentials" : "other",
-        message: copy.authErrorMessage,
+  const onSubmit = (event: BaseSyntheticEvent) =>
+    handleSubmit(async ({ email, password, turnstileToken }) => {
+      // The token is spent by this request: get a new one now, so a retry has one.
+      turnstile.current?.reset();
+      const { error } = await createSupabaseBrowserClient().auth.signInWithPassword({
+        email,
+        password,
+        // Supabase checks it once its CAPTCHA protection is on, and ignores it before.
+        options: { captchaToken: turnstileToken },
       });
-      return;
-    }
-    router.push(next);
-    router.refresh();
-  });
+      if (error) {
+        if (error.code === "captcha_failed") {
+          setError("root", { type: "captcha", message: BOT_CHECK_FAILED_MESSAGE });
+          return;
+        }
+        // Credential failures are 400s; anything else (network, rate limit) gets the generic text.
+        setError("root", {
+          type: error.status === 400 ? "credentials" : "other",
+          message: copy.authErrorMessage,
+        });
+        return;
+      }
+      router.push(next);
+      router.refresh();
+    })(event);
 
   const credentialsFailed = errors.root?.type === "credentials";
-  const rootError = errors.root?.message ?? (authFailed ? copy.authErrorMessage : undefined);
+  const rootError =
+    errors.root?.message ??
+    errors.turnstileToken?.message ??
+    (authFailed ? copy.authErrorMessage : undefined);
 
   return (
     <form noValidate onSubmit={onSubmit} className="flex flex-col gap-6">
@@ -108,9 +130,11 @@ export function SignInForm({ copy, next, authFailed = false }: SignInFormProps) 
         </p>
       ) : null}
 
+      <TurnstileField ref={turnstile} onToken={(value) => setValue("turnstileToken", value)} />
+
       <Button
         type="submit"
-        disabled={isSubmitting}
+        disabled={isSubmitting || !token}
         aria-busy={isSubmitting}
         className="w-full md:w-fit"
       >

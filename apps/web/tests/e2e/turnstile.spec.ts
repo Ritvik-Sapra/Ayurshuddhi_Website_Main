@@ -109,9 +109,11 @@ test.describe("the submit button waits for the check", () => {
       // Cloudflare's script never loads, so the widget never produces a token.
       await page.route("**/challenges.cloudflare.com/**", (route) => route.abort());
       await page.goto(path);
-      // The form that holds the widget (the log-in page has another form on it).
-      const submit = page.locator("form:has(input[name='turnstileToken']) button[type='submit']");
-      await expect(submit).toBeDisabled();
+      // Every form that holds a widget (the log-in page has two: the log-in form and, after a
+      // failed confirmation, the resend form).
+      const submits = page.locator("form:has(input[name='turnstileToken']) button[type='submit']");
+      await expect(submits.first()).toBeDisabled();
+      for (const submit of await submits.all()) await expect(submit).toBeDisabled();
     });
   }
 });

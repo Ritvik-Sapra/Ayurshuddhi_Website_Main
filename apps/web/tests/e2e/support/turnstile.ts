@@ -12,3 +12,11 @@ export const TURNSTILE_TOKEN = "XXXX.DUMMY.TOKEN.XXXX";
 /** The same build, started a second time with FAIL_SECRET: every bot check fails there. */
 export const FAIL_SERVER_PORT = 3101;
 export const FAIL_SERVER_URL = `http://localhost:${FAIL_SERVER_PORT}`;
+
+/**
+ * A third start of the same build for Supabase's own CAPTCHA protection: SUPABASE_CAPTCHA=1 (so
+ * this server leaves the token for Supabase to check) with the always-fail secret (so any check
+ * made here would fail). A request that gets through proves the server did not spend the token.
+ */
+export const CAPTCHA_SERVER_PORT = 3102;
+export const CAPTCHA_SERVER_URL = `http://localhost:${CAPTCHA_SERVER_PORT}`;
