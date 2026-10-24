@@ -1,6 +1,7 @@
 // Stand-in for the Supabase Auth API during e2e runs, so the server never reaches a real project.
 // Users are encoded in fake access tokens by tests/e2e/support/session.ts; only those are accepted.
 // It also stands in for the Resend API (POST /emails), which the app reaches through RESEND_BASE_URL.
+import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import { fakeAccessToken, idForEmail } from "./ids.mjs";
 
@@ -16,7 +17,18 @@ const captchaTokens = new Map();
 /** Every request URL (path and query) this mock received, to prove no password was put in one. */
 const urlsSeen = [];
 
-/** Emails the app asked Resend to send, newest last. */
+/**
+ * Accounts tests registered with GET /__register?email=&password=, by address. Addresses starting
+ * "login-ok" always exist with the password "a-strong-password" (see passwordOf).
+ */
+const passwords = new Map();
+const passwordOf = (email) =>
+  passwords.get(email) ?? (email.startsWith("login-ok") ? "a-strong-password" : null);
+
+/** One-time password-reset tokens ("recovery:<uuid>") the mock has put in emails, by token. */
+const recoveryTokens = new Map();
+
+/** Emails the app asked Resend to send, and the ones Supabase would send, newest last. */
 const emailsSent = [];
 
 /** The API key the app is started with in playwright.config.ts. */
@@ -139,9 +151,33 @@ const server = createServer(async (request, response) => {
     return send(200, { data: signupMetadata.get(url.searchParams.get("email") ?? "") ?? null });
   }
 
+  // Tests create an account that can sign in and reset its password.
+  if (path === "/__register") {
+    passwords.set(url.searchParams.get("email") ?? "", url.searchParams.get("password") ?? "");
+    return send(200, { ok: true });
+  }
+
   if (path === "/auth/v1/user" && (request.method === "GET" || request.method === "PUT")) {
     const user = userFromToken(request.headers.authorization);
     if (!user) return send(401, { code: 401, error_code: "bad_jwt", msg: "invalid JWT" });
+    if (request.method === "PUT") {
+      // A password change, as Supabase answers it: too weak (addresses' passwords starting "weak"),
+      // or the same as the current one; otherwise it is stored and used by the next sign-in.
+      const { password } = await readJson(request);
+      if (typeof password === "string") {
+        if (password.startsWith("weak")) {
+          return send(422, { code: 422, error_code: "weak_password", msg: "Password is too weak" });
+        }
+        if (password === passwordOf(user.email)) {
+          return send(422, {
+            code: 422,
+            error_code: "same_password",
+            msg: "New password should be different from the old password.",
+          });
+        }
+        passwords.set(user.email, password);
+      }
+    }
     return send(200, user);
   }
 
@@ -194,7 +230,7 @@ const server = createServer(async (request, response) => {
     const email = String(body.email ?? "");
     captchaTokens.set(`password:${email}`, body.gotrue_meta_security?.captcha_token ?? "");
     if (email.startsWith("captcha-bad")) return captchaFailed(send);
-    if (!email.startsWith("login-ok") || body.password !== "a-strong-password") {
+    if (passwordOf(email) === null || body.password !== passwordOf(email)) {
       return send(400, {
         code: 400,
         error_code: "invalid_credentials",
@@ -246,6 +282,27 @@ const server = createServer(async (request, response) => {
   // else is an expired or already-used link.
   if (path === "/auth/v1/verify" && request.method === "POST") {
     const body = await readJson(request);
+    // A reset link from /auth/v1/recover: works once, and only as type "recovery".
+    const reset = recoveryTokens.get(String(body.token_hash ?? ""));
+    if (reset) {
+      if (reset.used || body.type !== "recovery") {
+        return send(403, {
+          code: 403,
+          error_code: "otp_expired",
+          msg: "Email link is invalid or has expired",
+        });
+      }
+      reset.used = true;
+      const token = fakeAccessToken({ id: idForEmail(reset.email), email: reset.email });
+      return send(200, {
+        access_token: token,
+        token_type: "bearer",
+        expires_in: 3600,
+        expires_at: Math.floor(Date.now() / 1000) + 3600,
+        refresh_token: "e2e-refresh-token",
+        user: userFromToken(`Bearer ${token}`),
+      });
+    }
     const [kind, id, email] = String(body.token_hash ?? "").split(":");
     const types = ["email", "signup", "recovery", "invite", "magiclink", "email_change"];
     if (kind !== "valid" || !id || !email || !types.includes(body.type)) {
@@ -291,14 +348,35 @@ const server = createServer(async (request, response) => {
     return send(200, {});
   }
 
-  // Password reset email: always "sent".
+  // Password reset email. Like Supabase, the answer is the same for every address: a registered
+  // one gets an email whose link is /auth/confirm?token_hash=…&type=recovery on the app's origin
+  // (the one in redirect_to); an unknown one gets nothing. Addresses starting "limited" hit
+  // Supabase's per-address email limit.
   if (path === "/auth/v1/recover" && request.method === "POST") {
     const body = await readJson(request);
-    captchaTokens.set(
-      `recover:${body.email ?? ""}`,
-      body.gotrue_meta_security?.captcha_token ?? "",
-    );
-    if (String(body.email ?? "").startsWith("captcha-bad")) return captchaFailed(send);
+    const email = String(body.email ?? "");
+    captchaTokens.set(`recover:${email}`, body.gotrue_meta_security?.captcha_token ?? "");
+    if (email.startsWith("captcha-bad")) return captchaFailed(send);
+    if (email.startsWith("limited")) {
+      return send(429, {
+        code: 429,
+        error_code: "over_email_send_rate_limit",
+        msg: "email rate limit exceeded",
+      });
+    }
+    if (passwordOf(email) !== null) {
+      const token = `recovery:${randomUUID()}`;
+      recoveryTokens.set(token, { email, used: false });
+      const origin = new URL(url.searchParams.get("redirect_to") ?? "http://localhost:3100").origin;
+      const link = `${origin}/auth/confirm?token_hash=${encodeURIComponent(token)}&type=recovery`;
+      emailsSent.push({
+        from: "Supabase Auth <noreply@mail.app.supabase.io>",
+        to: [email],
+        subject: "Reset your password",
+        html: `<a href="${link}">Reset your password</a>`,
+        text: `Reset your password: ${link}`,
+      });
+    }
     return send(200, {});
   }
   if (path === "/auth/v1/logout") return send(204);

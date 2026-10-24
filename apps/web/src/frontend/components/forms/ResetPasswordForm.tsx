@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { useForm, type FieldPath } from "react-hook-form";
 import { Button } from "@/frontend/components/ui/Button";
 import { FormField, controlClass } from "@/frontend/components/ui/FormField";
@@ -17,7 +17,7 @@ type ResetPasswordFormProps = {
 
 /** New password and confirmation, for a member signed in by a reset link. */
 export function ResetPasswordForm({ content, action }: ResetPasswordFormProps) {
-  const [expired, setExpired] = useState(false);
+  const router = useRouter();
   const {
     register,
     handleSubmit,
@@ -32,7 +32,7 @@ export function ResetPasswordForm({ content, action }: ResetPasswordFormProps) {
     const result = await action(values).catch(() => null);
     if (!result || result.ok) return;
     if (result.code === "session_expired") {
-      setExpired(true);
+      router.replace("/forgot-password?error=expired");
       return;
     }
     for (const [field, messages] of Object.entries(result.fieldErrors ?? {})) {
@@ -43,18 +43,6 @@ export function ResetPasswordForm({ content, action }: ResetPasswordFormProps) {
     }
     setError("root", { message: result.message || content.errorMessage });
   });
-
-  if (expired) {
-    return (
-      <div role="status" className="flex flex-col gap-3">
-        <p className="text-h5">{content.expired.title}</p>
-        <p className="text-body">{content.expired.body}</p>
-        <Button href={content.expired.action.href} className="w-full md:w-fit">
-          {content.expired.action.label}
-        </Button>
-      </div>
-    );
-  }
 
   return (
     <form noValidate onSubmit={onSubmit} className="flex flex-col gap-6">

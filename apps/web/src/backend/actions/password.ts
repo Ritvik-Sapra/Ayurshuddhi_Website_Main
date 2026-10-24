@@ -41,15 +41,21 @@ export async function forgotPasswordAction(input: unknown): Promise<FormResult> 
 
   const supabase = await createSupabaseServerClient();
   const redirectTo = `${await requestOrigin()}/auth/callback?next=${encodeURIComponent(RESET_PASSWORD_PATH)}`;
-  const { error } = await supabase.auth.resetPasswordForEmail(parsed.data.email, {
-    redirectTo,
-    // Single-use: Supabase checks it itself once its CAPTCHA protection is on, and ignores it before.
-    captchaToken: parsed.data.turnstileToken,
-  });
-  // Only a failed bot check is reported (it says nothing about the address); every other outcome
-  // is deliberately ignored (see above). Nothing about the address is logged.
-  if (error && isCaptchaError(error)) {
-    return { ok: false, code: "turnstile_failed", message: BOT_CHECK_FAILED_MESSAGE };
+  try {
+    const { error } = await supabase.auth.resetPasswordForEmail(parsed.data.email, {
+      redirectTo,
+      // Single-use: Supabase checks it itself once its CAPTCHA protection is on, and ignores it before.
+      captchaToken: parsed.data.turnstileToken,
+    });
+    // Only a failed bot check is reported (it says nothing about the address). Every other error,
+    // including "no such user" and Supabase's per-address email limit, gets the same answer as
+    // success. Only its code is logged (never the address), so a broken email setup is visible.
+    if (error && isCaptchaError(error)) {
+      return { ok: false, code: "turnstile_failed", message: BOT_CHECK_FAILED_MESSAGE };
+    }
+    if (error) console.error("[forgot-password] Supabase error:", error.code ?? error.status);
+  } catch {
+    console.error("[forgot-password] request failed");
   }
   return { ok: true };
 }

@@ -14,8 +14,10 @@ export const metadata: Metadata = {
 };
 
 /** Forgot password: same glass card as log in. */
-export default async function ForgotPasswordPage() {
+export default async function ForgotPasswordPage({ searchParams }: PageProps<"/forgot-password">) {
   const page = await getForgotPasswordPage();
+  // /auth/confirm and /reset-password send a dead reset link here.
+  const expired = (await searchParams).error === "expired";
   return (
     <AccountShell className="items-center px-6 py-16 lg:py-40">
       <GlassCard
@@ -27,6 +29,12 @@ export default async function ForgotPasswordPage() {
         <h1 id="forgot-heading" className="text-h4 lg:text-h2">
           {page.title}
         </h1>
+        {expired ? (
+          <div role="alert" className="flex flex-col gap-1 rounded-sm bg-glass-strong p-4">
+            <p className="text-body font-semibold">{page.expired.title}</p>
+            <p className="text-small">{page.expired.body}</p>
+          </div>
+        ) : null}
         <p className="text-body">{page.intro}</p>
         <ForgotPasswordForm content={page} action={forgotPasswordAction} />
         <p className="text-small">{page.googleNote}</p>

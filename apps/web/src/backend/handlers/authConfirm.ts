@@ -7,6 +7,9 @@ import { sendWelcomeEmailOnce } from "@/backend/services/welcomeEmail";
 import { createSupabaseServerClient } from "@/backend/supabase/server";
 import { RESET_PASSWORD_PATH, safeNextPath } from "@ayurshuddhi/shared/safeNextPath";
 
+/** Where an expired or already-used password-reset link lands (the page shows the expired notice). */
+const FORGOT_PASSWORD_EXPIRED_PATH = "/forgot-password?error=expired";
+
 /** The only `type` values accepted from a confirmation link. */
 const EMAIL_OTP_TYPES: readonly EmailOtpType[] = [
   "email",
@@ -48,15 +51,23 @@ async function needsCompleteProfile(next: string): Promise<boolean> {
  * goes to `next` (a same-site path; /profile by default, like /auth/callback), or first to the
  * complete-profile step if consent is still missing. Confirming a new email sign-up records the
  * agreement made on the sign-up form, so those members go straight in, and also sends a welcome
- * email after the redirect so it cannot slow or break it. Any problem sends the member to the
- * log-in page, which offers to send a new link. The token is never logged.
+ * email after the redirect so it cannot slow or break it. A recovery link (type=recovery) lands on
+ * /reset-password unless `next` says otherwise. Any problem sends the member to the log-in page,
+ * which offers a new sign-up link, or for a recovery link to /forgot-password, which offers a new
+ * reset link. The token is never logged.
  */
 export async function handleAuthConfirm(request: Request): Promise<NextResponse> {
   const { searchParams, origin } = new URL(request.url);
-  const failure = NextResponse.redirect(new URL("/login?error=confirmation_failed", origin));
+  const type = searchParams.get("type");
+  // A dead password-reset link asks for a new reset link; any other dead link, a new sign-up one.
+  const failure = NextResponse.redirect(
+    new URL(
+      type === "recovery" ? FORGOT_PASSWORD_EXPIRED_PATH : "/login?error=confirmation_failed",
+      origin,
+    ),
+  );
 
   const tokenHash = searchParams.get("token_hash");
-  const type = searchParams.get("type");
   if (!tokenHash || !isEmailOtpType(type)) return failure;
 
   const supabase = await createSupabaseServerClient();
