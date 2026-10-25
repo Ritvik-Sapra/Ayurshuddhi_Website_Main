@@ -6,7 +6,7 @@ import {
   verifyChallengeAction,
 } from "@/backend/actions/mfa";
 import { signOutAction } from "@/backend/actions/auth";
-import { getAdminState } from "@/backend/auth/requireAdmin";
+import { getAdminSession, hasAal2 } from "@/backend/auth/requireAdmin";
 import { createSupabaseServerClient } from "@/backend/supabase/server";
 import { MfaChallengeForm, MfaEnrollForm } from "@/frontend/components/forms/MfaForms";
 import { CenteredCard } from "@/frontend/components/layout/CenteredCard";
@@ -18,7 +18,7 @@ export const metadata: Metadata = { title: mfaPage.title };
 
 /**
  * The second sign-in step, outside the admin layout (which would send an aal1 session straight
- * back here). Signed out → /login; signed in but not an admin → 404; already aal2 → on to `next`.
+ * back here when two-factor is required). Signed out → /login; signed in but not an admin → 404; already aal2 → on to `next`.
  * With a verified authenticator only the code is asked; without one, enrollment is offered.
  */
 export default async function MfaPage({
@@ -29,10 +29,12 @@ export default async function MfaPage({
   const raw = (await searchParams).next;
   const next = safeAdminNext(typeof raw === "string" ? raw : "/");
 
-  const state = await getAdminState();
-  if (state.status === "signed_out") redirect("/login");
-  if (state.status === "forbidden") notFound();
-  if (state.status === "ok") redirect(next);
+  // The real assurance level, not the gate: with two-factor switched off an admin is let in at
+  // aal1, but may still enroll here (and a session that already has a code has nothing to do).
+  const session = await getAdminSession();
+  if (session.status === "signed_out") redirect("/login");
+  if (session.status === "forbidden") notFound();
+  if (await hasAal2(session.admin.id)) redirect(next);
 
   const supabase = await createSupabaseServerClient();
   const { data } = await supabase.auth.mfa.listFactors();

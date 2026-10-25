@@ -1,5 +1,7 @@
 import { signOutAction } from "@/backend/actions/auth";
 import { requireAdmin } from "@/backend/auth/requireAdmin";
+import { isMfaRequired } from "@/backend/env";
+import { MfaOffBanner } from "@/frontend/components/layout/MfaOffBanner";
 import { AppHeader } from "@/frontend/components/layout/AppHeader";
 import { BottomNav } from "@/frontend/components/layout/BottomNav";
 import { TabNav } from "@/frontend/components/layout/TabNav";
@@ -12,6 +14,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const admin = await requireAdmin();
   return (
     <>
+      {isMfaRequired() ? null : <MfaOffBanner />}
       <AppHeader email={admin.email} signOutAction={signOutAction} />
       <TabNav />
       <BottomNav />

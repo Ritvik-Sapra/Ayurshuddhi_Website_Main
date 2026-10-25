@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { requireAdmin } from "@/backend/auth/requireAdmin";
+import { isMfaRequired } from "@/backend/env";
+import { MfaOffBanner } from "@/frontend/components/layout/MfaOffBanner";
 import { getTodaysVisits } from "@/backend/queries/overview";
 import { DaySheet } from "@/frontend/components/sections/bookings/DaySheet";
 import { daySheet } from "@/frontend/content/bookings";
@@ -10,5 +12,10 @@ export const metadata: Metadata = { title: daySheet.title };
 export default async function DaySheetPage() {
   await requireAdmin();
   const visits = await getTodaysVisits();
-  return <DaySheet now={new Date()} visits={visits} />;
+  return (
+    <>
+      {isMfaRequired() ? null : <MfaOffBanner />}
+      <DaySheet now={new Date()} visits={visits} />
+    </>
+  );
 }
