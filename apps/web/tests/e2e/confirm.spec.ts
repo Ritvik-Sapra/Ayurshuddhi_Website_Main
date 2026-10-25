@@ -268,7 +268,8 @@ test.describe("email sign-up confirmation", () => {
     await page.getByLabel("Full Name").fill("Test Person");
     await page.getByLabel("Phone").fill("+91 98765 43210");
     await page.getByLabel("Email").fill(email);
-    await page.getByLabel("Password").fill("a-strong-password");
+    await page.getByLabel("Password", { exact: true }).fill("a-strong-password1");
+    await page.getByLabel("Confirm password").fill("a-strong-password1");
     await beforeSubmit?.();
     await page.getByRole("button", { name: "Create Account" }).click();
   }

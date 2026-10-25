@@ -2,7 +2,7 @@ import "server-only";
 import { z } from "zod";
 
 /**
- * The only file that reads process.env. The first four keys are required: parsing happens when the
+ * The only file that reads process.env. The first five keys are required: parsing happens when the
  * module is first imported, so `next build` fails when one is missing.
  */
 const envSchema = z.object({
@@ -11,6 +11,13 @@ const envSchema = z.object({
   NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().min(1),
   /** Cloudflare Turnstile site key (public by design): the bot check on the sign-in form. */
   NEXT_PUBLIC_TURNSTILE_SITE_KEY: z.string().min(1),
+  /** Cloudflare Turnstile secret (server-only): the sign-in action verifies the token with Cloudflare. */
+  TURNSTILE_SECRET_KEY: z.string().min(1),
+  /**
+   * True once CAPTCHA protection is switched on in the Supabase dashboard (Auth > Attack
+   * Protection). Supabase then checks the token itself, so this server must not use it up first.
+   */
+  SUPABASE_CAPTCHA: z.boolean(),
   // Website visitor numbers (Vercel Web Analytics). Optional on purpose: without them the
   // Analytics tab shows a "not connected" notice and everything else keeps working.
   VERCEL_API_TOKEN: z.string().min(1).optional(),
@@ -27,6 +34,8 @@ const parsed = envSchema.safeParse({
   NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL || undefined,
   NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || undefined,
   NEXT_PUBLIC_TURNSTILE_SITE_KEY: process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || undefined,
+  TURNSTILE_SECRET_KEY: process.env.TURNSTILE_SECRET_KEY || undefined,
+  SUPABASE_CAPTCHA: process.env.SUPABASE_CAPTCHA === "1",
   VERCEL_API_TOKEN: process.env.VERCEL_API_TOKEN || undefined,
   VERCEL_PROJECT_ID: process.env.VERCEL_PROJECT_ID || undefined,
   VERCEL_TEAM_ID: process.env.VERCEL_TEAM_ID || undefined,

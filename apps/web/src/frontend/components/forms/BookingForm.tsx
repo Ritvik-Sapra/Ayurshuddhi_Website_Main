@@ -12,6 +12,7 @@ import {
   type TurnstileFieldHandle,
 } from "@/frontend/components/forms/TurnstileField";
 import { Button } from "@/frontend/components/ui/Button";
+import { CountedTextarea } from "@/frontend/components/ui/CountedTextarea";
 import { FormField, controlClass, textLinkClass } from "@/frontend/components/ui/FormField";
 import { SelectControl } from "@/frontend/components/ui/SelectControl";
 import type { BookPageContent } from "@/frontend/content/book";
@@ -19,13 +20,13 @@ import { cn } from "@/frontend/lib/cn";
 import { completeProfileHref } from "@/frontend/lib/completeProfileHref";
 import { formatClinicDayChip, formatClinicTime, isIsoDate } from "@ayurshuddhi/shared/dates";
 import {
-  NOTES_MAX,
   SLOT_TAKEN,
   bookingFieldsSchema,
   type BookingConfirmation,
   type BookingFields,
   type BookingFormValues,
 } from "@ayurshuddhi/shared/schemas/bookingRequest";
+import { LIMITS } from "@ayurshuddhi/shared/schemas/limits";
 import type { FormResult } from "@ayurshuddhi/shared/schemas/result";
 
 /** Give up on a request that hasn't answered after this long, so the form never hangs. */
@@ -146,7 +147,7 @@ export function BookingForm({
   const date = useWatch({ control, name: "date" });
   const startsAt = useWatch({ control, name: "startsAt" });
   const token = useWatch({ control, name: "turnstileToken" });
-  const notesLength = (useWatch({ control, name: "notes" }) ?? "").length;
+  const notes = useWatch({ control, name: "notes" }) ?? "";
   const service = services.find((option) => option.slug === serviceSlug);
 
   const catalog = service
@@ -450,25 +451,20 @@ export function BookingForm({
         optional
         error={errors.notes?.message}
       >
-        <textarea
+        <CountedTextarea
+          {...register("notes")}
           id="book-notes"
+          max={LIMITS.NOTES}
+          value={notes}
           rows={3}
-          maxLength={NOTES_MAX}
           placeholder={fields.notes.placeholder}
           aria-invalid={errors.notes ? true : undefined}
-          aria-describedby={cn(
-            "book-notes-note book-notes-count",
-            errors.notes && "book-notes-error",
-          )}
+          aria-describedby={cn("book-notes-note", errors.notes && "book-notes-error")}
           className={cn(controlClass, "min-h-24 resize-y")}
-          {...register("notes")}
         />
-        <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 text-small text-cream/85">
-          <p id="book-notes-note">{fields.notes.note}</p>
-          <p id="book-notes-count" aria-live="polite">
-            {notesLength}/{NOTES_MAX}
-          </p>
-        </div>
+        <p id="book-notes-note" className="text-small text-cream/85">
+          {fields.notes.note}
+        </p>
       </FormField>
 
       <CheckboxField id="book-consent" error={errors.consent?.message} {...register("consent")}>

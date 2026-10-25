@@ -1,7 +1,7 @@
 import "server-only";
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/backend/supabase/server";
-import { safeNextPath } from "@ayurshuddhi/shared/safeNextPath";
+import { safeAdminNext } from "@/backend/auth/safeNext";
 
 /**
  * GET /auth/callback: swaps the OAuth `code` for a session cookie, then goes to `next` (a safe
@@ -18,7 +18,7 @@ export async function handleAuthCallback(request: Request): Promise<NextResponse
   const { error } = await supabase.auth.exchangeCodeForSession(code);
   if (error) return failure;
 
-  const target = new URL(safeNextPath(searchParams.get("next") ?? "/"), origin);
+  const target = new URL(safeAdminNext(searchParams.get("next") ?? "/"), origin);
   // Belt and braces: never leave this origin, whatever the path parsed to.
   return NextResponse.redirect(target.origin === origin ? target : new URL("/", origin));
 }

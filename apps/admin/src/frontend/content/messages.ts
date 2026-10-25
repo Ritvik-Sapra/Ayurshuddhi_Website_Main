@@ -19,4 +19,7 @@ export const messageDetail = {
   whatsapp: "WhatsApp",
   call: "Call",
   messageHeading: "Message",
+  handled: "Handled",
+  markHandled: "Mark as handled",
+  saving: "Saving…",
 };

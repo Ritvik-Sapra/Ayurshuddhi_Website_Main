@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
+import { updateBookingStatusAction } from "@/backend/actions/bookings";
 import { requireAdmin } from "@/backend/auth/requireAdmin";
 import { getBooking } from "@/backend/queries/bookings";
+import { BookingActions } from "@/frontend/components/sections/bookings/BookingActions";
 import { BookingDetail } from "@/frontend/components/sections/bookings/BookingDetail";
 import { PageHeader } from "@/frontend/components/ui/PageHeader";
 import { bookingDetail } from "@/frontend/content/bookings";
@@ -28,6 +30,13 @@ export default async function BookingPage({ params }: { params: Promise<{ id: st
         intro={`${bookingDetail.referenceLabel} ${booking.reference}`}
       />
       <BookingDetail booking={booking} now={new Date()} />
+      {booking.status === "confirmed" ? (
+        <BookingActions
+          bookingId={booking.id}
+          reference={booking.reference}
+          action={updateBookingStatusAction}
+        />
+      ) : null}
     </>
   );
 }

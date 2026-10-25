@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { resendConfirmationAction } from "@/backend/actions/confirmation";
 import { ResendConfirmation } from "@/frontend/components/forms/ResendConfirmation";
 import { AuthSwitch } from "@/frontend/components/forms/AuthSwitch";
+import { signInAction } from "@/backend/actions/auth";
 import { SignInForm } from "@/frontend/components/forms/SignInForm";
 import { AccountShell } from "@/frontend/components/layout/AccountShell";
 import { GlassCard } from "@/frontend/components/ui/GlassCard";
@@ -38,7 +39,12 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
             action={resendConfirmationAction}
           />
         ) : null}
-        <SignInForm copy={page.form} next={safeNext} authFailed={error === "auth"} />
+        <SignInForm
+          copy={page.form}
+          next={safeNext}
+          authFailed={error === "auth"}
+          action={signInAction}
+        />
         <AuthSwitch
           prompt={page.switchPrompt.prompt}
           href={page.switchPrompt.href}

@@ -6,6 +6,7 @@ import { useRef } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { Button } from "@/frontend/components/ui/Button";
 import { FormField, controlClass } from "@/frontend/components/ui/FormField";
+import { CountedTextarea } from "@/frontend/components/ui/CountedTextarea";
 import { SelectControl } from "@/frontend/components/ui/SelectControl";
 import { cn } from "@/frontend/lib/cn";
 import {
@@ -18,6 +19,7 @@ import { completeProfileHref } from "@/frontend/lib/completeProfileHref";
 import { useMemberGate } from "@/frontend/lib/useMemberGate";
 import { CONTACT_SUBJECTS } from "@ayurshuddhi/shared/constants";
 import { contactSchema, type ContactInput } from "@ayurshuddhi/shared/schemas/contact";
+import { LIMITS } from "@ayurshuddhi/shared/schemas/limits";
 
 /** Contact form. Same styling and submit flow as the booking form; posts to /api/contact. */
 export function ContactForm({ className }: { className?: string }) {
@@ -43,6 +45,7 @@ export function ContactForm({ className }: { className?: string }) {
   });
   const turnstile = useRef<TurnstileFieldHandle>(null);
   const token = useWatch({ control, name: "turnstileToken" });
+  const message = useWatch({ control, name: "message" }) ?? "";
 
   const router = useRouter();
   const gate = useMemberGate();
@@ -100,6 +103,7 @@ export function ContactForm({ className }: { className?: string }) {
             <input
               id="contact-name"
               type="text"
+              maxLength={LIMITS.NAME}
               autoComplete="name"
               placeholder="Your full name"
               aria-invalid={errors.fullName ? true : undefined}
@@ -113,6 +117,7 @@ export function ContactForm({ className }: { className?: string }) {
             <input
               id="contact-email"
               type="email"
+              maxLength={LIMITS.EMAIL}
               autoComplete="email"
               placeholder="you@example.com"
               aria-invalid={errors.email ? true : undefined}
@@ -126,6 +131,7 @@ export function ContactForm({ className }: { className?: string }) {
             <input
               id="contact-phone"
               type="tel"
+              maxLength={LIMITS.PHONE}
               autoComplete="tel"
               placeholder="+91 98765 43210"
               aria-invalid={errors.phone ? true : undefined}
@@ -156,14 +162,16 @@ export function ContactForm({ className }: { className?: string }) {
             error={errors.message?.message}
             className="lg:col-span-2"
           >
-            <textarea
+            <CountedTextarea
+              {...register("message")}
               id="contact-message"
+              max={LIMITS.CONTACT_MESSAGE}
+              value={message}
               rows={5}
               placeholder="How can we help?"
               aria-invalid={errors.message ? true : undefined}
               aria-describedby={errors.message ? "contact-message-error" : undefined}
               className={cn(controlClass, "min-h-32 resize-y")}
-              {...register("message")}
             />
           </FormField>
         </div>

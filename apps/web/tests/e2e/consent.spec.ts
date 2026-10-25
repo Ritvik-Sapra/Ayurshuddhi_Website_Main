@@ -29,7 +29,8 @@ async function fillSignUp(page: Page, email: string) {
   await page.getByLabel("Full Name").fill("Test Person");
   await page.getByLabel("Phone").fill(SIGNUP_PHONE);
   await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill("a-strong-password");
+  await page.getByLabel("Password", { exact: true }).fill("a-strong-password1");
+  await page.getByLabel("Confirm password").fill("a-strong-password1");
 }
 
 test.describe("consent rules", () => {
@@ -48,7 +49,7 @@ test.describe("consent rules", () => {
     const account = {
       ...profile,
       email: "a@example.com",
-      password: "a-strong-password",
+      password: "a-strong-password1",
       turnstileToken: TURNSTILE_TOKEN,
     };
     expect(signUpSchema.safeParse(account).success).toBe(true);
@@ -56,10 +57,10 @@ test.describe("consent rules", () => {
   });
 
   test("passwords are 10 to 72 characters", () => {
-    expect(passwordSchema.safeParse("a".repeat(9)).success).toBe(false);
-    expect(passwordSchema.safeParse("a".repeat(10)).success).toBe(true);
-    expect(passwordSchema.safeParse("a".repeat(72)).success).toBe(true);
-    expect(passwordSchema.safeParse("a".repeat(73)).success).toBe(false);
+    expect(passwordSchema.safeParse(`${"a".repeat(8)}1`).success).toBe(false);
+    expect(passwordSchema.safeParse(`${"a".repeat(9)}1`).success).toBe(true);
+    expect(passwordSchema.safeParse(`${"a".repeat(71)}1`).success).toBe(true);
+    expect(passwordSchema.safeParse(`${"a".repeat(72)}1`).success).toBe(false);
   });
 });
 
@@ -184,7 +185,7 @@ test.describe("email sign-up", () => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         email,
-        password: "a-strong-password",
+        password: "a-strong-password1",
         data: {
           full_name: "Test Person",
           phone: SIGNUP_PHONE,

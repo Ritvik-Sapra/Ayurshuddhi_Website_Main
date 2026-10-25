@@ -302,3 +302,57 @@ export function YouTubeIcon(props: IconProps) {
     </SocialIcon>
   );
 }
+
+const eyeIcon = {
+  viewBox: "0 0 24 24",
+  width: 24,
+  height: 24,
+  fill: "none",
+  "aria-hidden": true,
+} as const;
+const eyeStroke = {
+  className: "stroke-current",
+  strokeWidth: 1.6,
+  strokeLinecap: "round",
+  strokeLinejoin: "round",
+} as const;
+
+/** Show-password toggle, password hidden: an open eye. */
+export function EyeIcon({ className, ...props }: IconProps) {
+  return (
+    <svg {...eyeIcon} className={cn("shrink-0", className)} {...props}>
+      <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" {...eyeStroke} />
+      <circle cx={12} cy={12} r={3} {...eyeStroke} />
+    </svg>
+  );
+}
+
+/** Show-password toggle, password shown: an eye with a slash. */
+export function EyeOffIcon({ className, ...props }: IconProps) {
+  return (
+    <svg {...eyeIcon} className={cn("shrink-0", className)} {...props}>
+      <path
+        d="M9.9 5.2A9.6 9.6 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.1 6.6C3.7 8.3 2 12 2 12s3.6 7 10 7c1.7 0 3.2-.5 4.5-1.2"
+        {...eyeStroke}
+      />
+      <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2M3 3l18 18" {...eyeStroke} />
+    </svg>
+  );
+}
+
+/** An empty ring: a checklist item not met yet (the met one is CheckCircleIcon). */
+export function CircleIcon({ className, ...props }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      width={20}
+      height={20}
+      fill="none"
+      aria-hidden="true"
+      className={cn("shrink-0", className)}
+      {...props}
+    >
+      <circle cx={10} cy={10} r={9.25} className="stroke-cream/50" strokeWidth={1.2} />
+    </svg>
+  );
+}

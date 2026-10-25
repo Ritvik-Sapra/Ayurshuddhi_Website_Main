@@ -25,7 +25,8 @@ export const forgotPasswordPage = {
 export const resetPasswordPage = {
   eyebrow: "User Portal",
   title: "Choose a new password",
-  intro: "Your new password must be 10 to 72 characters.",
+  intro:
+    "Use 10 to 72 characters with at least one letter and one number. Symbols are welcome but not required.",
   passwordLabel: "New password",
   confirmLabel: "Confirm new password",
   submit: "Save new password",
@@ -35,3 +36,12 @@ export const resetPasswordPage = {
 
 export type ForgotPasswordPageContent = typeof forgotPasswordPage;
 export type ResetPasswordPageContent = typeof resetPasswordPage;
+
+/** The shared password field (show/hide toggle, rule checklist, match check). */
+export const passwordFieldCopy = {
+  show: "Show password",
+  checklistLabel: "Password requirements",
+  matchLabel: "Passwords match",
+  met: "Met: ",
+  notMet: "Not met: ",
+};

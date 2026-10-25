@@ -14,8 +14,8 @@ import {
 import { Button } from "@/frontend/components/ui/Button";
 import { FormField, controlClass, textLinkClass } from "@/frontend/components/ui/FormField";
 import type { SignInFormCopy } from "@/frontend/content/signin";
-import { createSupabaseBrowserClient } from "@/frontend/lib/supabaseBrowser";
 import { BOT_CHECK_FAILED_MESSAGE } from "@ayurshuddhi/shared/constants";
+import type { FormResult } from "@ayurshuddhi/shared/schemas/result";
 import { signInSchema, type SignInInput } from "@ayurshuddhi/shared/schemas/signin";
 
 type SignInFormProps = {
@@ -24,10 +24,12 @@ type SignInFormProps = {
   next: string;
   /** True when the page was reached from a failed OAuth callback (/login?error=auth). */
   authFailed?: boolean;
+  /** Server Action (signInAction): verifies the bot check and signs the member in. */
+  action: (input: unknown) => Promise<FormResult>;
 };
 
 /** Sign-in form (Figma: Sign In frames): Google, or email and password through Supabase Auth. */
-export function SignInForm({ copy, next, authFailed = false }: SignInFormProps) {
+export function SignInForm({ copy, next, authFailed = false, action }: SignInFormProps) {
   const router = useRouter();
   const {
     register,
@@ -47,20 +49,14 @@ export function SignInForm({ copy, next, authFailed = false }: SignInFormProps) 
     handleSubmit(async ({ email, password, turnstileToken }) => {
       // The token is spent by this request: get a new one now, so a retry has one.
       turnstile.current?.reset();
-      const { error } = await createSupabaseBrowserClient().auth.signInWithPassword({
-        email,
-        password,
-        // Supabase checks it once its CAPTCHA protection is on, and ignores it before.
-        options: { captchaToken: turnstileToken },
-      });
-      if (error) {
-        if (error.code === "captcha_failed") {
+      const result = await action({ email, password, turnstileToken });
+      if (!result.ok) {
+        if (result.code === "turnstile_failed") {
           setError("root", { type: "captcha", message: BOT_CHECK_FAILED_MESSAGE });
           return;
         }
-        // Credential failures are 400s; anything else (network, rate limit) gets the generic text.
         setError("root", {
-          type: error.status === 400 ? "credentials" : "other",
+          type: result.code === "invalid_credentials" ? "credentials" : "other",
           message: copy.authErrorMessage,
         });
         return;

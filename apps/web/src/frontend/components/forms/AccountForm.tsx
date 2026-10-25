@@ -10,10 +10,12 @@ import {
 } from "@/frontend/components/forms/TurnstileField";
 import { Button } from "@/frontend/components/ui/Button";
 import { FormField, controlClass } from "@/frontend/components/ui/FormField";
+import { PasswordField } from "@/frontend/components/ui/PasswordField";
 import type { SignUpPageContent } from "@/frontend/content/signup";
 import { completeProfileSchema } from "@ayurshuddhi/shared/schemas/completeProfile";
 import type { FormResult } from "@ayurshuddhi/shared/schemas/result";
-import { signUpSchema, type SignUpFormValues } from "@ayurshuddhi/shared/schemas/signup";
+import { PASSWORD_RULES } from "@ayurshuddhi/shared/schemas/password";
+import { signUpFormSchema, type SignUpFormValues } from "@ayurshuddhi/shared/schemas/signup";
 
 type Mode =
   /** Email sign-up: credentials and profile details; the server action calls signUp. */
@@ -39,6 +41,7 @@ const FIELDS: readonly FieldPath<AccountFormValues>[] = [
   "phone",
   "email",
   "password",
+  "confirmPassword",
   "consent",
 ];
 
@@ -64,13 +67,14 @@ export function AccountForm(props: AccountFormProps) {
     // The complete-profile schema types the checkbox as `true` (the only valid answer); the form
     // holds a boolean that starts false, hence the cast.
     resolver: (signup
-      ? zodResolver(signUpSchema)
+      ? zodResolver(signUpFormSchema)
       : zodResolver(completeProfileSchema)) as unknown as Resolver<AccountFormValues>,
     defaultValues: {
       fullName: signup ? "" : props.defaults.fullName,
       phone: signup ? "" : props.defaults.phone,
       email: signup ? "" : props.defaults.email,
       password: "",
+      confirmPassword: "",
       website: "",
       turnstileToken: "",
       // Never pre-ticked, and never taken from the URL. Email sign-up has no checkbox.
@@ -80,6 +84,11 @@ export function AccountForm(props: AccountFormProps) {
 
   const turnstile = useRef<TurnstileFieldHandle>(null);
   const token = useWatch({ control, name: "turnstileToken" });
+  const password = useWatch({ control, name: "password" }) ?? "";
+  const confirmPassword = useWatch({ control, name: "confirmPassword" }) ?? "";
+  // The server checks every rule again; this only keeps the button off until the form can pass.
+  const passwordReady =
+    PASSWORD_RULES.every((rule) => rule.test(password)) && password === confirmPassword;
 
   const onSubmit = (event: BaseSyntheticEvent) =>
     handleSubmit(async (values) => {
@@ -148,22 +157,24 @@ export function AccountForm(props: AccountFormProps) {
               {...register("email")}
             />
           </FormField>
-          <FormField
+          <PasswordField
+            id={id("password")}
             label={fields.password.label}
-            htmlFor={id("password")}
+            value={password}
             error={errors.password?.message}
-          >
-            <input
-              id={id("password")}
-              type="password"
-              autoComplete="new-password"
-              placeholder={fields.password.placeholder}
-              aria-invalid={errors.password ? true : undefined}
-              aria-describedby={errors.password ? `${id("password")}-error` : undefined}
-              className={controlClass}
-              {...register("password")}
-            />
-          </FormField>
+            placeholder={fields.password.placeholder}
+            checklist
+            {...register("password")}
+          />
+          <PasswordField
+            id={id("confirm-password")}
+            label={fields.confirmPassword.label}
+            value={confirmPassword}
+            error={errors.confirmPassword?.message}
+            placeholder={fields.confirmPassword.placeholder}
+            matches={password}
+            {...register("confirmPassword")}
+          />
         </>
       ) : (
         <FormField label={fields.email.label} htmlFor={id("email")}>
@@ -214,7 +225,7 @@ export function AccountForm(props: AccountFormProps) {
 
       <Button
         type="submit"
-        disabled={isSubmitting || (signup && !token)}
+        disabled={isSubmitting || (signup && (!token || !passwordReady))}
         aria-busy={isSubmitting}
         className="w-full md:w-fit"
       >

@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
+import { markMessageHandledAction } from "@/backend/actions/bookings";
 import { requireAdmin } from "@/backend/auth/requireAdmin";
 import { getMessage } from "@/backend/queries/messages";
+import { MessageActions } from "@/frontend/components/sections/messages/MessageActions";
 import { MessageDetail } from "@/frontend/components/sections/messages/MessageDetail";
 import { PageHeader } from "@/frontend/components/ui/PageHeader";
 import { messageDetail, messagesPage } from "@/frontend/content/messages";
@@ -24,6 +26,11 @@ export default async function MessagePage({ params }: { params: Promise<{ id: st
       </Link>
       <PageHeader title={message.subject ?? messagesPage.noSubject} intro={message.name} />
       <MessageDetail message={message} now={new Date()} />
+      <MessageActions
+        messageId={message.id}
+        handled={message.handled}
+        action={markMessageHandledAction}
+      />
     </>
   );
 }

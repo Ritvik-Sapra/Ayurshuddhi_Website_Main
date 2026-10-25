@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { consentField } from "./consent";
+import { LIMITS } from "./limits";
 import { indianMobileSchema } from "./phone";
 import { personName } from "./safeText";
 
@@ -8,7 +9,7 @@ import { personName } from "./safeText";
  * the current Terms & Conditions and Privacy Policy. Finishing a Google sign-up asks for all three.
  */
 export const completeProfileSchema = z.object({
-  fullName: personName(100),
+  fullName: personName(LIMITS.NAME),
   /** Parsed to +91XXXXXXXXXX. */
   phone: indianMobileSchema,
   consent: consentField,

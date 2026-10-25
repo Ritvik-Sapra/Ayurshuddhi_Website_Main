@@ -5,8 +5,8 @@ import { clinicToday } from "@ayurshuddhi/shared/dates";
 import { MOCK_SUPABASE_URL } from "./support/session";
 import { FAIL_SERVER_URL, TURNSTILE_TOKEN } from "./support/turnstile";
 
-// The bot check on the five forms that send email or write to the database: booking, contact,
-// sign-up, forgot password and resend confirmation. The app server runs with Cloudflare's test
+// The bot check on the six forms that send email or write to the database: booking, contact,
+// sign-up, log-in, forgot password and resend confirmation. The app server runs with Cloudflare's test
 // keys (playwright.config.ts): the widget always passes and the secret accepts any token. A second
 // server, the same build with Cloudflare's always-fail secret, proves a failed check is refused.
 
@@ -36,7 +36,7 @@ const endpoints = [
 const BOT_ALERT = (page: Page) =>
   page.getByRole("alert").filter({ hasText: BOT_CHECK_FAILED_MESSAGE }).first();
 
-/** The three forms that call a Server Action: [name, page, how to fill and submit it]. */
+/** The forms that call a Server Action: [name, page, how to fill and submit it]. */
 const forms = [
   [
     "sign-up",
@@ -45,7 +45,8 @@ const forms = [
       await page.getByLabel("Full Name").fill("Test Person");
       await page.getByLabel("Phone").fill("+91 98765 43210");
       await page.getByLabel("Email").fill(email);
-      await page.getByLabel("Password", { exact: true }).fill("a-strong-password");
+      await page.getByLabel("Password", { exact: true }).fill("a-strong-password1");
+      await page.getByLabel("Confirm password").fill("a-strong-password1");
       await page.getByRole("button", { name: "Create Account" }).click();
     },
   ],
@@ -63,6 +64,15 @@ const forms = [
     async (page: Page, email: string) => {
       await page.getByLabel("Email").first().fill(email);
       await page.getByRole("button", { name: "Resend confirmation email" }).click();
+    },
+  ],
+  [
+    "log-in",
+    "/login",
+    async (page: Page, email: string) => {
+      await page.locator("#signin-email").fill(email);
+      await page.locator("#signin-password").fill("any-password-1");
+      await page.getByRole("button", { name: "Log In" }).click();
     },
   ],
 ] as const;

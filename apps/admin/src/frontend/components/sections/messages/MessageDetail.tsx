@@ -9,6 +9,7 @@ export type MessageDetailData = {
   phone: string | null;
   subject: string | null;
   message: string;
+  handled: boolean;
   createdAt: string;
 };
 
@@ -17,6 +18,7 @@ const { fields } = messageDetail;
 /** One contact message in full, with reply buttons. */
 export function MessageDetail({ message, now }: { message: MessageDetailData; now: Date }) {
   const phone = message.phone ? phoneLinks(message.phone) : null;
+  const reply = mailtoHref(message.email, message.subject ?? messagesPage.noSubject);
   return (
     <div className="flex flex-col gap-6">
       <section className="rounded-card border border-border p-6">
@@ -47,12 +49,11 @@ export function MessageDetail({ message, now }: { message: MessageDetailData; no
           </div>
         </dl>
         <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-          <a
-            href={mailtoHref(message.email, message.subject ?? messagesPage.noSubject)}
-            className={`${buttonClass.primary} w-full sm:w-auto`}
-          >
-            {messageDetail.replyByEmail}
-          </a>
+          {reply ? (
+            <a href={reply} className={`${buttonClass.primary} w-full sm:w-auto`}>
+              {messageDetail.replyByEmail}
+            </a>
+          ) : null}
           {phone ? (
             <>
               <a

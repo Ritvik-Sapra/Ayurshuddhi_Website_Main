@@ -1,3 +1,4 @@
+import { LIMITS } from "@ayurshuddhi/shared/schemas/limits";
 import { test, expect } from "@playwright/test";
 import { CONTACT_SUBJECTS } from "@ayurshuddhi/shared/constants";
 import { signInSchema } from "@ayurshuddhi/shared/schemas/signin";
@@ -8,7 +9,6 @@ import { contactSchema } from "@ayurshuddhi/shared/schemas/contact";
 import {
   bookingFieldsSchema,
   bookingRequestSchema,
-  NOTES_MAX,
 } from "@ayurshuddhi/shared/schemas/bookingRequest";
 import {
   availabilityDaysQuerySchema,
@@ -120,37 +120,40 @@ test.describe("signInSchema", () => {
 });
 
 test.describe("password rules", () => {
-  test("length: 10..72 chars and <=72 BYTES, never trimmed", () => {
-    expect(ok(passwordSchema, "a".repeat(9))).toBe(false);
-    expect(ok(passwordSchema, "a".repeat(10))).toBe(true);
-    expect(ok(passwordSchema, "a".repeat(72))).toBe(true);
-    expect(ok(passwordSchema, "a".repeat(73))).toBe(false);
-    expect(ok(passwordSchema, "ह".repeat(24))).toBe(true); // 72 bytes
-    expect(ok(passwordSchema, "ह".repeat(25))).toBe(false); // 75 bytes
-    expect(ok(passwordSchema, "\u{1F600}".repeat(18))).toBe(true); // 72 bytes, 36 units
-    expect(ok(passwordSchema, "\u{1F600}".repeat(19))).toBe(false);
-    expect(ok(passwordSchema, " ".repeat(10))).toBe(true); // 10 spaces is a legal password (no trim)
+  test("length: 10..72 chars and <=72 BYTES, never trimmed (letter + number required)", () => {
+    expect(ok(passwordSchema, `${"a".repeat(8)}1`)).toBe(false);
+    expect(ok(passwordSchema, `${"a".repeat(9)}1`)).toBe(true);
+    expect(ok(passwordSchema, `${"a".repeat(71)}1`)).toBe(true);
+    expect(ok(passwordSchema, `${"a".repeat(72)}1`)).toBe(false);
+    expect(ok(passwordSchema, `${"ह".repeat(23)}1`)).toBe(true); // 70 bytes
+    expect(ok(passwordSchema, `${"ह".repeat(24)}1`)).toBe(false); // 73 bytes
+    expect(ok(passwordSchema, `${"\u{1F600}".repeat(17)}a1`)).toBe(true); // 70 bytes
+    expect(ok(passwordSchema, `${"\u{1F600}".repeat(19)}a1`)).toBe(false);
+    expect(ok(passwordSchema, "  spaced out 1  ")).toBe(true); // spaces are part of the password (no trim)
   });
-  test("weak-but-legal passwords (no complexity/breach rule; Supabase decides)", () => {
-    expect(ok(passwordSchema, "aaaaaaaaaa")).toBe(true);
-    expect(ok(passwordSchema, "1234567890")).toBe(true);
+  test("a letter and a number are required; nothing else is", () => {
+    expect(ok(passwordSchema, "aaaaaaaaaa")).toBe(false);
+    expect(ok(passwordSchema, "1234567890")).toBe(false);
     expect(ok(passwordSchema, "password12")).toBe(true);
+    expect(ok(passwordSchema, "password12!")).toBe(true);
   });
   test("lone surrogate: Intl encoder replaces with 3 bytes, still bounded", () => {
-    expect(ok(passwordSchema, "\ud800".repeat(24))).toBe(true);
-    expect(ok(passwordSchema, "\ud800".repeat(25))).toBe(false);
+    expect(ok(passwordSchema, `${"\ud800".repeat(23)}a1`)).toBe(true);
+    expect(ok(passwordSchema, `${"\ud800".repeat(25)}a1`)).toBe(false);
   });
   test("NUL / control chars are accepted in a password", () => {
     expect(ok(passwordSchema, "pass\u0000word123")).toBe(true);
   });
   test("reset: mismatch and confirm required", () => {
     expect(
-      ok(resetPasswordSchema, { password: "a".repeat(10), confirmPassword: "a".repeat(10) }),
+      ok(resetPasswordSchema, { password: "a".repeat(9) + "1", confirmPassword: "a".repeat(10) }),
     ).toBe(true);
     expect(
-      ok(resetPasswordSchema, { password: "a".repeat(10), confirmPassword: "a".repeat(11) }),
+      ok(resetPasswordSchema, { password: "a".repeat(9) + "1", confirmPassword: "a".repeat(11) }),
     ).toBe(false);
-    expect(ok(resetPasswordSchema, { password: "a".repeat(10), confirmPassword: "" })).toBe(false);
+    expect(ok(resetPasswordSchema, { password: "a".repeat(9) + "1", confirmPassword: "" })).toBe(
+      false,
+    );
     expect(ok(resetPasswordSchema, { password: "a".repeat(10) })).toBe(false);
   });
   test("forgot / resend share the email + token shape", () => {
@@ -296,7 +299,7 @@ test.describe("completeProfile / profileDetails", () => {
         fullName: "Asha Rao",
         phone: "09876543210",
         email: "a@b.co",
-        password: "a".repeat(10),
+        password: "a".repeat(9) + "1",
         turnstileToken: TOKEN,
       }).phone,
     ).toBe("+919876543210");
@@ -335,7 +338,7 @@ test.describe("signUpSchema", () => {
     fullName: "Asha Rao",
     phone: "9876543210",
     email: "a@b.co",
-    password: "a".repeat(10),
+    password: "a".repeat(9) + "1",
     turnstileToken: TOKEN,
   };
   test("valid, consent not required, role/extra keys stripped", () => {
@@ -385,7 +388,7 @@ test.describe("contactSchema", () => {
       ok(signUpSchema, {
         fullName: "As",
         phone: "9876543210",
-        password: "a".repeat(10),
+        password: "a".repeat(9) + "1",
         turnstileToken: TOKEN,
         email: "a@b.co\n",
       }),
@@ -525,10 +528,12 @@ test.describe("bookingRequest", () => {
   test("notes: trimmed, 500 max after trim, empty -> undefined", () => {
     expect(bookingFieldsSchema.parse({ ...validBooking(), notes: "   " }).notes).toBeUndefined();
     expect(bookingFieldsSchema.parse({ ...validBooking(), notes: " hi " }).notes).toBe("hi");
-    expect(ok(bookingFieldsSchema, { ...validBooking(), notes: "a".repeat(NOTES_MAX) })).toBe(true);
-    expect(ok(bookingFieldsSchema, { ...validBooking(), notes: "a".repeat(NOTES_MAX + 1) })).toBe(
-      false,
+    expect(ok(bookingFieldsSchema, { ...validBooking(), notes: "a".repeat(LIMITS.NOTES) })).toBe(
+      true,
     );
+    expect(
+      ok(bookingFieldsSchema, { ...validBooking(), notes: "a".repeat(LIMITS.NOTES + 1) }),
+    ).toBe(false);
     expect(ok(bookingFieldsSchema, { ...validBooking(), notes: " ".repeat(600) + "a" })).toBe(true); // trimmed first
     expect(ok(bookingFieldsSchema, { ...validBooking(), notes: ["a"] })).toBe(false);
   });

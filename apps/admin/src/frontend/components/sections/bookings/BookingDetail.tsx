@@ -61,6 +61,7 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 export function BookingDetail({ booking, now }: { booking: BookingDetailData; now: Date }) {
   const status = bookingStatusEntry(booking.status, booking.endsAt, now);
   const payment = paymentModes[booking.paymentMode];
+  const email = booking.patientEmail ? mailtoHref(booking.patientEmail) : null;
 
   return (
     <div className="flex flex-col gap-6">
@@ -79,9 +80,13 @@ export function BookingDetail({ booking, now }: { booking: BookingDetailData; no
           </Field>
           <Field label={fields.email}>
             {booking.patientEmail ? (
-              <a href={mailtoHref(booking.patientEmail)} className="break-all underline">
-                {booking.patientEmail}
-              </a>
+              email ? (
+                <a href={email} className="break-all underline">
+                  {booking.patientEmail}
+                </a>
+              ) : (
+                <span className="break-all">{booking.patientEmail}</span>
+              )
             ) : (
               bookingDetail.none
             )}
@@ -90,11 +95,8 @@ export function BookingDetail({ booking, now }: { booking: BookingDetailData; no
         {booking.patientPhone ? (
           <ContactButtons phone={booking.patientPhone} className="mt-4" />
         ) : null}
-        {booking.patientEmail ? (
-          <a
-            href={mailtoHref(booking.patientEmail)}
-            className={`${buttonClass.secondary} mt-2 w-full sm:w-auto`}
-          >
+        {email ? (
+          <a href={email} className={`${buttonClass.secondary} mt-2 w-full sm:w-auto`}>
             {common.emailAction}
           </a>
         ) : null}

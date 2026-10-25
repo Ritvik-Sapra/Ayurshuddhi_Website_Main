@@ -1,6 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
 import { CLINIC_INBOX, TEST_SITE_URL } from "./tests/e2e/support/site";
 import {
+  ADMIN_FAIL_PORT,
+  ADMIN_PORT,
   CAPTCHA_SERVER_PORT,
   FAIL_SECRET,
   FAIL_SERVER_PORT,
@@ -9,6 +11,9 @@ import {
 } from "./tests/e2e/support/turnstile";
 
 const PORT = 3100;
+
+/** The specs for apps/admin: they run in the "admin" project only. */
+const ADMIN_SPECS = /[\\/]admin-[^\\/]+\.spec\.ts$/;
 
 /** Environment of the app server (and of the second, bot-check-always-fails one). */
 const appEnv = {
@@ -29,6 +34,16 @@ const appEnv = {
   TURNSTILE_SECRET_KEY: PASS_SECRET,
 };
 
+/** Environment of the admin app (apps/admin): the same throwaway database and Supabase mock. */
+const adminEnv = {
+  DATABASE_URL: appEnv.DATABASE_URL,
+  NEXT_PUBLIC_SUPABASE_URL: appEnv.NEXT_PUBLIC_SUPABASE_URL,
+  NEXT_PUBLIC_SUPABASE_ANON_KEY: appEnv.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+  NEXT_PUBLIC_TURNSTILE_SITE_KEY: PASS_SITE_KEY,
+  TURNSTILE_SECRET_KEY: PASS_SECRET,
+  ADMIN_URL: `http://localhost:${ADMIN_PORT}`,
+};
+
 export default defineConfig({
   testDir: "./tests/e2e",
   fullyParallel: true,
@@ -41,9 +56,21 @@ export default defineConfig({
   projects: [
     {
       name: "desktop",
+      testIgnore: ADMIN_SPECS,
       use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } },
     },
-    { name: "mobile", use: { ...devices["Pixel 7"], viewport: { width: 390, height: 844 } } },
+    {
+      name: "mobile",
+      testIgnore: ADMIN_SPECS,
+      use: { ...devices["Pixel 7"], viewport: { width: 390, height: 844 } },
+    },
+    {
+      // The admin app (apps/admin, served on :3200 by the webServers below): its access rules,
+      // the second sign-in step and the staff actions. Desktop only: it is a staff panel.
+      name: "admin",
+      testMatch: ADMIN_SPECS,
+      use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 800 } },
+    },
   ],
   // Tests run against the production build.
   // Nothing reaches the real project: Supabase Auth is a local mock and the database is a
@@ -76,6 +103,24 @@ export default defineConfig({
       env: { ...appEnv, TURNSTILE_SECRET_KEY: FAIL_SECRET },
       command: `npm run start -- -p ${FAIL_SERVER_PORT}`,
       url: `http://localhost:${FAIL_SERVER_PORT}`,
+      reuseExistingServer: !process.env.CI,
+      timeout: 60_000,
+    },
+    {
+      // The admin app: its own build, in its own directory, on the same mock and test database.
+      env: adminEnv,
+      cwd: "../admin",
+      command: `npx next build && npx next start --port ${ADMIN_PORT}`,
+      url: `http://localhost:${ADMIN_PORT}/login`,
+      reuseExistingServer: !process.env.CI,
+      timeout: 300_000,
+    },
+    {
+      // The same admin build with Cloudflare's always-fail secret: every bot check fails there.
+      env: { ...adminEnv, TURNSTILE_SECRET_KEY: FAIL_SECRET },
+      cwd: "../admin",
+      command: `npx next start --port ${ADMIN_FAIL_PORT}`,
+      url: `http://localhost:${ADMIN_FAIL_PORT}/login`,
       reuseExistingServer: !process.env.CI,
       timeout: 60_000,
     },
