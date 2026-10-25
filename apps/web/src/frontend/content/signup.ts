@@ -17,6 +17,7 @@ export const signUpPage = {
       phone: { label: "Phone", placeholder: "+91 98765 43210" },
       email: { label: "Email", placeholder: "you@example.com" },
       password: { label: "Password", placeholder: "10 to 72 characters" },
+      confirmPassword: { label: "Confirm password", placeholder: "Type it again" },
     },
     submit: "Create Account",
     submitting: "Creating account…",

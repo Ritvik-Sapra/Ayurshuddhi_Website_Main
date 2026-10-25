@@ -9,14 +9,17 @@ import { TURNSTILE_TOKEN } from "./support/turnstile";
 // Passwords are only ever handled by Supabase Auth (here: the local mock in support/). The value
 // below is a fake test password, not a credential for anything. The mock accepts it only for
 // addresses starting "login-ok".
-const PASSWORD = "a-strong-password";
+const PASSWORD = "a-strong-password1";
+
+/** A valid password of exactly `length` characters: letters, then a number. */
+const ofLength = (length: number) => `${"a".repeat(length - 1)}1`;
 
 test.describe("password rule (shared by the forms and the server actions)", () => {
   test("is 10 to 72 characters", () => {
-    expect(passwordSchema.safeParse("a".repeat(9)).success).toBe(false);
-    expect(passwordSchema.safeParse("a".repeat(10)).success).toBe(true);
-    expect(passwordSchema.safeParse("a".repeat(72)).success).toBe(true);
-    const tooLong = passwordSchema.safeParse("a".repeat(73));
+    expect(passwordSchema.safeParse(ofLength(9)).success).toBe(false);
+    expect(passwordSchema.safeParse(ofLength(10)).success).toBe(true);
+    expect(passwordSchema.safeParse(ofLength(72)).success).toBe(true);
+    const tooLong = passwordSchema.safeParse(ofLength(73));
     expect(tooLong.success).toBe(false);
     // One clear message, not two.
     expect(tooLong.error?.issues.map((issue) => issue.message)).toEqual([
@@ -24,21 +27,32 @@ test.describe("password rule (shared by the forms and the server actions)", () =
     ]);
   });
 
+  test("needs a letter and a number; symbols are optional", () => {
+    expect(passwordSchema.safeParse("a".repeat(12)).success).toBe(false);
+    expect(passwordSchema.safeParse("1".repeat(12)).success).toBe(false);
+    expect(passwordSchema.safeParse("abcdefghij1").success).toBe(true);
+    expect(passwordSchema.safeParse("abcdefghij1!").success).toBe(true);
+    expect(passwordSchema.safeParse("!!!!!!!!!!a1").success).toBe(true);
+    const missing = passwordSchema.safeParse("a".repeat(12));
+    expect(missing.error?.issues.map((issue) => issue.message)).toEqual([
+      "Password must include a number",
+    ]);
+  });
+
   test("is at most 72 bytes, because bcrypt ignores the rest", () => {
     // Devanagari letters are 3 bytes each, emoji 4.
-    expect(passwordSchema.safeParse("आ".repeat(24)).success).toBe(true); // 72 bytes
-    const hindi = passwordSchema.safeParse("आ".repeat(25)); // 75 bytes, only 25 characters
+    expect(passwordSchema.safeParse(`${"आ".repeat(23)}1`).success).toBe(true); // 72 bytes
+    const hindi = passwordSchema.safeParse(`${"आ".repeat(24)}1`); // 75 bytes, only 25 characters
     expect(hindi.success).toBe(false);
     expect(hindi.error?.issues[0]?.message).toContain("72 bytes");
-    expect(passwordSchema.safeParse("😀".repeat(18)).success).toBe(true); // 72 bytes
-    expect(passwordSchema.safeParse("😀".repeat(19)).success).toBe(false); // 76 bytes
+    expect(passwordSchema.safeParse(`${"😀".repeat(17)}a1`).success).toBe(true); // 70 bytes
+    expect(passwordSchema.safeParse(`${"😀".repeat(19)}a1`).success).toBe(false); // 78 bytes
   });
 
   test("is never trimmed", () => {
-    expect(passwordSchema.parse("  spaced out  ")).toBe("  spaced out  ");
-    expect(passwordSchema.safeParse(" ".repeat(10)).success).toBe(true);
-    expect(passwordSchema.safeParse(` ${"a".repeat(8)} `).success).toBe(true);
-    expect(passwordSchema.safeParse(` ${"a".repeat(7)} `).success).toBe(false); // 9 characters
+    expect(passwordSchema.parse("  spaced out 1  ")).toBe("  spaced out 1  ");
+    expect(passwordSchema.safeParse(` ${ofLength(8)} `).success).toBe(true); // 10 characters
+    expect(passwordSchema.safeParse(` ${ofLength(7)} `).success).toBe(false); // 9 characters
   });
 
   test("is the rule behind both sign-up and password reset", () => {
@@ -48,13 +62,17 @@ test.describe("password rule (shared by the forms and the server actions)", () =
       email: "a@example.com",
       turnstileToken: TURNSTILE_TOKEN,
     };
-    expect(signUpSchema.safeParse({ ...account, password: "a".repeat(9) }).success).toBe(false);
-    expect(signUpSchema.safeParse({ ...account, password: "आ".repeat(25) }).success).toBe(false);
+    expect(signUpSchema.safeParse({ ...account, password: ofLength(9) }).success).toBe(false);
+    expect(signUpSchema.safeParse({ ...account, password: `${"आ".repeat(24)}1` }).success).toBe(
+      false,
+    );
+    expect(signUpSchema.safeParse({ ...account, password: "a".repeat(12) }).success).toBe(false);
     expect(signUpSchema.safeParse({ ...account, password: PASSWORD }).success).toBe(true);
     const reset = (password: string) =>
       resetPasswordSchema.safeParse({ password, confirmPassword: password }).success;
-    expect(reset("a".repeat(9))).toBe(false);
-    expect(reset("आ".repeat(25))).toBe(false);
+    expect(reset(ofLength(9))).toBe(false);
+    expect(reset(`${"आ".repeat(24)}1`)).toBe(false);
+    expect(reset("a".repeat(12))).toBe(false);
     expect(reset(PASSWORD)).toBe(true);
   });
 });
@@ -178,6 +196,7 @@ test.describe("the password goes nowhere but Supabase", () => {
       await page.getByLabel("Phone").fill("+91 98765 43210");
       await page.getByLabel("Email").fill(`${prefix}-${Date.now()}@example.com`);
       await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
+      await page.getByLabel("Confirm password").fill(PASSWORD);
       await page.getByRole("button", { name: "Create Account" }).click();
       await expect(
         prefix === "weak"
@@ -208,8 +227,8 @@ test.describe("the password goes nowhere but Supabase", () => {
 test.describe("reset password by email", () => {
   const SENT = "If an account exists for that address, we've sent a link to reset your password.";
   const EXPIRED = "That reset link has expired";
-  const OLD_PASSWORD = "an-old-fake-password";
-  const NEW_PASSWORD = "a-brand-new-fake-password";
+  const OLD_PASSWORD = "an-old-fake-password1";
+  const NEW_PASSWORD = "a-brand-new-fake-password1";
 
   // Reset emails are limited to 5 an hour per IP: give each test its own.
   test.beforeEach(async ({ page }) => {
@@ -339,7 +358,7 @@ test.describe("reset password by email", () => {
 
   test("a weak password is refused under the password field", async ({ page }) => {
     await openResetPage(page);
-    await chooseNewPassword(page, "weak-fake-password");
+    await chooseNewPassword(page, "weak-fake-password1");
     await expect(page.getByText("Please choose a stronger password").first()).toBeVisible();
     await expect(page).toHaveURL(/\/reset-password$/);
   });

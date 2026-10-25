@@ -41,7 +41,11 @@ export const contactMessages = pgTable("contact_messages", {
 	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
 }, (table) => [
 	index("idx_contact_messages_unhandled").using("btree", table.createdAt.desc().nullsFirst().op("timestamptz_ops")).where(sql`(NOT handled)`),
-	check("contact_messages_message_check", sql`char_length(message) <= 2000`),
+	check("contact_messages_name_check", sql`char_length(name) <= 80`),
+	check("contact_messages_email_check", sql`char_length(email) <= 254`),
+	check("contact_messages_phone_check", sql`char_length(phone) <= 20`),
+	check("contact_messages_subject_check", sql`char_length(subject) <= 120`),
+	check("contact_messages_message_check", sql`char_length(message) <= 1000`),
 ]);
 
 export const newsletterSubscribers = pgTable("newsletter_subscribers", {

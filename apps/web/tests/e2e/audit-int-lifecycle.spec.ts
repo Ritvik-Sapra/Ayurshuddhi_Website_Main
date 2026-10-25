@@ -61,7 +61,7 @@ test.describe("member lifecycle", () => {
           fullName,
           email,
           phone,
-          password: "a-strong-password",
+          password: "a-strong-password1",
           turnstileToken: TURNSTILE_OK,
           website: "",
         },

@@ -134,7 +134,10 @@ test.describe("/admin bookings", () => {
     const row = page.getByRole("row").filter({ hasText: booking.reference });
     await row.getByText("Cancel…").click();
     await row.getByLabel("Reason (optional)").fill("Practitioner unwell");
-    await row.getByRole("button", { name: `Cancel booking: ${booking.reference}` }).click();
+    const confirm = row.getByRole("button", { name: `Cancel booking: ${booking.reference}` });
+    // Keyboard, not a pointer click: with many rows on the page (parallel tests share the day) the
+    // button sits far down, and the page's smooth scrolling keeps moving it under Playwright's click.
+    await confirm.press("Enter");
     await expect(row).toContainText("Cancelled");
 
     const [stored] = await bookingRows(service.serviceId);

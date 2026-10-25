@@ -7,6 +7,7 @@ import { db } from "@/backend/db/client";
 import { dbErrorCode } from "@ayurshuddhi/db/errors";
 import { auditLogs, bookings } from "@ayurshuddhi/db/schema";
 import { getAdmin } from "@/backend/services/admin";
+import { LIMITS } from "@ayurshuddhi/shared/schemas/limits";
 import {
   ADMIN_BOOKING_OUTCOMES,
   type AdminActionResult,
@@ -17,7 +18,7 @@ const DEFAULT_CANCEL_REASON = "Cancelled by the clinic";
 const inputSchema = z.object({
   bookingId: z.uuid(),
   status: z.enum(ADMIN_BOOKING_OUTCOMES),
-  reason: z.string().trim().max(200).optional(),
+  reason: z.string().trim().max(LIMITS.CANCEL_REASON).optional(),
 });
 
 /**

@@ -1,13 +1,12 @@
 import { z } from "zod";
 import { BOOKING_MAX_DAYS_AHEAD } from "../constants";
 import { addDays, clinicToday, isIsoDate } from "../dates";
+import { LIMITS } from "./limits";
 import { safeText } from "./safeText";
 import { turnstileTokenField } from "./turnstile";
 
 export const CONSULTATION_TYPES = ["in_person", "online_video"] as const;
 export type ConsultationType = (typeof CONSULTATION_TYPES)[number];
-
-export const NOTES_MAX = 500;
 
 export const BOOKING_CONSENT_MESSAGE =
   "Please tick the box to let us use your details for this booking";
@@ -39,7 +38,7 @@ export const bookingFieldsSchema = z.object({
   /** A slot's start, exactly as GET /api/availability returned it. */
   startsAt: z.iso.datetime("Please choose a time"),
   notes: safeText({ multiline: true })
-    .max(NOTES_MAX, `Please keep notes under ${NOTES_MAX} characters`)
+    .max(LIMITS.NOTES, `Please keep notes under ${LIMITS.NOTES} characters`)
     .optional()
     .transform((value) => value || undefined),
   /** Only an explicit `true` passes: the checkbox starts unticked. */

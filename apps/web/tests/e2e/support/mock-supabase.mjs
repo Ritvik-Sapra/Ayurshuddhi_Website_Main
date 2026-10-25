@@ -19,11 +19,11 @@ const urlsSeen = [];
 
 /**
  * Accounts tests registered with GET /__register?email=&password=, by address. Addresses starting
- * "login-ok" always exist with the password "a-strong-password" (see passwordOf).
+ * "login-ok" always exist with the password "a-strong-password1" (see passwordOf).
  */
 const passwords = new Map();
 const passwordOf = (email) =>
-  passwords.get(email) ?? (email.startsWith("login-ok") ? "a-strong-password" : null);
+  passwords.get(email) ?? (email.startsWith("login-ok") ? "a-strong-password1" : null);
 
 /** One-time password-reset tokens ("recovery:<uuid>") the mock has put in emails, by token. */
 const recoveryTokens = new Map();

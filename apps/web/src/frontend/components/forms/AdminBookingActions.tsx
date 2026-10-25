@@ -1,8 +1,10 @@
 "use client";
 
 import { useActionState, useId } from "react";
+import { CountedTextarea } from "@/frontend/components/ui/CountedTextarea";
 import type { AdminPageContent } from "@/frontend/content/admin";
 import type { AdminActionResult } from "@ayurshuddhi/shared/schemas/adminBooking";
+import { LIMITS } from "@ayurshuddhi/shared/schemas/limits";
 
 type AdminBookingActionsProps = {
   bookingId: string;
@@ -64,12 +66,12 @@ export function AdminBookingActions({
           <label htmlFor={reasonId} className="text-small text-cream">
             {copy.reasonLabel}
           </label>
-          <input
+          <CountedTextarea
             id={reasonId}
             name="reason"
-            type="text"
-            maxLength={200}
-            className="min-h-11 rounded-sm bg-glass-strong px-3 text-body text-white md:text-small"
+            max={LIMITS.CANCEL_REASON}
+            rows={2}
+            className="min-h-11 rounded-sm bg-glass-strong px-3 py-2 text-body text-white md:text-small"
           />
           <button
             type="submit"

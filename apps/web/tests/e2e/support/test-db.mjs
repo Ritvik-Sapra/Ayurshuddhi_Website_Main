@@ -260,11 +260,11 @@ await sql.unsafe(`
 
   create table contact_messages (
     id uuid primary key default gen_random_uuid(),
-    name text not null,
-    email text not null,
-    phone text,
-    subject text,
-    message text not null check (char_length(message) <= 2000),
+    name text not null check (char_length(name) <= 80),
+    email text not null check (char_length(email) <= 254),
+    phone text check (char_length(phone) <= 20),
+    subject text check (char_length(subject) <= 120),
+    message text not null check (char_length(message) <= 1000),
     handled boolean not null default false,
     created_at timestamptz not null default now()
   );

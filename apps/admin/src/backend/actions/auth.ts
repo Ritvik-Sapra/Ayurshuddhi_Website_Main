@@ -3,6 +3,7 @@ import "server-only";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { adminUrl } from "@/backend/env";
+import { emailField } from "@ayurshuddhi/shared/schemas/email";
 import { createSupabaseServerClient } from "@/backend/supabase/server";
 
 /**
@@ -12,7 +13,7 @@ import { createSupabaseServerClient } from "@/backend/supabase/server";
  */
 
 const credentialsSchema = z.object({
-  email: z.email(),
+  email: emailField,
   password: z.string().min(1),
 });
 
