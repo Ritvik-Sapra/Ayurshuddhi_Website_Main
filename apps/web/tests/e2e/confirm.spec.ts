@@ -248,14 +248,18 @@ test.describe("resend confirmation on /login", () => {
     await expect(page.getByText("Please enter your email address")).toBeVisible();
   });
 
-  test("reports Supabase's email rate limit", async ({ page }) => {
+  test("answers Supabase's per-address email rate limit like success (no account enumeration)", async ({
+    page,
+  }) => {
     await page.setExtraHTTPHeaders({
       "x-forwarded-for": `10.4.${Math.floor(Math.random() * 255)}.1`,
     });
     await page.goto("/login?error=confirmation_failed");
     await page.getByLabel("Email").first().fill("limited@example.com");
     await page.getByRole("button", { name: "Resend confirmation email" }).click();
-    await expect(page.getByText("Please wait a minute before asking for another")).toBeVisible();
+    // The same answer as for any address: nothing says this one was just emailed.
+    await expect(page.getByText("Check your email")).toBeVisible();
+    await expect(page.getByText("Please wait a minute")).toHaveCount(0);
   });
 });
 
@@ -345,11 +349,12 @@ test.describe("email sign-up confirmation", () => {
     await expect(page.getByRole("button", { name: "Create Account" })).toBeVisible();
   });
 
-  test("a rate limit shows its own message", async ({ page }) => {
+  test("a per-address rate limit gets the same answer as success (no account enumeration)", async ({
+    page,
+  }) => {
     await page.goto("/signup");
     await fillSignUp(page, `ratelimited-${Date.now()}@example.com`);
-    await expect(
-      page.getByText("Too many sign-up attempts. Please wait a few minutes"),
-    ).toBeVisible();
+    await expect(page.getByText("Check your email to confirm your account")).toBeVisible();
+    await expect(page.getByText("Too many sign-up attempts")).toHaveCount(0);
   });
 });

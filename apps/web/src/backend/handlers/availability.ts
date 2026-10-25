@@ -8,6 +8,21 @@ import {
 } from "@ayurshuddhi/shared/schemas/availability";
 import { bookingDateRange } from "@ayurshuddhi/shared/schemas/bookingRequest";
 
+const NO_STORE = { "Cache-Control": "no-store" };
+
+/** 405 for every method but GET (and OPTIONS below): never cached, and says what is allowed. */
+export function availabilityMethodNotAllowed() {
+  return NextResponse.json(
+    { error: "Method not allowed" },
+    { status: 405, headers: { ...NO_STORE, Allow: "GET, OPTIONS" } },
+  );
+}
+
+/** OPTIONS: nothing to negotiate (same-origin only), but never cached. */
+export function availabilityOptions() {
+  return new Response(null, { status: 204, headers: { ...NO_STORE, Allow: "GET, OPTIONS" } });
+}
+
 export async function getAvailability(request: Request) {
   const { searchParams } = new URL(request.url);
   const parsed = availabilityQuerySchema.safeParse({
@@ -16,7 +31,7 @@ export async function getAvailability(request: Request) {
     date: searchParams.get("date"),
   });
   if (!parsed.success) {
-    return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+    return NextResponse.json({ error: "Invalid request" }, { status: 400, headers: NO_STORE });
   }
 
   const { practitionerId, serviceId, date } = parsed.data;
@@ -24,7 +39,7 @@ export async function getAvailability(request: Request) {
   // Only today (IST) up to BOOKING_MAX_DAYS_AHEAD, the range /book and POST /api/book accept.
   const { min, max } = bookingDateRange();
   if (date < min || date > max) {
-    return NextResponse.json({ error: "Date out of range" }, { status: 400 });
+    return NextResponse.json({ error: "Date out of range" }, { status: 400, headers: NO_STORE });
   }
 
   try {
@@ -42,7 +57,10 @@ export async function getAvailability(request: Request) {
     );
   } catch (error) {
     console.error("[api/availability] failed:", dbErrorCode(error) ?? "unknown");
-    return NextResponse.json({ error: "Could not load availability" }, { status: 500 });
+    return NextResponse.json(
+      { error: "Could not load availability" },
+      { status: 500, headers: NO_STORE },
+    );
   }
 }
 

@@ -16,6 +16,10 @@ const envSchema = z.object({
   VERCEL_API_TOKEN: z.string().min(1).optional(),
   VERCEL_PROJECT_ID: z.string().min(1).optional(),
   VERCEL_TEAM_ID: z.string().min(1).optional(),
+  // This app's own public origin, for the Google sign-in redirect. Falls back to the project's
+  // production URL that Vercel sets, and to localhost in development (see adminUrl).
+  ADMIN_URL: z.url().optional(),
+  VERCEL_PROJECT_PRODUCTION_URL: z.string().min(1).optional(),
 });
 
 const parsed = envSchema.safeParse({
@@ -26,6 +30,8 @@ const parsed = envSchema.safeParse({
   VERCEL_API_TOKEN: process.env.VERCEL_API_TOKEN || undefined,
   VERCEL_PROJECT_ID: process.env.VERCEL_PROJECT_ID || undefined,
   VERCEL_TEAM_ID: process.env.VERCEL_TEAM_ID || undefined,
+  ADMIN_URL: process.env.ADMIN_URL || undefined,
+  VERCEL_PROJECT_PRODUCTION_URL: process.env.VERCEL_PROJECT_PRODUCTION_URL || undefined,
 });
 
 if (!parsed.success) {
@@ -37,3 +43,14 @@ if (!parsed.success) {
 }
 
 export const env = parsed.data;
+
+/**
+ * This app's own origin, from configuration only (never from a request header, which the caller
+ * can forge): ADMIN_URL, else the Vercel project's production URL, else localhost in development.
+ */
+export function adminUrl(): string {
+  if (env.ADMIN_URL) return env.ADMIN_URL.replace(/\/$/, "");
+  if (env.VERCEL_PROJECT_PRODUCTION_URL) return `https://${env.VERCEL_PROJECT_PRODUCTION_URL}`;
+  if (process.env.NODE_ENV !== "production") return "http://127.0.0.1:3001";
+  throw new Error("ADMIN_URL is not set. Set it to this app's public origin.");
+}

@@ -1,7 +1,7 @@
 "use server";
 import "server-only";
 import { redirect } from "next/navigation";
-import { requestIp, requestOrigin } from "@/backend/requestContext";
+import { requestIp } from "@/backend/requestContext";
 import { isCaptchaError, isRateLimited, verifyBeforeSupabase } from "@/backend/services/spam";
 import { createSupabaseServerClient } from "@/backend/supabase/server";
 import { BOT_CHECK_FAILED_MESSAGE } from "@ayurshuddhi/shared/constants";
@@ -9,6 +9,7 @@ import { forgotPasswordSchema, resetPasswordSchema } from "@ayurshuddhi/shared/s
 import type { FormResult } from "@ayurshuddhi/shared/schemas/result";
 import { botCheckMissing } from "@ayurshuddhi/shared/schemas/turnstile";
 import { RESET_PASSWORD_PATH } from "@ayurshuddhi/shared/safeNextPath";
+import { siteUrl } from "@/shared/publicEnv";
 
 /** Per IP: 5 reset emails an hour. */
 const FORGOT_LIMIT = { max: 5, windowMs: 60 * 60 * 1000 };
@@ -40,7 +41,8 @@ export async function forgotPasswordAction(input: unknown): Promise<FormResult> 
   }
 
   const supabase = await createSupabaseServerClient();
-  const redirectTo = `${await requestOrigin()}/auth/callback?next=${encodeURIComponent(RESET_PASSWORD_PATH)}`;
+  // The configured site URL, never a request header: Origin and X-Forwarded-Host are the caller's to forge.
+  const redirectTo = `${siteUrl}/auth/callback?next=${encodeURIComponent(RESET_PASSWORD_PATH)}`;
   try {
     const { error } = await supabase.auth.resetPasswordForEmail(parsed.data.email, {
       redirectTo,

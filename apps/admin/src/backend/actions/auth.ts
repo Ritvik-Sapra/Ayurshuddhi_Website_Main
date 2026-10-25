@@ -1,8 +1,8 @@
 "use server";
 import "server-only";
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { adminUrl } from "@/backend/env";
 import { createSupabaseServerClient } from "@/backend/supabase/server";
 
 /**
@@ -46,8 +46,13 @@ export async function signInWithPasswordAction(
 
 /** Starts the Google OAuth redirect; /auth/callback finishes the sign-in. */
 export async function signInWithGoogleAction(): Promise<void> {
-  const origin = (await headers()).get("origin");
-  if (!origin) redirect("/login?error=google");
+  // The configured URL, never the Origin header: that is the caller's to forge.
+  let origin: string;
+  try {
+    origin = adminUrl();
+  } catch {
+    redirect("/login?error=google");
+  }
 
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase.auth.signInWithOAuth({

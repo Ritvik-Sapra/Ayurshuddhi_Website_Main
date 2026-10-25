@@ -26,7 +26,7 @@ export async function completeProfileAction(input: unknown, next: unknown): Prom
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
+  if (!user?.email_confirmed_at) redirect("/login");
 
   const parsed = completeProfileSchema.safeParse(input);
   if (!parsed.success) {
@@ -71,7 +71,7 @@ export async function updateProfileDetailsAction(input: unknown): Promise<FormRe
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) redirect("/login?next=%2Fprofile");
+  if (!user?.email_confirmed_at) redirect("/login?next=%2Fprofile");
 
   const parsed = profileDetailsSchema.safeParse(input);
   if (!parsed.success) {

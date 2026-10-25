@@ -55,12 +55,11 @@ test.describe("safeNextPath: everything off-site / ambiguous falls back", () => 
     expect(safeNextPath(true as unknown as string)).toBe(D);
   });
 
-  // Next.js searchParams can be string[] for ?next=/a&next=/b. The callers guard with typeof,
-  // but the function itself returns the array object unchanged (regex.test coerces it).
-  // test.fail: expected to fail today (documents the hardening gap; every caller guards typeof).
-  test.fail("[HARDENING] string[] must not be returned as the 'safe' path", () => {
-    const out = safeNextPath(["/a", "/b"] as unknown as string);
-    expect(typeof out).toBe("string");
+  // Next.js searchParams can be string[] for ?next=/a&next=/b: anything that is not a string falls back.
+  test("[HARDENING] non-string input (string[], objects, numbers) gets the fallback, never itself", () => {
+    for (const v of [["/a", "/b"], ["/a"], { toString: () => "/a" }, 1, true, {}, []]) {
+      expect(safeNextPath(v), JSON.stringify(v)).toBe("/profile");
+    }
   });
 });
 
