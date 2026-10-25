@@ -10,6 +10,8 @@ export type TestUser = {
   email: string;
   fullName?: string;
   provider?: "email" | "google";
+  /** Authenticator assurance level the session token carries (admin app: aal2 passes the MFA gate). */
+  aal?: "aal1" | "aal2";
   /** False for an account whose email address is not confirmed yet. */
   emailConfirmed?: boolean;
 };

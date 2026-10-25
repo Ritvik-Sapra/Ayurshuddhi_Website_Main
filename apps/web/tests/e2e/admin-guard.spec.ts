@@ -1,0 +1,251 @@
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join, relative, sep } from "node:path";
+import ts from "typescript";
+import { addDays, clinicToday } from "@ayurshuddhi/shared/dates";
+import {
+  seedBookableService,
+  seedBookingRow,
+  seedContactMessage,
+  seedMember,
+  setRole,
+} from "./support/db";
+import { newTestUser, signIn, type TestUser } from "./support/session";
+import { ADMIN_URL } from "./support/turnstile";
+
+// The admin app's access rules, checked on every route. Runs in the "admin" Playwright project,
+// against apps/admin on :3200 (playwright.config.ts) with the Supabase mock (support/) answering
+// for Supabase Auth, aal levels included. Nothing reaches a real service.
+
+const ADMIN_SRC = join(process.cwd(), "..", "admin", "src");
+const APP_DIR = join(ADMIN_SRC, "app");
+
+/** Pages and route handlers that must work without an admin session (each one is its own gate). */
+const PUBLIC_ROUTES = ["/login", "/auth/callback", "/mfa", "/robots.txt"];
+
+/** Every protected route and a concrete URL for it (dynamic ones need a row to exist). */
+const PROTECTED_ROUTES: Record<string, (seed: Seed) => string> = {
+  "/": () => "/",
+  "/analytics": () => "/analytics",
+  "/bookings": () => "/bookings",
+  "/bookings/[id]": (seed) => `/bookings/${seed.bookingId}`,
+  "/messages": () => "/messages",
+  "/messages/[id]": (seed) => `/messages/${seed.messageId}`,
+  "/bookings/today/print": () => "/bookings/today/print",
+};
+
+type Seed = { bookingId: string; messageId: string };
+type Role = "signed_out" | "unconfirmed_admin" | "patient" | "admin_aal1" | "admin_aal2";
+
+/** Route patterns found on disk: page.tsx, route.ts and robots.ts, route groups "(x)" removed. */
+function discoverRoutes(): string[] {
+  const found: string[] = [];
+  const walk = (dir: string) => {
+    for (const name of readdirSync(dir)) {
+      const full = join(dir, name);
+      if (statSync(full).isDirectory()) {
+        walk(full);
+        continue;
+      }
+      if (!/^(page\.tsx|route\.ts|robots\.ts|sitemap\.ts)$/.test(name)) continue;
+      const segments = relative(APP_DIR, dir)
+        .split(sep)
+        .filter((segment) => segment && !/^\(.*\)$/.test(segment));
+      const base = `/${segments.join("/")}`;
+      const route =
+        name === "robots.ts" ? "/robots.txt" : name === "sitemap.ts" ? "/sitemap.xml" : base;
+      found.push(route);
+    }
+  };
+  walk(APP_DIR);
+  return [...new Set(found)].sort();
+}
+
+async function seedData(): Promise<Seed> {
+  const service = await seedBookableService();
+  const booking = await seedBookingRow(service, {
+    startsAt: new Date(`${addDays(clinicToday(), 1)}T11:00:00+05:30`),
+  });
+  const message = await seedContactMessage();
+  return { bookingId: booking.id, messageId: message.id };
+}
+
+/** Puts the browser in the given state on the admin origin. */
+async function become(context: BrowserContext, role: Role) {
+  if (role === "signed_out") return;
+  const user: TestUser = {
+    ...newTestUser(),
+    aal: role === "admin_aal2" ? "aal2" : "aal1",
+    emailConfirmed: role !== "unconfirmed_admin",
+  };
+  await seedMember(user);
+  if (role !== "patient") await setRole(user.id, "admin");
+  await signIn(context, ADMIN_URL, user);
+}
+
+async function visit(page: Page, path: string) {
+  const response = await page.goto(`${ADMIN_URL}${path}`);
+  return { status: response?.status() ?? 0, url: new URL(page.url()) };
+}
+
+test.describe("every route is in the matrix or the public list", () => {
+  test("no page or route handler escapes the access tests", () => {
+    const discovered = discoverRoutes();
+    const known = [...Object.keys(PROTECTED_ROUTES), ...PUBLIC_ROUTES].sort();
+    const unlisted = discovered.filter((route) => !known.includes(route));
+    expect(
+      unlisted,
+      `new routes need a row in PROTECTED_ROUTES (or a reason to be public)`,
+    ).toEqual([]);
+    // And the other way: a stale row would silently test nothing.
+    expect(known.filter((route) => !discovered.includes(route))).toEqual([]);
+  });
+});
+
+test.describe("route x role", () => {
+  for (const [route, concrete] of Object.entries(PROTECTED_ROUTES)) {
+    test(`${route}: signed out goes to /login`, async ({ page, context }) => {
+      await become(context, "signed_out");
+      const { url } = await visit(page, concrete(await seedData()));
+      expect(url.pathname).toBe("/login");
+    });
+
+    test(`${route}: an admin with an unconfirmed email is signed out`, async ({
+      page,
+      context,
+    }) => {
+      await become(context, "unconfirmed_admin");
+      const { url } = await visit(page, concrete(await seedData()));
+      expect(url.pathname).toBe("/login");
+    });
+
+    test(`${route}: a signed-in patient gets the 403 page and no data`, async ({
+      page,
+      context,
+    }) => {
+      await become(context, "patient");
+      const seed = await seedData();
+      const { status, url } = await visit(page, concrete(seed));
+      // Not an admin: the app answers 403 (a page with a sign-out button), never the content.
+      expect(status).toBe(403);
+      expect(url.pathname).toBe(concrete(seed));
+      const text = await page.locator("body").innerText();
+      expect(text).toContain("You don't have access");
+      expect(text).not.toContain("Contact Person");
+    });
+
+    test(`${route}: an admin at aal1 is sent to /mfa`, async ({ page, context }) => {
+      await become(context, "admin_aal1");
+      const { url } = await visit(page, concrete(await seedData()));
+      expect(url.pathname).toBe("/mfa");
+    });
+
+    test(`${route}: an admin at aal2 gets the page`, async ({ page, context }) => {
+      await become(context, "admin_aal2");
+      const seed = await seedData();
+      const { status, url } = await visit(page, concrete(seed));
+      expect(status).toBe(200);
+      expect(url.pathname).toBe(concrete(seed));
+    });
+  }
+
+  test("/mfa: signed out goes to /login, a patient gets a 404, an aal2 admin moves on", async ({
+    page,
+    context,
+  }) => {
+    expect((await visit(page, "/mfa")).url.pathname).toBe("/login");
+    await become(context, "patient");
+    expect((await visit(page, "/mfa")).status).toBe(404);
+    await context.clearCookies();
+    await become(context, "admin_aal2");
+    expect((await visit(page, "/mfa")).url.pathname).toBe("/");
+  });
+
+  test("an unknown id is a 404 for an aal2 admin, not an error", async ({ page, context }) => {
+    await become(context, "admin_aal2");
+    const missing = "00000000-0000-4000-8000-000000000000";
+    expect((await visit(page, `/bookings/${missing}`)).status).toBe(404);
+    expect((await visit(page, `/messages/${missing}`)).status).toBe(404);
+    expect((await visit(page, "/bookings/not-a-uuid")).status).toBe(404);
+  });
+});
+
+test.describe("server actions", () => {
+  test("every action except sign-in and sign-out checks the admin in its first statements", () => {
+    const EXEMPT = new Set(["signInWithPasswordAction", "signInWithGoogleAction", "signOutAction"]);
+    // The authenticator actions are how a session reaches aal2, so they cannot require it; they
+    // check for a signed-in admin themselves (isAdminSession -> getAdminState).
+    const GUARDS: Record<string, RegExp> = {
+      "mfa.ts": /\bisAdminSession\(/,
+      default: /\b(requireAdmin|requireAdminForAction)\(/,
+    };
+    const dir = join(ADMIN_SRC, "backend", "actions");
+    const checked: string[] = [];
+    for (const file of readdirSync(dir).filter((name) => name.endsWith(".ts"))) {
+      const source = ts.createSourceFile(
+        file,
+        readFileSync(join(dir, file), "utf8"),
+        ts.ScriptTarget.Latest,
+        true,
+      );
+      for (const node of source.statements) {
+        if (!ts.isFunctionDeclaration(node) || !node.name || !node.body) continue;
+        if (!node.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword)) continue;
+        if (EXEMPT.has(node.name.text)) continue;
+        const firstStatements = node.body.statements
+          .slice(0, 3)
+          .map((statement) => statement.getText(source))
+          .join("\n");
+        const guard = GUARDS[file] ?? GUARDS.default;
+        expect(firstStatements, `${file}: ${node.name.text} must check the admin first`).toMatch(
+          guard,
+        );
+        checked.push(`${file}:${node.name.text}`);
+      }
+    }
+    // The write actions are in there: this cannot pass by finding nothing.
+    expect(checked).toEqual(
+      expect.arrayContaining([
+        "bookings.ts:updateBookingStatusAction",
+        "bookings.ts:markMessageHandledAction",
+        "mfa.ts:startEnrollmentAction",
+      ]),
+    );
+  });
+});
+
+test.describe("headers", () => {
+  const expectPrivate = (headers: Record<string, string>, label: string) => {
+    expect(headers["cache-control"], label).toContain("no-store");
+    expect(headers["x-robots-tag"], label).toContain("noindex");
+    expect(headers["content-security-policy"], label).toContain("frame-ancestors 'none'");
+    expect(headers["x-frame-options"], label).toBe("DENY");
+    expect(headers["x-content-type-options"], label).toBe("nosniff");
+    expect(headers["referrer-policy"], label).toBe("no-referrer");
+  };
+
+  test("every response an admin gets is private, uncached and unframeable", async ({ context }) => {
+    await become(context, "admin_aal2");
+    const seed = await seedData();
+    for (const concrete of Object.values(PROTECTED_ROUTES)) {
+      const path = concrete(seed);
+      const response = await context.request.get(`${ADMIN_URL}${path}`, { maxRedirects: 0 });
+      expect(response.status(), path).toBe(200);
+      expectPrivate(response.headers(), path);
+    }
+  });
+
+  test("so are the redirects, the sign-in page, the 404 and robots.txt", async ({ context }) => {
+    for (const path of ["/", "/bookings", "/login", "/mfa", "/no/such/page", "/robots.txt"]) {
+      const response = await context.request.get(`${ADMIN_URL}${path}`, { maxRedirects: 0 });
+      expectPrivate(response.headers(), path);
+    }
+  });
+
+  test("robots.txt disallows everything", async ({ request }) => {
+    const body = await (await request.get(`${ADMIN_URL}/robots.txt`)).text();
+    expect(body).toMatch(/User-Agent: \*/i);
+    expect(body).toMatch(/Disallow: \/\s*$/m);
+    expect(body).not.toMatch(/^(Allow|Sitemap):/im);
+  });
+});

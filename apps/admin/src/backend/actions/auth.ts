@@ -5,6 +5,7 @@ import { z } from "zod";
 import { adminUrl } from "@/backend/env";
 import { emailField } from "@ayurshuddhi/shared/schemas/email";
 import { createSupabaseServerClient } from "@/backend/supabase/server";
+import { verifyBeforeSupabase } from "@/backend/services/turnstile";
 
 /**
  * Sign-in and sign-out are the only actions that skip requireAdmin(): a signed-out visitor must
@@ -32,9 +33,11 @@ export async function signInWithPasswordAction(
     password: formData.get("password"),
   });
   if (!parsed.success) return { error: "invalid" };
-  // A missing token is a failed bot check, whatever else is wrong. Supabase does the checking.
+  // A missing token is a failed bot check, whatever else is wrong.
   const captchaToken = turnstileTokenSchema.safeParse(formData.get("turnstileToken"));
   if (!captchaToken.success) return { error: "bot" };
+  // Cloudflare says yes (or Supabase's own CAPTCHA check is on) before any credential is tried.
+  if (!(await verifyBeforeSupabase(captchaToken.data))) return { error: "bot" };
 
   const supabase = await createSupabaseServerClient();
   const { error } = await supabase.auth.signInWithPassword({

@@ -16,6 +16,7 @@ export function fakeAccessToken({
   lastSignInAt,
   userMetadata,
   emailConfirmed = true,
+  aal,
 }) {
   const b64 = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
   return [
@@ -28,10 +29,14 @@ export function fakeAccessToken({
       created_at: createdAt,
       last_sign_in_at: lastSignInAt,
       email_confirmed: emailConfirmed,
+      // Authenticator assurance level, as a real token carries it once a TOTP code was entered.
+      ...(aal
+        ? { aal, amr: [{ method: aal === "aal2" ? "totp" : "password", timestamp: 0 }] }
+        : {}),
       exp: Math.floor(Date.now() / 1000) + 3600,
       aud: "authenticated",
       e2e: true,
     }),
-    "e2e-signature",
+    "e2esignature",
   ].join(".");
 }

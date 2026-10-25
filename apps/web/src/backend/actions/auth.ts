@@ -1,7 +1,61 @@
 "use server";
 import "server-only";
 import { redirect } from "next/navigation";
+import { requestIp } from "@/backend/requestContext";
+import { isCaptchaError, isRateLimited, verifyBeforeSupabase } from "@/backend/services/spam";
 import { createSupabaseServerClient } from "@/backend/supabase/server";
+import { BOT_CHECK_FAILED_MESSAGE } from "@ayurshuddhi/shared/constants";
+import type { FormResult } from "@ayurshuddhi/shared/schemas/result";
+import { signInSchema } from "@ayurshuddhi/shared/schemas/signin";
+import { botCheckMissing } from "@ayurshuddhi/shared/schemas/turnstile";
+
+/** Per IP: 20 password sign-in attempts every 10 minutes. */
+const SIGNIN_LIMIT = { max: 20, windowMs: 10 * 60 * 1000 };
+
+/**
+ * Email and password sign-in. The Turnstile token is verified with Cloudflare here, on the server,
+ * before any credential is tried (or left to Supabase's own CAPTCHA check once SUPABASE_CAPTCHA=1);
+ * a missing, invalid or unverifiable token blocks the sign-in. The session cookies are set by this
+ * action, so the browser never talks to Supabase Auth with the password.
+ */
+export async function signInAction(input: unknown): Promise<FormResult> {
+  const parsed = signInSchema.safeParse(input);
+  if (!parsed.success) {
+    // The bot check comes first: no token (or a malformed one) is a failed check, whatever else is wrong.
+    if (botCheckMissing(parsed.error)) {
+      return { ok: false, code: "turnstile_failed", message: BOT_CHECK_FAILED_MESSAGE };
+    }
+    return {
+      ok: false,
+      message: "Please check the highlighted fields.",
+      fieldErrors: parsed.error.flatten().fieldErrors,
+    };
+  }
+  const { email, password, turnstileToken } = parsed.data;
+
+  const ip = await requestIp();
+  if (!(await verifyBeforeSupabase(turnstileToken, ip))) {
+    return { ok: false, code: "turnstile_failed", message: BOT_CHECK_FAILED_MESSAGE };
+  }
+  if (isRateLimited(`signin:${ip}`, SIGNIN_LIMIT)) {
+    return { ok: false, message: "Too many attempts. Please try again in a few minutes." };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.auth.signInWithPassword({
+    email,
+    password,
+    options: { captchaToken: turnstileToken },
+  });
+  if (!error) return { ok: true };
+  if (isCaptchaError(error)) {
+    return { ok: false, code: "turnstile_failed", message: BOT_CHECK_FAILED_MESSAGE };
+  }
+  // Credential failures are 400s; anything else (network, rate limit) gets the generic text.
+  return error.status === 400
+    ? { ok: false, code: "invalid_credentials", message: "Invalid email or password." }
+    : { ok: false, message: "We couldn't sign you in. Please try again." };
+}
 
 /** Ends the session (clears the Supabase cookies) and returns to the log-in page. */
 export async function signOutAction(): Promise<void> {

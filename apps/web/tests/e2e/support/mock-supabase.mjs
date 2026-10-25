@@ -25,6 +25,15 @@ const passwords = new Map();
 const passwordOf = (email) =>
   passwords.get(email) ?? (email.startsWith("login-ok") ? "a-strong-password1" : null);
 
+/**
+ * TOTP factors by user id: what GET /auth/v1/user lists as `factors`. Tests seed them with
+ * /__mfa-seed; enrolling and verifying (below) change them like Supabase would. The only code the
+ * mock accepts is MFA_CODE.
+ */
+const mfaFactors = new Map();
+const factorsOf = (userId) => mfaFactors.get(userId) ?? [];
+const MFA_CODE = "123456";
+
 /** One-time password-reset tokens ("recovery:<uuid>") the mock has put in emails, by token. */
 const recoveryTokens = new Map();
 
@@ -53,6 +62,7 @@ function userFromToken(header) {
       },
       identities: [{ id: claims.sub, provider: claims.provider ?? "email" }],
       created_at: claims.created_at ?? "2026-01-01T00:00:00Z",
+      factors: factorsOf(claims.sub),
       last_sign_in_at: claims.last_sign_in_at,
       // Every mocked session belongs to a confirmed address unless the token says otherwise.
       email_confirmed_at:
@@ -61,6 +71,18 @@ function userFromToken(header) {
   } catch {
     return null;
   }
+}
+
+function newFactor(status, friendlyName = "Authenticator app") {
+  const now = new Date().toISOString();
+  return {
+    id: randomUUID(),
+    friendly_name: friendlyName,
+    factor_type: "totp",
+    status,
+    created_at: now,
+    updated_at: now,
+  };
 }
 
 async function readJson(request) {
@@ -380,6 +402,92 @@ const server = createServer(async (request, response) => {
     }
     return send(200, {});
   }
+  // Tests put a TOTP factor on a user, and read the factors back.
+  if (path === "/__mfa-seed") {
+    const userId = url.searchParams.get("user") ?? "";
+    const factor = newFactor(
+      url.searchParams.get("status") === "unverified" ? "unverified" : "verified",
+    );
+    mfaFactors.set(userId, [...factorsOf(userId), factor]);
+    return send(200, factor);
+  }
+  if (path === "/__mfa-factors")
+    return send(200, { factors: factorsOf(url.searchParams.get("user") ?? "") });
+
+  // MFA (TOTP): enroll, challenge, verify, unenroll. The caller is the user in the bearer token.
+  if (path === "/auth/v1/factors" && request.method === "POST") {
+    const user = userFromToken(request.headers.authorization);
+    if (!user) return send(401, { code: 401, error_code: "bad_jwt", msg: "invalid JWT" });
+    const body = await readJson(request);
+    if (factorsOf(user.id).some((f) => f.friendly_name === body.friendly_name)) {
+      return send(422, {
+        code: 422,
+        error_code: "mfa_factor_name_conflict",
+        msg: "A factor with that name exists",
+      });
+    }
+    const factor = newFactor("unverified", body.friendly_name);
+    mfaFactors.set(user.id, [...factorsOf(user.id), factor]);
+    return send(200, {
+      id: factor.id,
+      type: "totp",
+      friendly_name: factor.friendly_name,
+      totp: {
+        qr_code:
+          "data:image/svg+xml;utf-8,<svg xmlns='http://www.w3.org/2000/svg' width='192' height='192'><rect width='192' height='192' fill='white'/></svg>",
+        secret: "E2ESECRETE2ESECRET",
+        uri: "otpauth://totp/e2e?secret=E2ESECRETE2ESECRET",
+      },
+    });
+  }
+  const factorRoute = /^\/auth\/v1\/factors\/([^/]+)(?:\/(challenge|verify))?$/.exec(path);
+  if (factorRoute) {
+    const user = userFromToken(request.headers.authorization);
+    if (!user) return send(401, { code: 401, error_code: "bad_jwt", msg: "invalid JWT" });
+    const [, factorId, action] = factorRoute;
+    const factor = factorsOf(user.id).find((f) => f.id === factorId);
+    if (!factor)
+      return send(404, { code: 404, error_code: "mfa_factor_not_found", msg: "Factor not found" });
+    if (request.method === "DELETE") {
+      mfaFactors.set(
+        user.id,
+        factorsOf(user.id).filter((f) => f.id !== factorId),
+      );
+      return send(200, { id: factorId });
+    }
+    if (action === "challenge") {
+      return send(200, {
+        id: `challenge-${factorId}`,
+        type: "totp",
+        expires_at: Math.floor(Date.now() / 1000) + 300,
+      });
+    }
+    if (action === "verify") {
+      const body = await readJson(request);
+      if (body.code !== MFA_CODE) {
+        return send(400, {
+          code: 400,
+          error_code: "mfa_verification_failed",
+          msg: "Invalid TOTP code entered",
+        });
+      }
+      factor.status = "verified";
+      const token = fakeAccessToken({
+        id: user.id,
+        email: user.email,
+        fullName: user.user_metadata?.full_name,
+        aal: "aal2",
+      });
+      return send(200, {
+        access_token: token,
+        token_type: "bearer",
+        expires_in: 3600,
+        refresh_token: "e2e-refresh-token",
+        user: userFromToken(`Bearer ${token}`),
+      });
+    }
+  }
+
   if (path === "/auth/v1/logout") return send(204);
 
   return send(404, { code: 404, error_code: "not_found", msg: "mock: not implemented" });

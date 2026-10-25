@@ -190,3 +190,31 @@ export async function blockDay(practitionerId: string, date: string) {
     values (${practitionerId}, (${date}::date)::timestamp at time zone 'Asia/Kolkata',
             (${date}::date + 1)::timestamp at time zone 'Asia/Kolkata', 'test')`;
 }
+
+/** A contact message as the website would have stored it. */
+export async function seedContactMessage(message = "A question about Panchakarma timings.") {
+  const [row] = await sql<{ id: string }[]>`
+    insert into contact_messages (name, email, subject, message)
+    values ('Contact Person', 'contact-person@example.com', 'General Inquiry', ${message})
+    returning id`;
+  return row;
+}
+
+export async function contactMessageRow(id: string) {
+  const [row] = await sql<
+    { handled: boolean }[]
+  >`select handled from contact_messages where id = ${id}`;
+  return row;
+}
+
+/** Changes a booking's status behind an open page's back, as another admin would. */
+export async function setBookingStatus(id: string, status: "completed" | "no_show" | "cancelled") {
+  await sql`update bookings set status = ${status} where id = ${id}`;
+}
+
+export async function bookingById(id: string) {
+  const [row] = await sql<
+    { status: string; cancelled_by: string | null; cancel_reason: string | null }[]
+  >`select status, cancelled_by, cancel_reason from bookings where id = ${id}`;
+  return row;
+}

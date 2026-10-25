@@ -57,6 +57,7 @@ export async function getMessage(id: string) {
       phone: contactMessages.phone,
       subject: contactMessages.subject,
       message: contactMessages.message,
+      handled: contactMessages.handled,
       createdAt: isoUtc(contactMessages.createdAt),
     })
     .from(contactMessages)

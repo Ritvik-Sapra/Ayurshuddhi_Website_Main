@@ -7,7 +7,9 @@ import { buttonClass } from "@/frontend/lib/ui";
  * in a row on larger screens. Opens WhatsApp in a new tab so the panel stays where it is.
  */
 export function ContactButtons({ phone, className = "" }: { phone: string; className?: string }) {
-  const { tel, whatsapp } = phoneLinks(phone);
+  const links = phoneLinks(phone);
+  if (!links) return null;
+  const { tel, whatsapp } = links;
   return (
     <div className={`flex flex-col gap-2 sm:flex-row ${className}`}>
       <a href={tel} className={`${buttonClass.secondary} w-full sm:w-auto`}>

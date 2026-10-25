@@ -20,3 +20,9 @@ export const FAIL_SERVER_URL = `http://localhost:${FAIL_SERVER_PORT}`;
  */
 export const CAPTCHA_SERVER_PORT = 3102;
 export const CAPTCHA_SERVER_URL = `http://localhost:${CAPTCHA_SERVER_PORT}`;
+
+/** The admin app (apps/admin), built once and started twice: Cloudflare's test keys, then the always-fail secret. */
+export const ADMIN_URL = "http://localhost:3200";
+export const ADMIN_PORT = 3200;
+export const ADMIN_FAIL_PORT = 3201;
+export const ADMIN_FAIL_URL = `http://localhost:${ADMIN_FAIL_PORT}`;
