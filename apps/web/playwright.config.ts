@@ -2,6 +2,8 @@ import { defineConfig, devices } from "@playwright/test";
 import { CLINIC_INBOX, TEST_SITE_URL } from "./tests/e2e/support/site";
 import {
   ADMIN_FAIL_PORT,
+  ADMIN_MFA_OFF_PORT,
+  ADMIN_MFA_ON_PORT,
   ADMIN_PORT,
   CAPTCHA_SERVER_PORT,
   FAIL_SECRET,
@@ -121,6 +123,25 @@ export default defineConfig({
       cwd: "../admin",
       command: `npx next start --port ${ADMIN_FAIL_PORT}`,
       url: `http://localhost:${ADMIN_FAIL_PORT}/login`,
+      reuseExistingServer: !process.env.CI,
+      timeout: 60_000,
+    },
+    {
+      // The same admin build with two-factor switched off (ADMIN_MFA_REQUIRED=0), kept on its own
+      // port so the flag-off cases never touch the default run.
+      env: { ...adminEnv, ADMIN_MFA_REQUIRED: "0" },
+      cwd: "../admin",
+      command: `npx next start --port ${ADMIN_MFA_OFF_PORT}`,
+      url: `http://localhost:${ADMIN_MFA_OFF_PORT}/login`,
+      reuseExistingServer: !process.env.CI,
+      timeout: 60_000,
+    },
+    {
+      // ...and with the flag set to "1": required, exactly like unset.
+      env: { ...adminEnv, ADMIN_MFA_REQUIRED: "1" },
+      cwd: "../admin",
+      command: `npx next start --port ${ADMIN_MFA_ON_PORT}`,
+      url: `http://localhost:${ADMIN_MFA_ON_PORT}/login`,
       reuseExistingServer: !process.env.CI,
       timeout: 60_000,
     },

@@ -26,3 +26,9 @@ export const ADMIN_URL = "http://localhost:3200";
 export const ADMIN_PORT = 3200;
 export const ADMIN_FAIL_PORT = 3201;
 export const ADMIN_FAIL_URL = `http://localhost:${ADMIN_FAIL_PORT}`;
+
+/** The same admin build started with ADMIN_MFA_REQUIRED=0 (two-factor off) and with it set to 1 (on). */
+export const ADMIN_MFA_OFF_URL = "http://localhost:3202";
+export const ADMIN_MFA_OFF_PORT = 3202;
+export const ADMIN_MFA_ON_URL = "http://localhost:3203";
+export const ADMIN_MFA_ON_PORT = 3203;

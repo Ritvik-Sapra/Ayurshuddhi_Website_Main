@@ -16,3 +16,6 @@ export const common = {
   showing: (from: number, to: number, total: number, noun: string) =>
     `Showing ${from}–${to} of ${total} ${noun}`,
 };
+
+/** Shown on every admin page while ADMIN_MFA_REQUIRED=0. */
+export const mfaOffBanner = "Two-factor sign-in is switched off.";

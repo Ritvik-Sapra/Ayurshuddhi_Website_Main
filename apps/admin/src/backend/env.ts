@@ -1,5 +1,6 @@
 import "server-only";
 import { z } from "zod";
+import { parseMfaRequired } from "@/backend/auth/mfaFlag";
 
 /**
  * The only file that reads process.env. The first five keys are required: parsing happens when the
@@ -23,6 +24,9 @@ const envSchema = z.object({
   VERCEL_API_TOKEN: z.string().min(1).optional(),
   VERCEL_PROJECT_ID: z.string().min(1).optional(),
   VERCEL_TEAM_ID: z.string().min(1).optional(),
+  // Two-factor sign-in (Supabase TOTP, aal2). Unset or any value but exactly "0" means required;
+  // read it through isMfaRequired(). Server-only on purpose: never NEXT_PUBLIC_.
+  ADMIN_MFA_REQUIRED: z.string().optional(),
   // This app's own public origin, for the Google sign-in redirect. Falls back to the project's
   // production URL that Vercel sets, and to localhost in development (see adminUrl).
   ADMIN_URL: z.url().optional(),
@@ -39,6 +43,8 @@ const parsed = envSchema.safeParse({
   VERCEL_API_TOKEN: process.env.VERCEL_API_TOKEN || undefined,
   VERCEL_PROJECT_ID: process.env.VERCEL_PROJECT_ID || undefined,
   VERCEL_TEAM_ID: process.env.VERCEL_TEAM_ID || undefined,
+  // Kept as typed (no `|| undefined`): only the exact string "0" matters.
+  ADMIN_MFA_REQUIRED: process.env.ADMIN_MFA_REQUIRED,
   ADMIN_URL: process.env.ADMIN_URL || undefined,
   VERCEL_PROJECT_PRODUCTION_URL: process.env.VERCEL_PROJECT_PRODUCTION_URL || undefined,
 });
@@ -62,4 +68,9 @@ export function adminUrl(): string {
   if (env.VERCEL_PROJECT_PRODUCTION_URL) return `https://${env.VERCEL_PROJECT_PRODUCTION_URL}`;
   if (process.env.NODE_ENV !== "production") return "http://127.0.0.1:3001";
   throw new Error("ADMIN_URL is not set. Set it to this app's public origin.");
+}
+
+/** True unless ADMIN_MFA_REQUIRED is exactly "0": whether admin sessions need an authenticator code. */
+export function isMfaRequired(): boolean {
+  return parseMfaRequired(env.ADMIN_MFA_REQUIRED);
 }
