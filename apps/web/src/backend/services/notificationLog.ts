@@ -12,6 +12,7 @@ import { notificationLog } from "@ayurshuddhi/db/schema";
  */
 export async function recordNotification(entry: {
   userId: string;
+  bookingId?: string;
   template: string;
   status: "sent" | "failed";
   providerId?: string;
@@ -19,6 +20,7 @@ export async function recordNotification(entry: {
 }): Promise<void> {
   await db.insert(notificationLog).values({
     userId: entry.userId,
+    bookingId: entry.bookingId,
     channel: "email",
     template: entry.template,
     status: entry.status,

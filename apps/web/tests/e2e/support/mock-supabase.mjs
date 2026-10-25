@@ -127,6 +127,7 @@ const server = createServer(async (request, response) => {
     emailsSent.push({
       from: body.from,
       to,
+      reply_to: body.reply_to,
       subject: body.subject,
       html: body.html,
       text: body.text,

@@ -1,5 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
-import { TEST_SITE_URL } from "./tests/e2e/support/site";
+import { CLINIC_INBOX, TEST_SITE_URL } from "./tests/e2e/support/site";
 import {
   CAPTCHA_SERVER_PORT,
   FAIL_SECRET,
@@ -18,6 +18,8 @@ const appEnv = {
   // The welcome email goes to the mock (it stands in for Resend), never to the real API.
   RESEND_API_KEY: "re_test_key",
   RESEND_BASE_URL: "http://localhost:54329",
+  // Booking and contact alerts go here (read back through the Resend mock).
+  CONTACT_TO_EMAIL: CLINIC_INBOX,
   // Production builds require a public origin; the pages are still served from localhost.
   NEXT_PUBLIC_SITE_URL: TEST_SITE_URL,
   // As on Vercel's production deployment, so the *.vercel.app redirect is live (seo.spec.ts).

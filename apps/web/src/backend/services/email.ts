@@ -2,23 +2,8 @@ import "server-only";
 import { Resend } from "resend";
 import { env } from "@/backend/env";
 
-export type OutgoingEmail = {
-  subject: string;
-  text: string;
-  replyTo?: string;
-};
-
-/**
- * TODO(email): send with Resend once CONTACT_TO_EMAIL and CONTACT_FROM_EMAIL are set in
- * .env.local (new Resend(env.RESEND_API_KEY).emails.send({ from, to, subject, text })).
- * Until then the message is only logged on the server.
- */
-export async function sendEmail(email: OutgoingEmail): Promise<void> {
-  console.info("[email:stub]", email.subject);
-}
-
 /* -------------------------------------------------------------------------------------------- */
-/* Welcome email: sent once, right after an email/password sign-up is confirmed                  */
+/* Resend client and sender, then the welcome email (sent once, after a sign-up is confirmed)    */
 /* -------------------------------------------------------------------------------------------- */
 
 const resend = new Resend(env.RESEND_API_KEY);
@@ -165,7 +150,38 @@ function welcomeText(bookUrl: string): string {
 }
 
 /** `error` is a short code (e.g. "validation_error"), never the provider's message, so it is safe to log and store. */
-export type WelcomeEmailResult = { ok: true; id: string } | { ok: false; error: string };
+export type EmailResult = { ok: true; id: string } | { ok: false; error: string };
+
+/** CR and LF would let a value end its header line and start a new one (Bcc:, ...). */
+const oneLine = (value: string) => value.replace(/[\r\n]+/g, " ").trim();
+
+export type OutgoingEmail = { to: string; subject: string; text: string; replyTo?: string };
+
+/**
+ * Sends a plain-text email through Resend (no HTML, so nothing user-supplied is interpreted).
+ * `to`, `subject` and `replyTo` have CR/LF stripped; `text` is the body and may hold user text.
+ * Never throws and returns only a provider code, never the message or any address.
+ */
+export async function sendEmail({
+  to,
+  subject,
+  text,
+  replyTo,
+}: OutgoingEmail): Promise<EmailResult> {
+  try {
+    const { data, error } = await resend.emails.send({
+      from: WELCOME_FROM,
+      to: oneLine(to),
+      subject: oneLine(subject),
+      text,
+      ...(replyTo ? { replyTo: oneLine(replyTo) } : {}),
+    });
+    if (error || !data) return { ok: false, error: error?.name ?? "send_failed" };
+    return { ok: true, id: data.id };
+  } catch {
+    return { ok: false, error: "send_failed" };
+  }
+}
 
 /**
  * Sends the welcome email to a member whose address was just confirmed. `siteUrl` is the public
@@ -177,7 +193,7 @@ export async function sendWelcomeEmail({
 }: {
   to: string;
   siteUrl: string;
-}): Promise<WelcomeEmailResult> {
+}): Promise<EmailResult> {
   let bookUrl: string;
   try {
     bookUrl = `${new URL(siteUrl).origin}${BOOK_PATH}`;

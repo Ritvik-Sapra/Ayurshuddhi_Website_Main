@@ -1,4 +1,5 @@
 import "server-only";
+import { after } from "next/server";
 import { eq, sql } from "drizzle-orm";
 import { db } from "@/backend/db/client";
 import { dbErrorCode, dbErrorConstraint } from "@ayurshuddhi/db/errors";
@@ -6,6 +7,7 @@ import { bookings, services } from "@ayurshuddhi/db/schema";
 import { isoUtc } from "@ayurshuddhi/db/sql";
 import { json, memberAccessDenied } from "@/backend/handlers/http";
 import { getBookableService, type BookableService } from "@/backend/services/bookableServices";
+import { sendBookingNotifications, type ClinicContact } from "@/backend/services/notifications";
 import { getMemberStatus, syncProfileFromAuth } from "@/backend/services/profile";
 import { clientIp, verifyTurnstile } from "@/backend/services/spam";
 import { createSupabaseServerClient } from "@/backend/supabase/server";
@@ -115,7 +117,7 @@ async function findSlot(service: BookableService, date: string, startsAt: string
  * 409 SLOT_TAKEN. A retried submission carries the same idempotency key, and the unique key turns
  * the second insert into a replay of the first booking.
  */
-export async function handleBooking(request: Request): Promise<Response> {
+export async function handleBooking(request: Request, clinic: ClinicContact): Promise<Response> {
   let payload: unknown;
   try {
     payload = await request.json();
@@ -256,8 +258,13 @@ export async function handleBooking(request: Request): Promise<Response> {
           patientEmail: email,
           consentAt: sql`now()`,
         })
-        .returning({ reference: bookings.reference });
-      return { kind: "created", reference: created.reference } as const;
+        .returning({
+          id: bookings.id,
+          reference: bookings.reference,
+          patientEmail: bookings.patientEmail,
+          notes: bookings.notes,
+        });
+      return { kind: "created", created } as const;
     });
 
     if (result.kind === "earlier") return replay(result.earlier, booking, user.id);
@@ -275,8 +282,28 @@ export async function handleBooking(request: Request): Promise<Response> {
       );
     }
 
+    const { created } = result;
+    // Committed: the emails go out after the response and cannot fail or delay it. Everything in
+    // them is the stored booking; a replay (above) never gets here, so nobody is emailed twice.
+    after(() =>
+      sendBookingNotifications(
+        {
+          userId: user.id,
+          bookingId: created.id,
+          reference: created.reference,
+          patientName: name,
+          patientPhone: phone,
+          patientEmail: created.patientEmail,
+          serviceName: service.name,
+          startsAt: slot.startsAt,
+          hasNotes: Boolean(created.notes?.trim()),
+        },
+        clinic,
+      ),
+    );
+
     const confirmation: BookingConfirmation = {
-      reference: result.reference,
+      reference: created.reference,
       serviceName: service.name,
       startsAt: slot.startsAt,
       endsAt: slot.endsAt,
