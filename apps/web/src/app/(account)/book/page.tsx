@@ -39,7 +39,7 @@ export default async function BookPage({ searchParams }: PageProps<"/book">) {
   const requestedService = first(params.service);
   const requestedDate = first(params.date);
 
-  const [content, currentMember, services] = await Promise.all([
+  const [content, member, services] = await Promise.all([
     getBookPage(),
     getCurrentMember(),
     getBookableServices().catch((error: unknown) => {
@@ -49,8 +49,6 @@ export default async function BookPage({ searchParams }: PageProps<"/book">) {
     }),
   ]);
 
-  // An unconfirmed email is "not signed in", the same as POST /api/book treats it.
-  const member = currentMember?.emailConfirmed ? currentMember : null;
   if (member && !isUsable(member)) redirect(completeProfileHref(here));
 
   const dateRange = bookingDateRange();

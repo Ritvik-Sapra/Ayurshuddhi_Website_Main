@@ -85,13 +85,9 @@ export async function signUpAction(input: unknown, next: unknown): Promise<FormR
         fieldErrors: { password: ["Please choose a stronger password"] },
       };
     }
-    if (isRateLimitError(error)) {
-      return {
-        ok: false,
-        code: "rate_limited",
-        message: "Too many sign-up attempts. Please wait a few minutes and try again.",
-      };
-    }
+    // Supabase limits emails per address too, so this 429 would tell a caller that the address
+    // was just used: answer as if it worked, like an existing address below.
+    if (isRateLimitError(error)) return { ok: true, checkEmail: true };
     // An existing address (when email confirmation is off): answer as if it worked.
     if (error.code === "user_already_exists" || error.code === "email_exists") {
       return { ok: true, checkEmail: true };

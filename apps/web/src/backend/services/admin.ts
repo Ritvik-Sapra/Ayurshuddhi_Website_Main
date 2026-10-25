@@ -20,7 +20,8 @@ export async function getAdmin(): Promise<Admin | null> {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) return null;
+  // An address that was never confirmed is "not signed in".
+  if (!user?.email_confirmed_at) return null;
   const [row] = await db
     .select({ id: profiles.id })
     .from(profiles)

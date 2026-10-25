@@ -118,10 +118,26 @@ test.describe("email sign-up", () => {
     // The versions come from the server's constants, not from the browser.
     expect(data).toEqual({
       full_name: "Test Person",
-      phone: SIGNUP_PHONE,
+      // Parsed to the one canonical form, whatever the field showed.
+      phone: "+919876543210",
       terms_version: TERMS_VERSION,
       privacy_version: PRIVACY_VERSION,
     });
+  });
+
+  test("every spelling of one mobile number is stored as the same +91 number", async ({ page }) => {
+    for (const [index, spelling] of ["09876543210", "919876543210", "+91-98765-43210"].entries()) {
+      const email = `spelling-${index}-${Date.now()}@example.com`;
+      await page.goto("/signup");
+      await fillSignUp(page, email);
+      await page.getByLabel("Phone").fill(spelling);
+      await page.getByRole("button", { name: "Create Account" }).click();
+      await expect(page.getByRole("heading", { name: CHECK_EMAIL_HEADING })).toBeVisible();
+      const response = await fetch(
+        `${MOCK_SUPABASE_URL}/__signup-data?email=${encodeURIComponent(email)}`,
+      );
+      expect((await response.json()).data.phone, spelling).toBe("+919876543210");
+    }
   });
 
   test("an unconfirmed sign-up leaves nothing in our tables", async ({ page }) => {
@@ -154,7 +170,7 @@ test.describe("email sign-up", () => {
     ]);
     expect(await profileRow(id)).toMatchObject({
       full_name: "Test Person",
-      phone: SIGNUP_PHONE,
+      phone: "+919876543210",
     });
     expect((await profileRow(id))?.terms_accepted_at).not.toBeNull();
   });
@@ -306,6 +322,35 @@ test.describe("gating", () => {
     });
   }
 
+  test("NUL and invisible characters in a message are a 400, not a 500", async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    await signInAs(context, baseURL);
+    const cases = [
+      { message: "Hello\u0000 I would like to know more." },
+      { message: "Hello\u200b I would like to know more." },
+      { fullName: "Test\u0000 Member" },
+      { fullName: "Test\u202e Member" },
+      { fullName: "\u200b\u200b" },
+      { fullName: "A\u3164" },
+    ];
+    for (const override of cases) {
+      const contact = await page.request.post("/api/contact", {
+        data: { ...message(), ...override },
+        headers: fromNewIp(),
+      });
+      expect(contact.status(), JSON.stringify(override)).toBe(400);
+    }
+    // A message with new lines and tabs is fine.
+    const fine = await page.request.post("/api/contact", {
+      data: { ...message(), message: "Hello,\n\tI would like to know more about Panchakarma." },
+      headers: fromNewIp(),
+    });
+    expect(fine.status(), await fine.text()).toBe(200);
+  });
+
   test("an incomplete profile is refused first (profile_incomplete)", async ({
     page,
     context,
@@ -343,7 +388,7 @@ test.describe("gating", () => {
     // Back on /book with the query it was opened with, and the form this time.
     await expect(page).toHaveURL((url) => url.pathname + url.search === book);
     await expect(page.getByRole("button", { name: "Book consultation" })).toBeVisible();
-    expect((await profileRow(user.id))?.phone).toBe("+91 98765 43210");
+    expect((await profileRow(user.id))?.phone).toBe("+919876543210");
   });
 });
 

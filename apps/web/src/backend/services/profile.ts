@@ -5,7 +5,7 @@ import { db } from "@/backend/db/client";
 import { profiles } from "@ayurshuddhi/db/schema";
 import { hasActiveConsent } from "@/backend/services/consent";
 import { createSupabaseServerClient } from "@/backend/supabase/server";
-import { phonePattern } from "@ayurshuddhi/shared/schemas/phone";
+import { normaliseIndianMobile } from "@ayurshuddhi/shared/schemas/phone";
 
 export type CurrentMember = {
   id: string;
@@ -14,8 +14,6 @@ export type CurrentMember = {
   phone: string | null;
   avatarUrl: string | null;
   createdAt: string | null;
-  /** Whether the auth user's email was confirmed (`email_confirmed_at`). */
-  emailConfirmed: boolean;
 } & MemberStatus;
 
 /**
@@ -90,9 +88,13 @@ export async function syncProfileFromAuth(user: User) {
     metadataString(metadata, "avatar_url") ?? metadataString(metadata, "picture");
   // Set by the email sign-up form; untrusted metadata, so only a well-formed number is used.
   const metadataPhone = metadataString(metadata, "phone")?.trim();
-  const phoneFromAuth = metadataPhone && phonePattern.test(metadataPhone) ? metadataPhone : null;
+  const phoneFromAuth = metadataPhone ? normaliseIndianMobile(metadataPhone) : null;
   let row = await readProfile(user.id);
 
+  if (!row && !user.email_confirmed_at) {
+    // Never create a profile for an address nobody has proven they own.
+    return { row, fullNameFromAuth, avatarFromAuth };
+  }
   if (!row) {
     // The signup trigger normally creates this row; recreate it if it is missing (e.g. deleted).
     await db
@@ -127,7 +129,8 @@ export async function getCurrentMember(): Promise<CurrentMember | null> {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) return null;
+  // A session whose email was never confirmed is "not signed in" (and gets no profile row).
+  if (!user?.email_confirmed_at) return null;
 
   const { row, fullNameFromAuth, avatarFromAuth } = await syncProfileFromAuth(user);
 
@@ -138,7 +141,6 @@ export async function getCurrentMember(): Promise<CurrentMember | null> {
     phone: row?.phone ?? null,
     avatarUrl: row?.avatarUrl ?? avatarFromAuth,
     createdAt: row?.createdAt ?? null,
-    emailConfirmed: Boolean(user.email_confirmed_at),
     profileComplete: profileComplete(row),
     hasConsent: await hasActiveConsent(user.id),
   };

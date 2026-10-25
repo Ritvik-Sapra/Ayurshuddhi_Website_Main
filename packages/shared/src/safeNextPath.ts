@@ -9,7 +9,8 @@ export const RESET_PASSWORD_PATH = "/reset-password";
  * no backslashes, and no whitespace or control characters (browsers strip tabs and newlines
  * from URLs, so "/\t/evil.com" would otherwise become "//evil.com").
  */
-export function safeNextPath(next: string | null | undefined): string {
-  if (!next || !/^\/(?![/\\])[^\\\u0000- \u007f]*$/.test(next)) return DEFAULT_NEXT_PATH;
+export function safeNextPath(next: unknown): string {
+  if (typeof next !== "string" || !/^\/(?![/\\])[^\\\u0000- \u007f]*$/.test(next))
+    return DEFAULT_NEXT_PATH;
   return next;
 }

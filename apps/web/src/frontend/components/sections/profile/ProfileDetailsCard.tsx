@@ -3,6 +3,7 @@ import { Avatar } from "@/frontend/components/ui/Avatar";
 import { inlineActionClass } from "@/frontend/components/sections/profile/InlineAction";
 import { ProfileCard } from "@/frontend/components/sections/profile/ProfileCard";
 import type { ProfileCopy, ProfileData } from "@/frontend/content/profile";
+import { formatIndianMobile } from "@ayurshuddhi/shared/schemas/phone";
 import type { FormResult } from "@ayurshuddhi/shared/schemas/result";
 
 type ProfileDetailsCardProps = {
@@ -25,7 +26,7 @@ export function ProfileDetailsCard({
   const fields = [
     { label: copy.labels.name, value: profile.name },
     { label: copy.labels.email, value: profile.email },
-    { label: copy.labels.phone, value: profile.phone },
+    { label: copy.labels.phone, value: formatIndianMobile(profile.phone) },
     { label: copy.labels.memberSince, value: profile.memberSince },
   ];
   return (

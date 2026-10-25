@@ -14,8 +14,8 @@ const RESEND_LIMIT = { max: 5, windowMs: 60 * 60 * 1000 };
 /**
  * Sends a new sign-up confirmation email, for a member whose link expired or was already used.
  * Answers the same way whether or not the address has an unconfirmed account, so it cannot be
- * used to find out who is registered. Only Supabase's own "too many emails" limit is reported,
- * which says nothing about the address.
+ * used to find out who is registered. That includes Supabase's per-address "too many emails" 429:
+ * only this server's own per-IP limit is reported, which says nothing about the address.
  */
 export async function resendConfirmationAction(input: unknown): Promise<FormResult> {
   const parsed = resendConfirmationSchema.safeParse(input);
@@ -53,13 +53,7 @@ export async function resendConfirmationAction(input: unknown): Promise<FormResu
   if (error && isCaptchaError(error)) {
     return { ok: false, code: "turnstile_failed", message: BOT_CHECK_FAILED_MESSAGE };
   }
-  if (error && (error.status === 429 || error.code?.includes("rate_limit"))) {
-    return {
-      ok: false,
-      code: "rate_limited",
-      message: "We've just sent one. Please wait a minute before asking for another.",
-    };
-  }
-  // Any other outcome (including an unknown or already-confirmed address) looks the same.
+  // Any other outcome looks the same, Supabase's per-address "too many emails" 429 included
+  // (an unknown, confirmed or just-emailed address all get the same answer).
   return { ok: true };
 }

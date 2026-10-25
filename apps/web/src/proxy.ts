@@ -56,7 +56,9 @@ export async function proxy(request: NextRequest) {
     url.pathname = pathname.replace(/%/g, "%25");
     return NextResponse.redirect(url, 308);
   }
-  if (decoded.includes("%")) {
+  // `/api%2fx` is not matched as an API path above (its raw form lacks `/api/`) but decodes to one,
+  // which Next's router then crashes on: it is not a page either.
+  if (decoded.includes("%") || decoded.startsWith("/api/")) {
     return NextResponse.rewrite(new URL(NOT_FOUND_PATH, request.url));
   }
 

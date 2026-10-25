@@ -1,14 +1,16 @@
 import { z } from "zod";
 import { consentField } from "./consent";
-import { phonePattern } from "./phone";
+import { indianMobileSchema } from "./phone";
+import { personName } from "./safeText";
 
 /**
  * What every account needs before it can book or contact the clinic: name, phone and consent to
  * the current Terms & Conditions and Privacy Policy. Finishing a Google sign-up asks for all three.
  */
 export const completeProfileSchema = z.object({
-  fullName: z.string().trim().min(2, "Please enter your full name").max(100),
-  phone: z.string().trim().regex(phonePattern, "Please enter a valid phone number"),
+  fullName: personName(100),
+  /** Parsed to +91XXXXXXXXXX. */
+  phone: indianMobileSchema,
   consent: consentField,
 });
 

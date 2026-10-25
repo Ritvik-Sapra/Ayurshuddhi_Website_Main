@@ -14,7 +14,7 @@ export type Admin = { id: string; email: string; firstName: string };
  *
  * The user comes from the verified `getUser()`, never from a cookie, header or search param, and
  * the role from the database row of that user. `db` bypasses RLS, so this check is the guard.
- * Signed out → /login. Anyone else, including deleted profiles → the 403 page.
+ * Signed out, or an unconfirmed email → /login. Anyone else, including deleted profiles → the 403 page.
  * `cache` makes the layout's and the page's calls share one lookup per request.
  */
 export const requireAdmin = cache(async (): Promise<Admin> => {
@@ -22,7 +22,8 @@ export const requireAdmin = cache(async (): Promise<Admin> => {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
+  // An address that was never confirmed is "not signed in".
+  if (!user?.email_confirmed_at) redirect("/login");
 
   const [profile] = await db
     .select({ role: profiles.role, email: profiles.email, fullName: profiles.fullName })

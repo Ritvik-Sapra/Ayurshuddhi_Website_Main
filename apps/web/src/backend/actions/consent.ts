@@ -14,7 +14,7 @@ async function verifiedUserId(): Promise<string> {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) redirect("/login?next=%2Fprofile");
+  if (!user?.email_confirmed_at) redirect("/login?next=%2Fprofile");
   return user.id;
 }
 
