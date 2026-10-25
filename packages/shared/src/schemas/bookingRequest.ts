@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { BOOKING_MAX_DAYS_AHEAD } from "../constants";
 import { addDays, clinicToday, isIsoDate } from "../dates";
+import { safeText } from "./safeText";
 import { turnstileTokenField } from "./turnstile";
 
 export const CONSULTATION_TYPES = ["in_person", "online_video"] as const;
@@ -37,9 +38,7 @@ export const bookingFieldsSchema = z.object({
     }, `Please choose a date between today and ${BOOKING_MAX_DAYS_AHEAD} days from now`),
   /** A slot's start, exactly as GET /api/availability returned it. */
   startsAt: z.iso.datetime("Please choose a time"),
-  notes: z
-    .string()
-    .trim()
+  notes: safeText({ multiline: true })
     .max(NOTES_MAX, `Please keep notes under ${NOTES_MAX} characters`)
     .optional()
     .transform((value) => value || undefined),

@@ -468,4 +468,70 @@ test.describe("POST /api/book", () => {
     expect((await response.json()).code).toBe("too_many_upcoming");
     expect(await bookingRows(service.serviceId)).toHaveLength(2);
   });
+
+  test("the cap is per account: a member who has another member's phone cannot block them", async ({
+    browser,
+    context,
+    baseURL,
+  }) => {
+    const service = await seedBookableService();
+    const sharedPhone = randomPhone();
+    // B has put A's phone in their own profile and is at the cap.
+    const memberB = await signedInMember(context, baseURL, { phone: sharedPhone });
+    const tomorrow = new Date(`${addDays(clinicToday(), 1)}T10:00:00+05:30`);
+    for (const hours of [0, 2]) {
+      await seedBookingRow(service, {
+        startsAt: new Date(tomorrow.getTime() + hours * 3600_000),
+        patientId: memberB.user.id,
+        phone: sharedPhone,
+      });
+    }
+    const [slot] = await slots(memberB.request, service);
+    const blocked = await memberB.request.post("/api/book", { data: payload(service, slot) });
+    expect(blocked.status()).toBe(429);
+
+    const otherContext = await browser.newContext({ baseURL });
+    try {
+      const memberA = await signedInMember(otherContext, baseURL, { phone: sharedPhone });
+      const response = await memberA.request.post("/api/book", { data: payload(service, slot) });
+      expect(response.status(), await response.text()).toBe(201);
+    } finally {
+      await otherContext.close();
+    }
+  });
+
+  test("a booking's phone snapshot is the canonical form, whichever way the profile spelled it", async ({
+    context,
+    baseURL,
+  }) => {
+    const service = await seedBookableService();
+    const digits = randomPhone().slice(3);
+    const member = await signedInMember(context, baseURL, { phone: `0${digits}` });
+    const [slot] = await slots(member.request, service);
+    const response = await member.request.post("/api/book", { data: payload(service, slot) });
+    expect(response.status(), await response.text()).toBe(201);
+    expect((await bookingRows(service.serviceId))[0].patient_phone).toBe(`+91${digits}`);
+  });
+
+  test("NUL and invisible characters in the notes are a 400, not a 500, and store nothing", async ({
+    context,
+    baseURL,
+  }) => {
+    const service = await seedBookableService();
+    const member = await signedInMember(context, baseURL);
+    const [slot] = await slots(member.request, service);
+    for (const notes of ["a\u0000b", "a\u200bb", "a\u202eb", "a\u0007b", "a\u2028b"]) {
+      const response = await member.request.post("/api/book", {
+        data: payload(service, slot, { notes }),
+      });
+      expect(response.status(), JSON.stringify(notes)).toBe(400);
+      expect((await response.json()).fieldErrors.notes).toBeTruthy();
+    }
+    // New lines and tabs are fine in notes.
+    const ok = await member.request.post("/api/book", {
+      data: payload(service, slot, { notes: "first line\n\tsecond line" }),
+    });
+    expect(ok.status(), await ok.text()).toBe(201);
+    expect(await bookingRows(service.serviceId)).toHaveLength(1);
+  });
 });

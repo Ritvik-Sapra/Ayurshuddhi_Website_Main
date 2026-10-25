@@ -21,7 +21,11 @@ import {
   resetPasswordSchema,
 } from "@ayurshuddhi/shared/schemas/password";
 import { resendConfirmationSchema } from "@ayurshuddhi/shared/schemas/resendConfirmation";
-import { INDIAN_MOBILE, normaliseIndianMobile, phonePattern } from "@ayurshuddhi/shared/schemas/phone";
+import {
+  INDIAN_MOBILE,
+  normaliseIndianMobile,
+  phonePattern,
+} from "@ayurshuddhi/shared/schemas/phone";
 import { botCheckMissing, turnstileTokenField } from "@ayurshuddhi/shared/schemas/turnstile";
 import { ADMIN_BOOKING_OUTCOMES } from "@ayurshuddhi/shared/schemas/adminBooking";
 import { addDays, clinicToday } from "@ayurshuddhi/shared/dates";
@@ -49,7 +53,8 @@ test.describe("turnstile token field", () => {
     expect(ok(turnstileTokenField, "a".repeat(2048))).toBe(true);
     expect(ok(turnstileTokenField, "a".repeat(2049))).toBe(false);
     expect(ok(turnstileTokenField, "")).toBe(false);
-    for (const v of [null, undefined, 1, {}, [], ["a"]]) expect(ok(turnstileTokenField, v)).toBe(false);
+    for (const v of [null, undefined, 1, {}, [], ["a"]])
+      expect(ok(turnstileTokenField, v)).toBe(false);
   });
   test("whitespace-only token passes validation and would be sent to siteverify (cost only)", () => {
     expect(ok(turnstileTokenField, " ")).toBe(true);
@@ -78,14 +83,37 @@ test.describe("signInSchema", () => {
     expect(signInSchema.parse({ ...base, password: "  x  " }).password).toBe("  x  ");
   });
   test("type confusion", () => {
-    for (const v of [null, undefined, "str", 1, [], { ...base, email: ["a@b.co"] }, { ...base, password: 1 }])
+    for (const v of [
+      null,
+      undefined,
+      "str",
+      1,
+      [],
+      { ...base, email: ["a@b.co"] },
+      { ...base, password: 1 },
+    ])
       expect(ok(signInSchema, v)).toBe(false);
   });
   test("hostile emails rejected", () => {
     for (const e of [
-      "a@b", "a b@c.co", "a@b.co\nBcc: x@y.co", "<script>@b.co", "a@@b.co", "@b.co", "a@",
-      "a@b..co", ".a@b.co", "a@-b.co", "‮a@b.co", "a\u0000@b.co", "a@b.co​", "аpple@exаmple.co",
-      "a@b.co,c@d.co", "a@b.co;c@d.co", '"a b"@c.co', "a@[127.0.0.1]",
+      "a@b",
+      "a b@c.co",
+      "a@b.co\nBcc: x@y.co",
+      "<script>@b.co",
+      "a@@b.co",
+      "@b.co",
+      "a@",
+      "a@b..co",
+      ".a@b.co",
+      "a@-b.co",
+      "‮a@b.co",
+      "a\u0000@b.co",
+      "a@b.co​",
+      "аpple@exаmple.co",
+      "a@b.co,c@d.co",
+      "a@b.co;c@d.co",
+      '"a b"@c.co',
+      "a@[127.0.0.1]",
     ])
       expect(ok(signInSchema, { ...base, email: e }), JSON.stringify(e)).toBe(false);
   });
@@ -116,8 +144,12 @@ test.describe("password rules", () => {
     expect(ok(passwordSchema, "pass\u0000word123")).toBe(true);
   });
   test("reset: mismatch and confirm required", () => {
-    expect(ok(resetPasswordSchema, { password: "a".repeat(10), confirmPassword: "a".repeat(10) })).toBe(true);
-    expect(ok(resetPasswordSchema, { password: "a".repeat(10), confirmPassword: "a".repeat(11) })).toBe(false);
+    expect(
+      ok(resetPasswordSchema, { password: "a".repeat(10), confirmPassword: "a".repeat(10) }),
+    ).toBe(true);
+    expect(
+      ok(resetPasswordSchema, { password: "a".repeat(10), confirmPassword: "a".repeat(11) }),
+    ).toBe(false);
     expect(ok(resetPasswordSchema, { password: "a".repeat(10), confirmPassword: "" })).toBe(false);
     expect(ok(resetPasswordSchema, { password: "a".repeat(10) })).toBe(false);
   });
@@ -134,9 +166,44 @@ test.describe("password rules", () => {
 
 test.describe("phone", () => {
   test("normaliseIndianMobile accepts/rejects", () => {
-    for (const v of ["9876543210", "+919876543210", "+91 98765 43210", "+91-9876543210", " 9876543210 ", "98765-43210", "6000000000", "+91 9 8 7 6 5 4 3 2 1 0"])
-      expect(normaliseIndianMobile(v), v).toBe(v.includes("6000000000") ? "+916000000000" : "+919876543210");
-    for (const v of ["", " ", "5876543210", "0876543210", "987654321", "98765432101", "+919876543210 1", "+9198765432", "919876543210", "+1 9876543210", "+91+919876543210", "٩٨٧٦٥٤٣٢١٠" /* arabic-indic digits */, "９８７６５４３２１０" /* fullwidth */, "9876543210\u0000"])
+    // One canonical form: every spelling of the number (trunk 0, 91, +91, 0091, 0 after the code) gives the same value.
+    for (const v of [
+      "9876543210",
+      "09876543210",
+      "919876543210",
+      "+919876543210",
+      "0091 9876543210",
+      "+91 98765 43210",
+      "+91-9876543210",
+      "+91 0 9876543210",
+      " 9876543210 ",
+      "98765-43210",
+      "6000000000",
+      "+91 9 8 7 6 5 4 3 2 1 0",
+    ])
+      expect(normaliseIndianMobile(v), v).toBe(
+        v.includes("6000000000") ? "+916000000000" : "+919876543210",
+      );
+    // A mobile that merely starts with 91 is still a plain 10-digit number.
+    expect(normaliseIndianMobile("9123456789")).toBe("+919123456789");
+    for (const v of [
+      "",
+      " ",
+      "5876543210",
+      "0876543210",
+      "987654321",
+      "98765432101",
+      "+919876543210 1",
+      "+9198765432",
+      "+1 9876543210",
+      "91 0876543210",
+      "000919876543210",
+      "++919876543210",
+      "+91+919876543210",
+      "٩٨٧٦٥٤٣٢١٠" /* arabic-indic digits */,
+      "９８７６５４３２１０" /* fullwidth */,
+      "9876543210\u0000",
+    ])
       expect(normaliseIndianMobile(v), JSON.stringify(v)).toBeNull();
   });
   test("normaliseIndianMobile output is always clean; embedded whitespace is tolerated then removed", () => {
@@ -148,11 +215,12 @@ test.describe("phone", () => {
     expect(INDIAN_MOBILE.test("+919876543210\n")).toBe(false);
   });
   test("phonePattern boundaries", () => {
-    expect(phonePattern.test("1234567")).toBe(false); // 7
-    expect(phonePattern.test("12345678")).toBe(true); // 8
-    expect(phonePattern.test("1".repeat(18))).toBe(true);
-    expect(phonePattern.test("1".repeat(19))).toBe(false);
-    expect(phonePattern.test("+" + "1".repeat(18))).toBe(true);
+    // Now 10 to 15 digits (the contact form's loose check; profiles use indianMobileSchema).
+    expect(phonePattern.test("123456789")).toBe(false); // 9
+    expect(phonePattern.test("1234567890")).toBe(true); // 10
+    expect(phonePattern.test("1".repeat(15))).toBe(true);
+    expect(phonePattern.test("1".repeat(16))).toBe(false);
+    expect(phonePattern.test("+" + "1".repeat(15))).toBe(true);
     expect(phonePattern.test("++911234567890")).toBe(false);
     expect(phonePattern.test("98765abc10")).toBe(false);
     expect(phonePattern.test("९८७६५४३२१०")).toBe(false); // Devanagari digits
@@ -203,19 +271,73 @@ test.describe("completeProfile / profileDetails", () => {
     for (const n of ["Asha‮Rao", "Asha\u0000Rao", "Asha\nRao", "Asha Rao", "Asha\u0007Rao"])
       expect(ok(completeProfileSchema, { ...base, fullName: n }), JSON.stringify(n)).toBe(false);
   });
-  test("no Unicode normalisation (NFC vs NFD stay distinct strings; combining marks count toward length)", () => {
-    const nfd = "éé"; // 4 UTF-16 units, 2 graphemes
-    expect(completeProfileSchema.parse({ ...base, fullName: nfd }).fullName).toBe(nfd);
-    expect(ok(completeProfileSchema, { ...base, fullName: "́".repeat(2) })).toBe(true); // marks only: passes (see FINDING above)
+  test("names are normalised to NFC; combining marks alone are not visible characters", () => {
+    const nfd = "e\u0301e\u0301"; // 4 UTF-16 units, 2 graphemes
+    expect(completeProfileSchema.parse({ ...base, fullName: nfd }).fullName).toBe(
+      nfd.normalize("NFC"),
+    );
+    expect(completeProfileSchema.parse({ ...base, fullName: nfd }).fullName).toHaveLength(2);
+    expect(ok(completeProfileSchema, { ...base, fullName: "\u0301".repeat(2) })).toBe(false); // marks only
+  });
+  test("phone is parsed to +91XXXXXXXXXX; anything that is not an Indian mobile is refused", () => {
+    for (const phone of [
+      "9876543210",
+      "09876543210",
+      "+91 98765 43210",
+      "919876543210",
+      "0091-98765-43210",
+    ])
+      expect(completeProfileSchema.parse({ ...base, phone }).phone, phone).toBe("+919876543210");
+    expect(profileDetailsSchema.parse({ ...base, phone: "98765 43210" }).phone).toBe(
+      "+919876543210",
+    );
+    expect(
+      signUpSchema.parse({
+        fullName: "Asha Rao",
+        phone: "09876543210",
+        email: "a@b.co",
+        password: "a".repeat(10),
+        turnstileToken: TOKEN,
+      }).phone,
+    ).toBe("+919876543210");
+    for (const phone of ["12345678", "+1 415 555 2671", "5876543210", "98765", "abcdefghij", ""])
+      expect(ok(completeProfileSchema, { ...base, phone }), phone).toBe(false);
+  });
+  test("safe text: names reject NUL, control, format and separator characters and need 2 visible characters", () => {
+    for (const n of [
+      "As\u0000ha",
+      "Asha\u200bRao",
+      "Asha\u2028Rao",
+      "Asha\u2029Rao",
+      "Asha\u202eRao",
+      "Asha\ufeffRao",
+      "Asha\tRao",
+      "Asha\u0085Rao",
+      "A\u3164",
+      "A\u2800",
+      "A\u200d",
+    ])
+      expect(ok(completeProfileSchema, { ...base, fullName: n }), JSON.stringify(n)).toBe(false);
   });
   test("type confusion", () => {
-    for (const v of [{ ...base, fullName: ["Asha Rao"] }, { ...base, phone: 9876543210 }, null, "x"])
+    for (const v of [
+      { ...base, fullName: ["Asha Rao"] },
+      { ...base, phone: 9876543210 },
+      null,
+      "x",
+    ])
       expect(ok(completeProfileSchema, v)).toBe(false);
   });
 });
 
 test.describe("signUpSchema", () => {
-  const base = { fullName: "Asha Rao", phone: "9876543210", email: "a@b.co", password: "a".repeat(10), turnstileToken: TOKEN };
+  const base = {
+    fullName: "Asha Rao",
+    phone: "9876543210",
+    email: "a@b.co",
+    password: "a".repeat(10),
+    turnstileToken: TOKEN,
+  };
   test("valid, consent not required, role/extra keys stripped", () => {
     const out = signUpSchema.parse({ ...base, role: "admin", is_admin: true });
     expect("role" in out).toBe(false);
@@ -240,7 +362,13 @@ test.describe("signUpSchema", () => {
 });
 
 test.describe("contactSchema", () => {
-  const base = { fullName: "Asha Rao", email: "a@b.co", subject: CONTACT_SUBJECTS[0], message: "Hello there!", turnstileToken: TOKEN };
+  const base = {
+    fullName: "Asha Rao",
+    email: "a@b.co",
+    subject: CONTACT_SUBJECTS[0],
+    message: "Hello there!",
+    turnstileToken: TOKEN,
+  };
   test("bounds", () => {
     expect(ok(contactSchema, base)).toBe(true);
     expect(ok(contactSchema, { ...base, message: "123456789" })).toBe(false);
@@ -253,10 +381,28 @@ test.describe("contactSchema", () => {
   });
   test("raw (untrimmed) email with trailing newline is rejected by signup/contact", () => {
     expect(ok(contactSchema, { ...base, email: "a@b.co\n" })).toBe(false);
-    expect(ok(signUpSchema, { fullName: "As", phone: "9876543210", password: "a".repeat(10), turnstileToken: TOKEN, email: "a@b.co\n" })).toBe(false);
+    expect(
+      ok(signUpSchema, {
+        fullName: "As",
+        phone: "9876543210",
+        password: "a".repeat(10),
+        turnstileToken: TOKEN,
+        email: "a@b.co\n",
+      }),
+    ).toBe(false);
   });
   test("subject is an enum", () => {
-    for (const s of ["", "general inquiry", "General Inquiry ", "Other\n", "__proto__", "constructor", 0, null, ["Other"]])
+    for (const s of [
+      "",
+      "general inquiry",
+      "General Inquiry ",
+      "Other\n",
+      "__proto__",
+      "constructor",
+      0,
+      null,
+      ["Other"],
+    ])
       expect(ok(contactSchema, { ...base, subject: s }), JSON.stringify(s)).toBe(false);
     for (const s of CONTACT_SUBJECTS) expect(ok(contactSchema, { ...base, subject: s })).toBe(true);
   });
@@ -271,7 +417,10 @@ test.describe("contactSchema", () => {
     expect(ok(contactSchema, { ...base, website: "x" })).toBe(false);
   });
   test("hostile message accepted verbatim (it is stored, never rendered unescaped; see taint trace)", () => {
-    const m = contactSchema.parse({ ...base, message: "<script>alert(1)</script>'; DROP TABLE x;--" });
+    const m = contactSchema.parse({
+      ...base,
+      message: "<script>alert(1)</script>'; DROP TABLE x;--",
+    });
     expect(m.message).toContain("<script>");
   });
   test("[FINDING] NUL in message/name passes Zod; Postgres text rejects U+0000 (22021)", () => {
@@ -282,34 +431,104 @@ test.describe("contactSchema", () => {
 
 test.describe("bookingRequest", () => {
   test("valid baseline; extras (name/phone/email/patientId/status/price) stripped", () => {
-    const out = bookingRequestSchema.parse({ ...validBooking(), patientName: "x", phone: "1", email: "e@e.co", patientId: UUID, status: "completed", pricePaise: 1, practitionerId: UUID });
-    for (const k of ["patientName", "phone", "email", "patientId", "status", "pricePaise", "practitionerId"]) expect(k in out).toBe(false);
+    const out = bookingRequestSchema.parse({
+      ...validBooking(),
+      patientName: "x",
+      phone: "1",
+      email: "e@e.co",
+      patientId: UUID,
+      status: "completed",
+      pricePaise: 1,
+      practitionerId: UUID,
+    });
+    for (const k of [
+      "patientName",
+      "phone",
+      "email",
+      "patientId",
+      "status",
+      "pricePaise",
+      "practitionerId",
+    ])
+      expect(k in out).toBe(false);
   });
   test("date window edges (clinic days)", () => {
     expect(ok(bookingFieldsSchema, { ...validBooking(), date: today })).toBe(true);
     expect(ok(bookingFieldsSchema, { ...validBooking(), date: future(-1) })).toBe(false);
     expect(ok(bookingFieldsSchema, { ...validBooking(), date: future(60) })).toBe(true);
     expect(ok(bookingFieldsSchema, { ...validBooking(), date: future(61) })).toBe(false);
-    for (const d of ["2026-02-30", "2026-13-01", "20261024", "2026-1-1", "", " 2026-10-24", "2026-10-24 ", "2026-10-24\n", "+002026-10-24", "9999-12-31", "0000-01-01"])
+    for (const d of [
+      "2026-02-30",
+      "2026-13-01",
+      "20261024",
+      "2026-1-1",
+      "",
+      " 2026-10-24",
+      "2026-10-24 ",
+      "2026-10-24\n",
+      "+002026-10-24",
+      "9999-12-31",
+      "0000-01-01",
+    ])
       expect(ok(bookingFieldsSchema, { ...validBooking(), date: d }), d).toBe(false);
   });
   test("slug regex", () => {
     expect(ok(bookingFieldsSchema, { ...validBooking(), serviceSlug: "a".repeat(100) })).toBe(true);
-    expect(ok(bookingFieldsSchema, { ...validBooking(), serviceSlug: "a".repeat(101) })).toBe(false);
-    for (const s of ["", "A", "a b", "a--b", "-a", "a-", "a_b", "a/b", "../x", "a\n", "a%20b", "a'b", "аbc", "a​", "__proto__"])
-      expect(ok(bookingFieldsSchema, { ...validBooking(), serviceSlug: s }), JSON.stringify(s)).toBe(false);
+    expect(ok(bookingFieldsSchema, { ...validBooking(), serviceSlug: "a".repeat(101) })).toBe(
+      false,
+    );
+    for (const s of [
+      "",
+      "A",
+      "a b",
+      "a--b",
+      "-a",
+      "a-",
+      "a_b",
+      "a/b",
+      "../x",
+      "a\n",
+      "a%20b",
+      "a'b",
+      "аbc",
+      "a​",
+      "__proto__",
+    ])
+      expect(
+        ok(bookingFieldsSchema, { ...validBooking(), serviceSlug: s }),
+        JSON.stringify(s),
+      ).toBe(false);
   });
   test("startsAt must be UTC ISO ('Z'); offsets/loose forms rejected", () => {
-    for (const s of ["2026-10-24T10:00:00+05:30", "2026-10-24 10:00:00Z", "2026-10-24", "10:00", "", " 2026-10-24T10:00:00Z", "2026-10-24T10:00:00Z\n", "2026-10-24T25:00:00Z", "2026-10-24T10:00:00", "garbage"])
-      expect(ok(bookingFieldsSchema, { ...validBooking(), startsAt: s }), JSON.stringify(s)).toBe(false);
-    expect(ok(bookingFieldsSchema, { ...validBooking(), startsAt: "2026-10-24T10:00:00Z" })).toBe(true);
-    expect(ok(bookingFieldsSchema, { ...validBooking(), startsAt: "2026-10-24T10:00:00.123456789Z" })).toBe(true);
+    for (const s of [
+      "2026-10-24T10:00:00+05:30",
+      "2026-10-24 10:00:00Z",
+      "2026-10-24",
+      "10:00",
+      "",
+      " 2026-10-24T10:00:00Z",
+      "2026-10-24T10:00:00Z\n",
+      "2026-10-24T25:00:00Z",
+      "2026-10-24T10:00:00",
+      "garbage",
+    ])
+      expect(ok(bookingFieldsSchema, { ...validBooking(), startsAt: s }), JSON.stringify(s)).toBe(
+        false,
+      );
+    expect(ok(bookingFieldsSchema, { ...validBooking(), startsAt: "2026-10-24T10:00:00Z" })).toBe(
+      true,
+    );
+    expect(
+      ok(bookingFieldsSchema, { ...validBooking(), startsAt: "2026-10-24T10:00:00.123456789Z" }),
+    ).toBe(true);
   });
   test("notes: trimmed, 500 max after trim, empty -> undefined", () => {
     expect(bookingFieldsSchema.parse({ ...validBooking(), notes: "   " }).notes).toBeUndefined();
     expect(bookingFieldsSchema.parse({ ...validBooking(), notes: " hi " }).notes).toBe("hi");
     expect(ok(bookingFieldsSchema, { ...validBooking(), notes: "a".repeat(NOTES_MAX) })).toBe(true);
-    expect(ok(bookingFieldsSchema, { ...validBooking(), notes: "a".repeat(NOTES_MAX + 1) })).toBe(false);
+    expect(ok(bookingFieldsSchema, { ...validBooking(), notes: "a".repeat(NOTES_MAX + 1) })).toBe(
+      false,
+    );
     expect(ok(bookingFieldsSchema, { ...validBooking(), notes: " ".repeat(600) + "a" })).toBe(true); // trimmed first
     expect(ok(bookingFieldsSchema, { ...validBooking(), notes: ["a"] })).toBe(false);
   });
@@ -321,15 +540,33 @@ test.describe("bookingRequest", () => {
       expect(ok(bookingFieldsSchema, { ...validBooking(), consent: c }), String(c)).toBe(false);
   });
   test("idempotencyKey: uuid only; token bounds; honeypot", () => {
-    for (const k of ["", "x", UUID + "\n", " " + UUID, UUID.toUpperCase() + "x", "{" + UUID + "}", undefined, 1])
-      expect(ok(bookingRequestSchema, { ...validBooking(), idempotencyKey: k }), String(k)).toBe(false);
+    for (const k of [
+      "",
+      "x",
+      UUID + "\n",
+      " " + UUID,
+      UUID.toUpperCase() + "x",
+      "{" + UUID + "}",
+      undefined,
+      1,
+    ])
+      expect(ok(bookingRequestSchema, { ...validBooking(), idempotencyKey: k }), String(k)).toBe(
+        false,
+      );
     expect(ok(bookingRequestSchema, { ...validBooking(), turnstileToken: "" })).toBe(false);
-    expect(ok(bookingRequestSchema, { ...validBooking(), turnstileToken: "a".repeat(2049) })).toBe(false);
+    expect(ok(bookingRequestSchema, { ...validBooking(), turnstileToken: "a".repeat(2049) })).toBe(
+      false,
+    );
     expect(ok(bookingRequestSchema, { ...validBooking(), website: "x".repeat(200) })).toBe(true);
     expect(ok(bookingRequestSchema, { ...validBooking(), website: "x".repeat(201) })).toBe(false);
   });
   test("idempotencyKey: nil / max UUID are accepted (client-chosen key space)", () => {
-    expect(ok(bookingRequestSchema, { ...validBooking(), idempotencyKey: "00000000-0000-0000-0000-000000000000" })).toBe(true);
+    expect(
+      ok(bookingRequestSchema, {
+        ...validBooking(),
+        idempotencyKey: "00000000-0000-0000-0000-000000000000",
+      }),
+    ).toBe(true);
   });
   test("prototype-pollution style keys do not pollute", () => {
     const body = JSON.parse(`{"__proto__":{"polluted":1},"constructor":{"prototype":{"p2":1}}}`);
@@ -343,7 +580,13 @@ test.describe("availability schemas", () => {
   const q = { practitionerId: UUID, serviceId: UUID, date: "2026-10-24" };
   test("uuid + real date", () => {
     expect(ok(availabilityQuerySchema, q)).toBe(true);
-    for (const bad of [{ ...q, date: "2026-02-30" }, { ...q, date: "2026-10-24 " }, { ...q, practitionerId: "x" }, { ...q, serviceId: "" }, { ...q, practitionerId: UUID + "'" }])
+    for (const bad of [
+      { ...q, date: "2026-02-30" },
+      { ...q, date: "2026-10-24 " },
+      { ...q, practitionerId: "x" },
+      { ...q, serviceId: "" },
+      { ...q, practitionerId: UUID + "'" },
+    ])
       expect(ok(availabilityQuerySchema, bad)).toBe(false);
     expect(ok(availabilityDaysQuerySchema, { practitionerId: UUID, serviceId: UUID })).toBe(true);
     expect(ok(availabilityDaysQuerySchema, { practitionerId: UUID })).toBe(false);

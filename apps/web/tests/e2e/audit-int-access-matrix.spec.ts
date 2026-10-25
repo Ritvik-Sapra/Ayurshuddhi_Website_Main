@@ -56,7 +56,14 @@ const WEB_PAGES: [string, string | string[]][] = [
   ["/reset-password", ["307 -> /forgot-password?error=expired", "200", "200", "200", "200", "200"]],
   [
     "/book",
-    ["200", "200", "307 -> /signup?complete=1&next=%2Fbook", "307 -> /signup?complete=1&next=%2Fbook", "200", "200"],
+    [
+      "200",
+      "200",
+      "307 -> /signup?complete=1&next=%2Fbook",
+      "307 -> /signup?complete=1&next=%2Fbook",
+      "200",
+      "200",
+    ],
   ],
   // unconfirmed must be treated as signed out (STRICT: see finding if this row fails)
   ["/profile", [LOGIN_PROFILE, LOGIN_PROFILE, "200", "200", "200", "200"]],
@@ -86,7 +93,10 @@ test.describe("web: page and GET route x role", () => {
     const anon = await req(WEB, "/book");
     const unconfirmed = await req(WEB, "/book", { who: who("unconfirmed") });
     const member = await req(WEB, "/book", { who: who("memberA") });
-    expect({ anonForm: form(anon.body), anonGate: gate(anon.body) }).toEqual({ anonForm: false, anonGate: true });
+    expect({ anonForm: form(anon.body), anonGate: gate(anon.body) }).toEqual({
+      anonForm: false,
+      anonGate: true,
+    });
     expect({ f: form(unconfirmed.body), g: gate(unconfirmed.body) }).toEqual({ f: false, g: true });
     expect(form(member.body)).toBe(true);
   });
@@ -106,7 +116,13 @@ test.describe("web: page and GET route x role", () => {
   test("web /api/me returns only the caller's own data", async () => {
     const r = await req(WEB, "/api/me", { who: who("memberA") });
     const j = JSON.parse(r.body);
-    expect(Object.keys(j).sort()).toEqual(["avatarUrl", "email", "fullName", "hasConsent", "profileComplete"]);
+    expect(Object.keys(j).sort()).toEqual([
+      "avatarUrl",
+      "email",
+      "fullName",
+      "hasConsent",
+      "profileComplete",
+    ]);
     expect(j.email).toBe(U.memberA.email);
     expect(r.headers.get("cache-control")).toBe("no-store");
     expect(r.body).not.toContain(U.memberB.email);
@@ -121,7 +137,11 @@ test.describe("web: page and GET route x role", () => {
   });
 
   test("web API with valid params: availability 200 and days 200 for anyone", async () => {
-    const q = new URLSearchParams({ practitionerId: SVC.practitionerId, serviceId: SVC.serviceId, date: todayPlus(3) });
+    const q = new URLSearchParams({
+      practitionerId: SVC.practitionerId,
+      serviceId: SVC.serviceId,
+      date: todayPlus(3),
+    });
     const a = await req(WEB, `/api/availability?${q}`);
     expect(a.status).toBe(200);
     expect(JSON.parse(a.body).slots.length).toBeGreaterThan(0);
@@ -256,14 +276,28 @@ test.describe("admin app: page x role", () => {
     test(`admin ${path}`, async () => {
       const got: string[] = [];
       for (const r of ROLES) got.push(cell(await req(ADMIN, path, { who: who(r) })));
-      expect(got, `roles ${ROLES.join(" | ")}`).toEqual(["307 -> /login", "403", "403", "403", "403", "200"]);
+      expect(got, `roles ${ROLES.join(" | ")}`).toEqual([
+        "307 -> /login",
+        "403",
+        "403",
+        "403",
+        "403",
+        "200",
+      ]);
     });
   }
 
   test("admin detail pages: gated before the id is looked at (no existence oracle)", async () => {
     const msg = await sql`select id from contact_messages order by created_at desc limit 1`;
     const rows: Record<string, string[]> = {};
-    for (const path of [`/bookings/${BID}`, `/bookings/${MID}`, "/bookings/not-a-uuid", `/messages/${msg[0].id}`, `/messages/${MID}`, "/messages/not-a-uuid"]) {
+    for (const path of [
+      `/bookings/${BID}`,
+      `/bookings/${MID}`,
+      "/bookings/not-a-uuid",
+      `/messages/${msg[0].id}`,
+      `/messages/${MID}`,
+      "/messages/not-a-uuid",
+    ]) {
       rows[path] = [];
       for (const r of ROLES) rows[path].push(cell(await req(ADMIN, path, { who: who(r) })));
     }
@@ -292,7 +326,9 @@ test.describe("admin app: page x role", () => {
   test("admin: /login is public and carries no admin data; /auth/callback without a code goes to /login", async () => {
     for (const r of ROLES) {
       expect((await req(ADMIN, "/login", { who: who(r) })).status).toBe(200);
-      expect(cell(await req(ADMIN, "/auth/callback", { who: who(r) }))).toBe("307 -> /login?error=auth");
+      expect(cell(await req(ADMIN, "/auth/callback", { who: who(r) }))).toBe(
+        "307 -> /login?error=auth",
+      );
     }
   });
 
@@ -338,24 +374,43 @@ test.describe("admin-check agreement: web getAdmin vs admin app requireAdmin", (
       { name: "practitioner role", who: practitioner, admin: false },
       { name: "authenticated user with no profile row", who: noProfileUser, admin: false },
       // trust model: the cookie claims to be the admin, but the token Supabase verifies is member A's
-      { name: "cookie session.user forged to admin id (token = member A)", who: { ...memberA, claimedUserId: U.admin.id }, admin: false },
+      {
+        name: "cookie session.user forged to admin id (token = member A)",
+        who: { ...memberA, claimedUserId: U.admin.id },
+        admin: false,
+      },
       // a token the auth server rejects (payload lacks e2e:true => mock answers 401)
       {
         name: "token rejected by Supabase (admin id inside)",
-        who: { id: U.admin.id, email: U.admin.email, token: `${Buffer.from("{}").toString("base64url")}.${Buffer.from(JSON.stringify({ sub: U.admin.id, email: U.admin.email })).toString("base64url")}.x` },
+        who: {
+          id: U.admin.id,
+          email: U.admin.email,
+          token: `${Buffer.from("{}").toString("base64url")}.${Buffer.from(JSON.stringify({ sub: U.admin.id, email: U.admin.email })).toString("base64url")}.x`,
+        },
         admin: false,
       },
       // expired session: @supabase/ssr tries a refresh, the mock has no refresh endpoint
-      { name: "expired session (admin)", who: { ...whoOf(U.admin), expiresAt: Math.floor(Date.now() / 1000) - 60 }, admin: false },
+      {
+        name: "expired session (admin)",
+        who: { ...whoOf(U.admin), expiresAt: Math.floor(Date.now() / 1000) - 60 },
+        admin: false,
+      },
     ];
   });
 
   test("web /admin, web updateBookingStatusAction and admin app / give the same allow/deny", async () => {
     const actionId = webActionId("updateBookingStatusAction");
-    const rows: Record<string, { web: boolean; action: boolean; app: boolean; expected: boolean }> = {};
+    const rows: Record<string, { web: boolean; action: boolean; app: boolean; expected: boolean }> =
+      {};
     for (const p of personas) {
       const page = await req(WEB, "/admin", { who: p.who });
-      const act = await callFormAction(WEB, "/admin", actionId, { bookingId: randomUUID(), status: "completed" }, p.who);
+      const act = await callFormAction(
+        WEB,
+        "/admin",
+        actionId,
+        { bookingId: randomUUID(), status: "completed" },
+        p.who,
+      );
       const app = await req(ADMIN, "/", { who: p.who });
       const result = actionResult(act.body);
       rows[p.name] = {
@@ -366,7 +421,12 @@ test.describe("admin-check agreement: web getAdmin vs admin app requireAdmin", (
         expected: p.admin,
       };
     }
-    const want = Object.fromEntries(personas.map((p) => [p.name, { web: p.admin, action: p.admin, app: p.admin, expected: p.admin }]));
+    const want = Object.fromEntries(
+      personas.map((p) => [
+        p.name,
+        { web: p.admin, action: p.admin, app: p.admin, expected: p.admin },
+      ]),
+    );
     expect(rows).toEqual(want);
   });
 
@@ -381,7 +441,13 @@ test.describe("admin-check agreement: web getAdmin vs admin app requireAdmin", (
 
   test("the web action with a body the schema rejects never reaches the DB for non-admins (checked before parsing)", async () => {
     const actionId = webActionId("updateBookingStatusAction");
-    const r = await callFormAction(WEB, "/admin", actionId, { bookingId: "not-a-uuid", status: "DROP" }, who("memberA"));
+    const r = await callFormAction(
+      WEB,
+      "/admin",
+      actionId,
+      { bookingId: "not-a-uuid", status: "DROP" },
+      who("memberA"),
+    );
     expect(actionResult(r.body)?.message).toBe("You don't have access to this.");
     expect(leaks(r.body)).toEqual([]);
   });
@@ -390,7 +456,13 @@ test.describe("admin-check agreement: web getAdmin vs admin app requireAdmin", (
     const id = (await freshBookingFor()).id;
     const actionId = webActionId("updateBookingStatusAction");
     for (const r of ["anon", "unconfirmed", "incomplete", "noconsent", "memberA"] as const) {
-      await callFormAction(WEB, "/admin", actionId, { bookingId: id, status: "cancelled", reason: "audit" }, who(r));
+      await callFormAction(
+        WEB,
+        "/admin",
+        actionId,
+        { bookingId: id, status: "cancelled", reason: "audit" },
+        who(r),
+      );
     }
     const [row] = await sql`select status from bookings where id = ${id}`;
     const audit = await sql`select 1 from audit_logs where entity_id = ${id}`;
@@ -400,7 +472,13 @@ test.describe("admin-check agreement: web getAdmin vs admin app requireAdmin", (
   test("an admin action call changes exactly that booking and writes one audit row naming the admin", async () => {
     const { id } = await freshBookingFor();
     const actionId = webActionId("updateBookingStatusAction");
-    const r = await callFormAction(WEB, "/admin", actionId, { bookingId: id, status: "no_show" }, who("admin"));
+    const r = await callFormAction(
+      WEB,
+      "/admin",
+      actionId,
+      { bookingId: id, status: "no_show" },
+      who("admin"),
+    );
     expect(actionResult(r.body), r.body.slice(-200)).toMatchObject({ ok: true });
     const [row] = await sql`select status from bookings where id = ${id}`;
     const audit = await sql`select actor_id, action from audit_logs where entity_id = ${id}`;
@@ -411,7 +489,8 @@ test.describe("admin-check agreement: web getAdmin vs admin app requireAdmin", (
 });
 
 async function dateOf(bookingId: string) {
-  const [r] = await sql`select to_char(starts_at at time zone 'Asia/Kolkata','YYYY-MM-DD') as d from bookings where id = ${bookingId}`;
+  const [r] =
+    await sql`select to_char(starts_at at time zone 'Asia/Kolkata','YYYY-MM-DD') as d from bookings where id = ${bookingId}`;
   return r.d as string;
 }
 
@@ -419,7 +498,9 @@ async function dateOf(bookingId: string) {
 async function freshBookingFor() {
   const m = await freshMember();
   // 61-80 days out, to the second, 30 s long: never overlaps a seeded or earlier run's booking
-  const startsAt = new Date(Math.floor((Date.now() + 61 * 86400000 + Math.random() * 19 * 86400000) / 1000) * 1000);
+  const startsAt = new Date(
+    Math.floor((Date.now() + 61 * 86400000 + Math.random() * 19 * 86400000) / 1000) * 1000,
+  );
   const endsAt = new Date(startsAt.getTime() + 30_000);
   const [b] = await sql`
     insert into bookings (patient_id, practitioner_id, service_id, starts_at, ends_at, consultation_type, status, price_paise,
@@ -428,4 +509,3 @@ async function freshBookingFor() {
       'Audit Fresh', ${m.phone}, ${m.email}, 'pay_at_clinic', now()) returning id`;
   return { id: b.id as string, member: m };
 }
-

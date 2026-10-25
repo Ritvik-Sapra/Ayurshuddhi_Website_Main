@@ -1,5 +1,5 @@
 import "server-only";
-import { eq, or, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { db } from "@/backend/db/client";
 import { dbErrorCode, dbErrorConstraint } from "@ayurshuddhi/db/errors";
 import { bookings, services } from "@ayurshuddhi/db/schema";
@@ -20,7 +20,7 @@ import {
   type BookingRequest,
 } from "@ayurshuddhi/shared/schemas/bookingRequest";
 
-/** A phone number (or member) may hold this many upcoming bookings at once... */
+/** A member may hold this many upcoming bookings at once... */
 const MAX_UPCOMING = 2;
 /** ...and make this many bookings in any 24 hours, cancelled ones included. */
 const MAX_PER_DAY = 5;
@@ -205,11 +205,10 @@ export async function handleBooking(request: Request): Promise<Response> {
     if (!slot) return await slotTakenOrReplay(booking, user.id);
 
     const result = await db.transaction(async (tx) => {
-      // One booking at a time per phone number (and member), so parallel requests can't both
-      // slip under the limits. Only the limits: the slot itself is guarded by no_double_booking.
-      await tx.execute(
-        sql`select pg_advisory_xact_lock(hashtextextended(${`book:phone:${phone}`}, 0))`,
-      );
+      // One booking at a time per member, so parallel requests can't both slip under the limits.
+      // Only the limits: the slot itself is guarded by no_double_booking. The caps count by
+      // patient_id alone: a phone number is unverified and shared, so keying on it would let one
+      // member lock another out.
       await tx.execute(
         sql`select pg_advisory_xact_lock(hashtextextended(${`book:user:${user.id}`}, 0))`,
       );
@@ -217,7 +216,6 @@ export async function handleBooking(request: Request): Promise<Response> {
       const earlier = await findByIdempotencyKey(booking.idempotencyKey, tx);
       if (earlier) return { kind: "earlier", earlier } as const;
 
-      const holder = or(eq(bookings.patientPhone, phone), eq(bookings.patientId, user.id));
       const [counts] = await tx
         .select({
           upcoming:
@@ -230,7 +228,7 @@ export async function handleBooking(request: Request): Promise<Response> {
             ),
         })
         .from(bookings)
-        .where(holder);
+        .where(eq(bookings.patientId, user.id));
       if ((counts?.upcoming ?? 0) >= MAX_UPCOMING) {
         return { kind: "limit", limit: "too_many_upcoming" } as const;
       }

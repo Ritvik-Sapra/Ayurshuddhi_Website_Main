@@ -173,7 +173,8 @@ test.describe("edit details", () => {
     await expect(details).toContainText("+91 91234 56789");
     expect(await profileRow(user.id)).toMatchObject({
       full_name: "Asha Verma",
-      phone: "+91 91234 56789",
+      // Stored in the one canonical form, shown as "+91 91234 56789".
+      phone: "+919123456789",
     });
   });
 
@@ -190,7 +191,9 @@ test.describe("edit details", () => {
     await dialog.getByLabel("Phone").fill("not a phone");
     await dialog.getByRole("button", { name: "Save changes" }).click();
     await expect(dialog.getByText("Please enter your full name")).toBeVisible();
-    await expect(dialog.getByText("Please enter a valid phone number")).toBeVisible();
+    await expect(
+      dialog.getByText("Please enter a valid 10-digit Indian mobile number"),
+    ).toBeVisible();
     await expect(dialog).toBeVisible();
     expect(await profileRow(user.id)).toMatchObject({
       full_name: "Test Member",

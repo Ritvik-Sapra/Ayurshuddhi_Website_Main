@@ -19,12 +19,16 @@ const SEED = JSON.parse(readFileSync(join(SCRATCH, "seed.json"), "utf8")).tester
 const U = SEED.users as Record<string, { id: string; email: string; phone: string }>;
 const WEB = "http://localhost:3100";
 const ADMIN = "http://127.0.0.1:3200";
-const sql = postgres("postgres://postgres:postgres@127.0.0.1:54330/postgres", { max: 2, onnotice: () => {} });
+const sql = postgres("postgres://postgres:postgres@127.0.0.1:54330/postgres", {
+  max: 2,
+  onnotice: () => {},
+});
 
 const HOSTILE_NAME = `<img src=x onerror=alert(1)>"'<svg/onload=alert(2)>`;
 const HOSTILE_PHONE = "javascript:a();;"; // 16 chars: what the bookings CHECK allows
 const HOSTILE_AVATAR = `https://evil.test/a.png" onerror="alert(3)`;
-const HOSTILE_NOTE = "</script><script>alert(4)</script> javascript:alert(5) data:text/html,<b>x</b>";
+const HOSTILE_NOTE =
+  "</script><script>alert(4)</script> javascript:alert(5) data:text/html,<b>x</b>";
 
 function cookie(user: { id: string; email: string }) {
   const session = {
@@ -33,9 +37,18 @@ function cookie(user: { id: string; email: string }) {
     expires_in: 3600,
     expires_at: Math.floor(Date.now() / 1000) + 3600,
     refresh_token: "e2e-refresh-token",
-    user: { id: user.id, aud: "authenticated", email: user.email, user_metadata: {}, app_metadata: {} },
+    user: {
+      id: user.id,
+      aud: "authenticated",
+      email: user.email,
+      user_metadata: {},
+      app_metadata: {},
+    },
   };
-  return { name: "sb-localhost-auth-token", value: `base64-${Buffer.from(JSON.stringify(session)).toString("base64url")}` };
+  return {
+    name: "sb-localhost-auth-token",
+    value: `base64-${Buffer.from(JSON.stringify(session)).toString("base64url")}`,
+  };
 }
 
 async function lockDown(context: BrowserContext) {
@@ -64,11 +77,24 @@ async function inspect(page: Page, url: string) {
   });
   const response = await page.goto(url, { waitUntil: "networkidle" });
   const dom = await page.evaluate(() => {
-    const hrefs = [...document.querySelectorAll("a[href], area[href], form[action], iframe[src], object[data], embed[src]")]
-      .map((e) => e.getAttribute("href") ?? e.getAttribute("action") ?? e.getAttribute("src") ?? e.getAttribute("data") ?? "")
+    const hrefs = [
+      ...document.querySelectorAll(
+        "a[href], area[href], form[action], iframe[src], object[data], embed[src]",
+      ),
+    ]
+      .map(
+        (e) =>
+          e.getAttribute("href") ??
+          e.getAttribute("action") ??
+          e.getAttribute("src") ??
+          e.getAttribute("data") ??
+          "",
+      )
       .filter((h) => /^\s*(javascript|data|vbscript):/i.test(h))
       // React's own placeholder for server-action forms (never runs unless JS is off): not stored data.
-      .filter((h) => !h.startsWith("javascript:throw new Error('A React form was unexpectedly submitted"));
+      .filter(
+        (h) => !h.startsWith("javascript:throw new Error('A React form was unexpectedly submitted"),
+      );
     const inline = [...document.querySelectorAll("*")].flatMap((e) =>
       [...e.attributes].filter((a) => /^on/i.test(a.name)).map((a) => `${e.tagName}.${a.name}`),
     );
@@ -94,16 +120,29 @@ test.beforeAll(async ({ request }) => {
   // They book through the real API, so name/phone are snapshotted into the booking exactly as in production.
   const svc = SEED.service;
   const day = new Date(Date.now() + 9 * 864e5).toISOString().slice(0, 10);
-  const slots = await (await request.get(`${WEB}/api/availability?practitionerId=${svc.practitionerId}&serviceId=${svc.serviceId}&date=${day}`)).json();
+  const slots = await (
+    await request.get(
+      `${WEB}/api/availability?practitionerId=${svc.practitionerId}&serviceId=${svc.serviceId}&date=${day}`,
+    )
+  ).json();
   const res = await request.post(`${WEB}/api/book`, {
-    headers: { cookie: `${cookie(U.spare1).name}=${cookie(U.spare1).value}`, "x-forwarded-for": "10.91.240.1" },
+    headers: {
+      cookie: `${cookie(U.spare1).name}=${cookie(U.spare1).value}`,
+      "x-forwarded-for": "10.91.240.1",
+    },
     data: {
-      serviceSlug: svc.slug, date: day, startsAt: slots.slots[3].starts_at, consent: true,
-      idempotencyKey: randomUUID(), turnstileToken: "XXXX.DUMMY.TOKEN.XXXX", notes: HOSTILE_NOTE,
+      serviceSlug: svc.slug,
+      date: day,
+      startsAt: slots.slots[3].starts_at,
+      consent: true,
+      idempotencyKey: randomUUID(),
+      turnstileToken: "XXXX.DUMMY.TOKEN.XXXX",
+      notes: HOSTILE_NOTE,
     },
   });
   expect([201, 429]).toContain(res.status()); // 429 only if spare1 already holds two upcoming bookings
-  const [row] = await sql`select id, to_char(starts_at at time zone 'Asia/Kolkata','YYYY-MM-DD') d from bookings where patient_id = ${U.spare1.id} and notes = ${HOSTILE_NOTE} order by created_at desc limit 1`;
+  const [row] =
+    await sql`select id, to_char(starts_at at time zone 'Asia/Kolkata','YYYY-MM-DD') d from bookings where patient_id = ${U.spare1.id} and notes = ${HOSTILE_NOTE} order by created_at desc limit 1`;
   spareBookingId = row.id;
   spareBookingDay = row.d;
   // A hostile booking inside today's clinic day (the print day sheet only lists today's visits).
@@ -134,7 +173,11 @@ function expectInert(r: Awaited<ReturnType<typeof inspect>>, label: string) {
 test("web /admin renders the hostile booking strings as text", async ({ context, page }) => {
   await lockDown(context);
   await asUser(context, U.admin);
-  for (const url of [`${WEB}/admin?date=2026-11-15`, `${WEB}/admin?date=${spareBookingDay}`, `${WEB}/admin`]) {
+  for (const url of [
+    `${WEB}/admin?date=2026-11-15`,
+    `${WEB}/admin?date=${spareBookingDay}`,
+    `${WEB}/admin`,
+  ]) {
     const r = await inspect(page, url);
     expectInert(r, url);
   }
@@ -164,10 +207,14 @@ test("admin app pages render the hostile strings as text", async ({ context, pag
   expect(sheet.text).toContain("javascript:a()");
 });
 
-test("member pages show the member's own hostile profile values as text", async ({ context, page }) => {
+test("member pages show the member's own hostile profile values as text", async ({
+  context,
+  page,
+}) => {
   await lockDown(context);
   await asUser(context, U.spare1);
-  for (const url of [`${WEB}/profile`, `${WEB}/book`, `${WEB}/contact`]) expectInert(await inspect(page, url), url);
+  for (const url of [`${WEB}/profile`, `${WEB}/book`, `${WEB}/contact`])
+    expectInert(await inspect(page, url), url);
   const me = await context.request.get(`${WEB}/api/me`);
   expect(me.headers()["content-type"]).toContain("application/json");
   expect(me.headers()["x-content-type-options"]).toBe("nosniff");
@@ -178,7 +225,9 @@ test("JSON-LD is built from static content only and escapes '<'", async ({ page,
   await lockDown(context);
   for (const url of [`${WEB}/`, `${WEB}/blogs`, `${WEB}/about`]) {
     await page.goto(url);
-    const blocks = await page.$$eval('script[type="application/ld+json"]', (els) => els.map((e) => e.textContent ?? ""));
+    const blocks = await page.$$eval('script[type="application/ld+json"]', (els) =>
+      els.map((e) => e.textContent ?? ""),
+    );
     for (const b of blocks) {
       expect(b).not.toContain("<");
       expect(() => JSON.parse(b)).not.toThrow();

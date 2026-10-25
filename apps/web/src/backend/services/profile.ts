@@ -5,7 +5,7 @@ import { db } from "@/backend/db/client";
 import { profiles } from "@ayurshuddhi/db/schema";
 import { hasActiveConsent } from "@/backend/services/consent";
 import { createSupabaseServerClient } from "@/backend/supabase/server";
-import { phonePattern } from "@ayurshuddhi/shared/schemas/phone";
+import { normaliseIndianMobile } from "@ayurshuddhi/shared/schemas/phone";
 
 export type CurrentMember = {
   id: string;
@@ -90,7 +90,7 @@ export async function syncProfileFromAuth(user: User) {
     metadataString(metadata, "avatar_url") ?? metadataString(metadata, "picture");
   // Set by the email sign-up form; untrusted metadata, so only a well-formed number is used.
   const metadataPhone = metadataString(metadata, "phone")?.trim();
-  const phoneFromAuth = metadataPhone && phonePattern.test(metadataPhone) ? metadataPhone : null;
+  const phoneFromAuth = metadataPhone ? normaliseIndianMobile(metadataPhone) : null;
   let row = await readProfile(user.id);
 
   if (!row) {

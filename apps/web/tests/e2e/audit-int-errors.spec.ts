@@ -64,13 +64,27 @@ test.describe("error paths", () => {
       ["wrong content type", "{}", "text/plain"],
       ["deep nesting", "[".repeat(5000) + "]".repeat(5000), "application/json"],
       ["huge string", JSON.stringify({ notes: "A".repeat(2_000_000) }), "application/json"],
-      ["proto pollution", '{"__proto__":{"admin":true},"constructor":{"prototype":{"x":1}}}', "application/json"],
+      [
+        "proto pollution",
+        '{"__proto__":{"admin":true},"constructor":{"prototype":{"x":1}}}',
+        "application/json",
+      ],
       ["lone surrogate", '{"notes":"\\ud800"}', "application/json"],
     ];
     for (const path of ["/api/book", "/api/contact"]) {
       for (const [name, body, type] of bodies) {
-        const r = await req(WEB, path, { who: m, method: "POST", body, headers: { "content-type": type } });
-        expect([path, name, r.status < 500, [400, 413].includes(r.status) || r.status === 200]).toEqual([path, name, true, true]);
+        const r = await req(WEB, path, {
+          who: m,
+          method: "POST",
+          body,
+          headers: { "content-type": type },
+        });
+        expect([
+          path,
+          name,
+          r.status < 500,
+          [400, 413].includes(r.status) || r.status === 200,
+        ]).toEqual([path, name, true, true]);
         expectClean(r, `${path} ${name}`);
       }
     }
@@ -96,13 +110,25 @@ test.describe("error paths", () => {
       expect(r.body).not.toMatch(/stack|Error:|zod|ZodError|issues/i);
     }
     // unknown (but well-formed) service: friendly 400, no internals
-    const unknown = await req(WEB, "/api/book", { who: m, method: "POST", json: { ...base, serviceSlug: "no-such-service" } });
+    const unknown = await req(WEB, "/api/book", {
+      who: m,
+      method: "POST",
+      json: { ...base, serviceSlug: "no-such-service" },
+    });
     expect([unknown.status, JSON.parse(unknown.body).code]).toEqual([400, "service_unavailable"]);
     expectClean(unknown, "unknown service");
   });
 
   test("GET /api/availability*: hostile ids/dates -> 400 or empty, never a driver error", async () => {
-    const evil = ["' or 1=1--", "00000000-0000-0000-0000-000000000000'; select pg_sleep(5)--", "%00", "../../etc/passwd", "x".repeat(5000), "{}", "[]"];
+    const evil = [
+      "' or 1=1--",
+      "00000000-0000-0000-0000-000000000000'; select pg_sleep(5)--",
+      "%00",
+      "../../etc/passwd",
+      "x".repeat(5000),
+      "{}",
+      "[]",
+    ];
     for (const v of evil) {
       for (const path of ["/api/availability", "/api/availability/days"]) {
         const q = new URLSearchParams({ practitionerId: v, serviceId: v, date: v });
@@ -112,34 +138,50 @@ test.describe("error paths", () => {
       }
     }
     // valid-looking ids that exist nowhere: 200 with no slots, not 500
-    const q = new URLSearchParams({ practitionerId: randomUUID(), serviceId: randomUUID(), date: todayPlus(3) });
+    const q = new URLSearchParams({
+      practitionerId: randomUUID(),
+      serviceId: randomUUID(),
+      date: todayPlus(3),
+    });
     const r = await req(WEB, `/api/availability?${q}`);
     expect(r.status).toBe(200);
     expect(JSON.parse(r.body).slots).toEqual([]);
     // dates outside the booking window and impossible dates
-    for (const date of [todayPlus(-1), todayPlus(61), "2026-02-30", "2026-13-01", "0000-00-00", "9999-12-31"]) {
-      const bad = await req(WEB, `/api/availability?${new URLSearchParams({ practitionerId: SVC.practitionerId, serviceId: SVC.serviceId, date })}`);
+    for (const date of [
+      todayPlus(-1),
+      todayPlus(61),
+      "2026-02-30",
+      "2026-13-01",
+      "0000-00-00",
+      "9999-12-31",
+    ]) {
+      const bad = await req(
+        WEB,
+        `/api/availability?${new URLSearchParams({ practitionerId: SVC.practitionerId, serviceId: SVC.serviceId, date })}`,
+      );
       expect([date, bad.status]).toEqual([date, 400]);
       expectClean(bad, `date ${date}`);
     }
   });
 
-  test("POST /api/book reaches the DB catch (NUL byte in notes, SQLSTATE 22021): generic 500, no echo, rolled back, logs carry the code only", async () => {
+  test("POST /api/book with a NUL byte in notes (Postgres SQLSTATE 22021 if it got through): a 400 from validation, no echo, nothing stored", async () => {
     const m = await freshMember({ fullName: `Name ${MARK}` });
     const date = todayPlus(14);
     const slots = await slotsFor(date);
     const slot = slots[Math.floor(Math.random() * slots.length)];
     const before = logMark(LOG_WEB);
-    const r = await req(WEB, "/api/book", { who: m, method: "POST", json: bookBody(slot, date, { notes: `${MARK}${NUL}x` }) });
-    expect([500, 400]).toContain(r.status);
+    const r = await req(WEB, "/api/book", {
+      who: m,
+      method: "POST",
+      json: bookBody(slot, date, { notes: `${MARK}${NUL}x` }),
+    });
+    expect(r.status).toBe(400);
     expectClean(r, "book NUL");
     expect(r.body).not.toContain(m.email);
     expect(r.body).not.toContain(m.phone ?? "no-phone");
     expect(await sql`select 1 from bookings where patient_id = ${m.id}`).toHaveLength(0);
     const lines = ownLogLines(before, [m.email, m.phone ?? "no-phone", `Name ${MARK}`]);
     expect(lines, "log lines naming my data").toEqual([]);
-    const log = logSince(LOG_WEB, before);
-    expect(log).toMatch(/\[api\/book\] booking failed: 22021|\[api\/book\]/);
     // the failed attempt left no lock/row behind: a normal booking right after works
     const ok = await req(WEB, "/api/book", { who: m, method: "POST", json: bookBody(slot, date) });
     expect([201, 409]).toContain(ok.status);
@@ -151,7 +193,11 @@ test.describe("error paths", () => {
     const date = todayPlus(15);
     const slots = await slotsFor(date);
     const before = logMark(LOG_WEB);
-    const r = await req(WEB, "/api/book", { who: m, method: "POST", json: bookBody(slots[Math.floor(Math.random() * slots.length)], date) });
+    const r = await req(WEB, "/api/book", {
+      who: m,
+      method: "POST",
+      json: bookBody(slots[Math.floor(Math.random() * slots.length)], date),
+    });
     expectClean(r, "book 23514");
     expect(r.body).not.toContain("a".repeat(50));
     expect(await sql`select 1 from bookings where patient_id = ${m.id}`).toHaveLength(0);
@@ -180,16 +226,36 @@ test.describe("error paths", () => {
     const log = logSince(LOG_WEB, before);
     expect(log).toContain("[api/contact] insert failed:");
     expect(ownLogLines(before, ["+919200000999"]), "log lines naming my data").toEqual([]);
-    expect(await sql`select 1 from contact_messages where name like ${"Visitor " + MARK + "%"}`).toHaveLength(0);
+    expect(
+      await sql`select 1 from contact_messages where name like ${"Visitor " + MARK + "%"}`,
+    ).toHaveLength(0);
   });
 
   test("update-profile and complete-profile catch branches (NUL byte in the name): generic message, code-only logs", async () => {
     const m = await freshMember({ fullName: "Before Edit" });
     const before = logMark(LOG_WEB);
-    const upd = await callJsonAction(WEB, "/profile", webActionId("updateProfileDetailsAction"), [{ fullName: `Edit ${MARK}${NUL}`, phone: "+919200000998" }], m);
-    const cmp = await callJsonAction(WEB, "/signup?complete=1", webActionId("completeProfileAction"), [{ fullName: `Edit ${MARK}${NUL}`, phone: "+919200000998", consent: true }, "/profile"], m);
-    for (const [label, r] of [["update", upd], ["complete", cmp]] as const) {
-      expect(actionResult(r.body), label).toMatchObject({ ok: false, message: "Something went wrong on our side. Please try again." });
+    const upd = await callJsonAction(
+      WEB,
+      "/profile",
+      webActionId("updateProfileDetailsAction"),
+      [{ fullName: `Edit ${MARK}${NUL}`, phone: "+919200000998" }],
+      m,
+    );
+    const cmp = await callJsonAction(
+      WEB,
+      "/signup?complete=1",
+      webActionId("completeProfileAction"),
+      [{ fullName: `Edit ${MARK}${NUL}`, phone: "+919200000998", consent: true }, "/profile"],
+      m,
+    );
+    for (const [label, r] of [
+      ["update", upd],
+      ["complete", cmp],
+    ] as const) {
+      expect(actionResult(r.body), label).toMatchObject({
+        ok: false,
+        message: "Something went wrong on our side. Please try again.",
+      });
       expectClean(r, label);
     }
     expect(ownLogLines(before, ["+919200000998"]), "log lines naming my data").toEqual([]);
@@ -199,14 +265,26 @@ test.describe("error paths", () => {
 
   test("admin status action catch branch (NUL byte in the cancel reason): generic message, booking unchanged, code-only logs", async () => {
     const m = await freshMember();
-    const t = new Date(Math.floor((Date.now() + 90 * 86400000 + Math.random() * 20 * 86400000) / 1000) * 1000);
-    const [b] = await sql`insert into bookings (patient_id, practitioner_id, service_id, starts_at, ends_at, consultation_type, status, price_paise,
+    const t = new Date(
+      Math.floor((Date.now() + 90 * 86400000 + Math.random() * 20 * 86400000) / 1000) * 1000,
+    );
+    const [b] =
+      await sql`insert into bookings (patient_id, practitioner_id, service_id, starts_at, ends_at, consultation_type, status, price_paise,
       hold_expires_at, patient_name, patient_phone, patient_email, payment_mode, consent_at)
       values (${m.id}, ${SVC.practitionerId}, ${SVC.serviceId}, ${t}, ${new Date(t.getTime() + 30000)}, 'in_person', 'confirmed', 50000, null,
       'Audit Fresh', ${m.phone}, ${m.email}, 'pay_at_clinic', now()) returning id`;
     const before = logMark(LOG_WEB);
-    const r = await callFormAction(WEB, "/admin", webActionId("updateBookingStatusAction"), { bookingId: b.id, status: "cancelled", reason: `${MARK}${NUL}` }, whoOf(U.admin));
-    expect(actionResult(r.body)).toMatchObject({ ok: false, message: "Something went wrong. Please try again." });
+    const r = await callFormAction(
+      WEB,
+      "/admin",
+      webActionId("updateBookingStatusAction"),
+      { bookingId: b.id, status: "cancelled", reason: `${MARK}${NUL}` },
+      whoOf(U.admin),
+    );
+    expect(actionResult(r.body)).toMatchObject({
+      ok: false,
+      message: "Something went wrong. Please try again.",
+    });
     expectClean(r, "admin action");
     const [row] = await sql`select status from bookings where id = ${b.id}`;
     expect(row.status).toBe("confirmed");
@@ -235,18 +313,44 @@ test.describe("error paths", () => {
         [ADMIN, "/bookings", [307]],
       ] as [string, string, number[]][]) {
         const r = await req(base, path, { headers: { cookie } });
-        expect([cookie.slice(0, 40), path, allowed.includes(r.status)]).toEqual([cookie.slice(0, 40), path, true]);
+        expect([cookie.slice(0, 40), path, allowed.includes(r.status)]).toEqual([
+          cookie.slice(0, 40),
+          path,
+          true,
+        ]);
         expectClean(r, `${path} bad cookie`);
       }
     }
   });
 
   test("odd URLs and unknown server actions: branded 404/redirect, no stack, no filesystem paths", async () => {
-    const paths = ["/%", "/%E0%A4%A", "/%25", "/%00", "/%2e%2e/%2e%2e/etc/passwd", "/..%2f..%2fetc/passwd", "/api/%ff", "/api/book/%2e%2e", "/_next/static/../../.env.local", "/.env", "/.git/config", "/api/me.json", "/Admin", "/ADMIN", "/admin/", "/admin//", "/profile%2f..%2fadmin"];
+    const paths = [
+      "/%",
+      "/%E0%A4%A",
+      "/%25",
+      "/%00",
+      "/%2e%2e/%2e%2e/etc/passwd",
+      "/..%2f..%2fetc/passwd",
+      "/api/%ff",
+      "/api/book/%2e%2e",
+      "/_next/static/../../.env.local",
+      "/.env",
+      "/.git/config",
+      "/api/me.json",
+      "/Admin",
+      "/ADMIN",
+      "/admin/",
+      "/admin//",
+      "/profile%2f..%2fadmin",
+    ];
     for (const base of [WEB, ADMIN]) {
       for (const p of paths) {
         const r = await req(base, p, { who: whoOf(U.memberA) });
-        expect([base, p, r.status < 500], `${r.status} ${r.location ?? ""}`).toEqual([base, p, true]);
+        expect([base, p, r.status < 500], `${r.status} ${r.location ?? ""}`).toEqual([
+          base,
+          p,
+          true,
+        ]);
         expectClean(r, `${base}${p}`);
         expect(r.body).not.toMatch(/DATABASE_URL|SUPABASE|TURNSTILE_SECRET|RESEND/);
       }
@@ -254,17 +358,33 @@ test.describe("error paths", () => {
     const unknownAction = await callJsonAction(WEB, "/", "00".repeat(21), [], null);
     expect(unknownAction.status).toBeLessThan(500);
     expectClean(unknownAction, "unknown action id");
-    const crossOrigin = await callJsonAction(WEB, "/", webActionId("signOutAction"), [], whoOf(U.memberA));
+    const crossOrigin = await callJsonAction(
+      WEB,
+      "/",
+      webActionId("signOutAction"),
+      [],
+      whoOf(U.memberA),
+    );
     expect(crossOrigin.status).toBeLessThan(500);
   });
 
   test("admin app: hostile ids on detail pages -> 403 for non-admins, 404 for admin, no SQL error", async () => {
-    for (const id of ["' or 1=1--", "1; drop table bookings", "%00", "00000000-0000-4000-8000-00000000000g", "x".repeat(3000)]) {
+    for (const id of [
+      "' or 1=1--",
+      "1; drop table bookings",
+      "%00",
+      "00000000-0000-4000-8000-00000000000g",
+      "x".repeat(3000),
+    ]) {
       for (const section of ["bookings", "messages"]) {
         const path = `/${section}/${encodeURIComponent(id)}`;
         const member = await req(ADMIN, path, { who: whoOf(U.memberA) });
         const admin = await req(ADMIN, path, { who: whoOf(U.admin) });
-        expect([path.slice(0, 30), member.status, admin.status]).toEqual([path.slice(0, 30), 403, 404]);
+        expect([path.slice(0, 30), member.status, admin.status]).toEqual([
+          path.slice(0, 30),
+          403,
+          404,
+        ]);
         expectClean(member, path.slice(0, 30));
         expectClean(admin, path.slice(0, 30));
       }
@@ -287,9 +407,13 @@ test.describe("error paths", () => {
       body: "[]",
     });
     const body = await r.text();
-    const after = await sql`select count(*)::int n from consent_logs where user_id = ${m.id} and action = 'withdrawn'`;
+    const after =
+      await sql`select count(*)::int n from consent_logs where user_id = ${m.id} and action = 'withdrawn'`;
     // refused (Next answers 4xx/5xx for a forged Origin); what matters: the action did not run, nothing leaks
-    expect({ ran: after[0].n, refused: r.status >= 400, leaks: leaks(body) }, `${r.status} ${body.slice(0, 120)}`).toEqual({ ran: 0, refused: true, leaks: [] });
+    expect(
+      { ran: after[0].n, refused: r.status >= 400, leaks: leaks(body) },
+      `${r.status} ${body.slice(0, 120)}`,
+    ).toEqual({ ran: 0, refused: true, leaks: [] });
     void before;
   });
 
