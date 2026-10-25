@@ -1,9 +1,10 @@
 import "server-only";
+import { after } from "next/server";
 import { db } from "@/backend/db/client";
 import { dbErrorCode } from "@ayurshuddhi/db/errors";
 import { contactMessages } from "@ayurshuddhi/db/schema";
 import { contactSchema } from "@ayurshuddhi/shared/schemas/contact";
-import { sendEmail } from "@/backend/services/email";
+import { sendContactNotification } from "@/backend/services/notifications";
 import { clientIp, isRateLimited, verifyTurnstile } from "@/backend/services/spam";
 import { getCurrentMember } from "@/backend/services/profile";
 import { json, memberAccessDenied } from "@/backend/handlers/http";
@@ -68,24 +69,8 @@ export async function handleContact(request: Request): Promise<Response> {
     return json({ ok: false, message: "Something went wrong on our side. Please try again." }, 500);
   }
 
-  // The message is already saved; a failed notification must not tell the visitor it wasn't.
-  try {
-    await sendEmail({
-      subject: `Website message: ${message.subject}`,
-      replyTo: message.email,
-      text: [
-        `Name: ${message.fullName}`,
-        `Email: ${message.email}`,
-        `Phone: ${message.phone || "-"}`,
-        `Subject: ${message.subject}`,
-        "",
-        message.message,
-      ].join("\n"),
-    });
-  } catch (error) {
-    // Never the message: a mail provider's error can echo the reply-to address.
-    console.error("[api/contact] email failed:", error instanceof Error ? error.name : "unknown");
-  }
+  // The message is already saved: the notification runs after the response and cannot fail it.
+  after(() => sendContactNotification({ userId: member.id, ...message }));
 
   return json({ ok: true });
 }
