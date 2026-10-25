@@ -4,14 +4,15 @@ import { join, relative, sep } from "node:path";
 import ts from "typescript";
 import { addDays, clinicToday } from "@ayurshuddhi/shared/dates";
 import {
+  bookingById,
   seedBookableService,
   seedBookingRow,
   seedContactMessage,
   seedMember,
   setRole,
 } from "./support/db";
-import { newTestUser, signIn, type TestUser } from "./support/session";
-import { ADMIN_URL } from "./support/turnstile";
+import { MOCK_SUPABASE_URL, newTestUser, signIn, type TestUser } from "./support/session";
+import { ADMIN_MFA_OFF_URL, ADMIN_MFA_ON_URL, ADMIN_URL } from "./support/turnstile";
 
 // The admin app's access rules, checked on every route. Runs in the "admin" Playwright project,
 // against apps/admin on :3200 (playwright.config.ts) with the Supabase mock (support/) answering
@@ -81,10 +82,11 @@ async function become(context: BrowserContext, role: Role) {
   await seedMember(user);
   if (role !== "patient") await setRole(user.id, "admin");
   await signIn(context, ADMIN_URL, user);
+  return user;
 }
 
-async function visit(page: Page, path: string) {
-  const response = await page.goto(`${ADMIN_URL}${path}`);
+async function visit(page: Page, path: string, base = ADMIN_URL) {
+  const response = await page.goto(`${base}${path}`);
   return { status: response?.status() ?? 0, url: new URL(page.url()) };
 }
 
@@ -247,5 +249,121 @@ test.describe("headers", () => {
     expect(body).toMatch(/User-Agent: \*/i);
     expect(body).toMatch(/Disallow: \/\s*$/m);
     expect(body).not.toMatch(/^(Allow|Sitemap):/im);
+  });
+});
+
+const BANNER = "Two-factor sign-in is switched off.";
+
+test.describe("two-factor required (flag unset, and set to 1)", () => {
+  test("no banner, and an aal2 admin gets the pages", async ({ page, context }) => {
+    await become(context, "admin_aal2");
+    for (const base of [ADMIN_URL, ADMIN_MFA_ON_URL]) {
+      const { status } = await visit(page, "/", base);
+      expect(status, base).toBe(200);
+      await expect(page.getByText(BANNER), base).toHaveCount(0);
+    }
+  });
+
+  test("an aal1 admin is sent to /mfa with the flag set to 1, as when it is unset", async ({
+    page,
+    context,
+  }) => {
+    await become(context, "admin_aal1");
+    for (const concrete of Object.values(PROTECTED_ROUTES)) {
+      const path = concrete(await seedData());
+      expect((await visit(page, path, ADMIN_MFA_ON_URL)).url.pathname, path).toBe("/mfa");
+    }
+  });
+});
+
+test.describe("two-factor switched off (ADMIN_MFA_REQUIRED=0)", () => {
+  const at = (path: string) => `${ADMIN_MFA_OFF_URL}${path}`;
+
+  for (const [route, concrete] of Object.entries(PROTECTED_ROUTES)) {
+    test(`${route}: an admin with only a password gets the page, with the banner`, async ({
+      page,
+      context,
+    }) => {
+      await become(context, "admin_aal1");
+      const seed = await seedData();
+      const { status, url } = await visit(page, concrete(seed), ADMIN_MFA_OFF_URL);
+      expect(status).toBe(200);
+      expect(url.pathname).toBe(concrete(seed));
+      await expect(page.getByText(BANNER)).toBeVisible();
+    });
+
+    test(`${route}: every other check still holds`, async ({ page, context }) => {
+      const seed = await seedData();
+      const path = concrete(seed);
+
+      expect((await visit(page, path, ADMIN_MFA_OFF_URL)).url.pathname).toBe("/login");
+
+      await become(context, "unconfirmed_admin");
+      expect((await visit(page, path, ADMIN_MFA_OFF_URL)).url.pathname).toBe("/login");
+
+      await context.clearCookies();
+      await become(context, "patient");
+      const denied = await visit(page, path, ADMIN_MFA_OFF_URL);
+      expect(denied.status).toBe(403);
+      expect(await page.locator("body").innerText()).not.toContain("Contact Person");
+    });
+  }
+
+  test("the banner is plain text with no way to dismiss it", async ({ page, context }) => {
+    await become(context, "admin_aal2");
+    await visit(page, "/", ADMIN_MFA_OFF_URL);
+    const banner = page.getByRole("note").filter({ hasText: BANNER });
+    await expect(banner).toBeVisible();
+    await expect(banner.getByRole("button")).toHaveCount(0);
+  });
+
+  test("an admin who enrolled a factor and signs in with a password alone simply continues", async ({
+    page,
+    context,
+  }) => {
+    const admin = (await become(context, "admin_aal1"))!;
+    await fetch(`${MOCK_SUPABASE_URL}/__mfa-seed?user=${admin.id}&status=verified`);
+    const { status, url } = await visit(page, "/bookings", ADMIN_MFA_OFF_URL);
+    expect(status).toBe(200);
+    expect(url.pathname).toBe("/bookings");
+  });
+
+  test("/mfa is still there and optional: nobody is sent to it, an admin can enrol", async ({
+    page,
+    context,
+  }) => {
+    await become(context, "admin_aal1");
+    await visit(page, "/", ADMIN_MFA_OFF_URL);
+    expect(new URL(page.url()).pathname).toBe("/");
+    await visit(page, "/mfa", ADMIN_MFA_OFF_URL);
+    await expect(page.getByRole("button", { name: "Set up authenticator app" })).toBeVisible();
+    // Enrolling still works end to end.
+    await page.getByRole("button", { name: "Set up authenticator app" }).click();
+    await page.getByLabel("6-digit code").fill("123456");
+    await page.getByRole("button", { name: "Verify" }).click();
+    await expect(page).toHaveURL(at("/"));
+  });
+
+  test("a patient and a signed-out visitor still cannot reach /mfa", async ({ page, context }) => {
+    expect((await visit(page, "/mfa", ADMIN_MFA_OFF_URL)).url.pathname).toBe("/login");
+    await become(context, "patient");
+    expect((await visit(page, "/mfa", ADMIN_MFA_OFF_URL)).status).toBe(404);
+  });
+
+  test("the write actions work at aal1 and still check the admin", async ({ page, context }) => {
+    await become(context, "admin_aal1");
+    const seed = await seedData();
+    await visit(page, `/bookings/${seed.bookingId}`, ADMIN_MFA_OFF_URL);
+    await page.getByRole("button", { name: "Mark completed" }).click();
+    await expect(page.getByRole("button", { name: "Mark completed" })).toHaveCount(0);
+    expect((await bookingById(seed.bookingId)).status).toBe("completed");
+  });
+
+  test("responses stay private and uncached", async ({ context }) => {
+    await become(context, "admin_aal1");
+    const response = await context.request.get(at("/bookings"), { maxRedirects: 0 });
+    expect(response.status()).toBe(200);
+    expect(response.headers()["cache-control"]).toContain("no-store");
+    expect(response.headers()["x-robots-tag"]).toContain("noindex");
   });
 });
