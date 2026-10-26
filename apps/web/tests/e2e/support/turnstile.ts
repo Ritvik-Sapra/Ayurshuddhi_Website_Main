@@ -32,3 +32,15 @@ export const ADMIN_MFA_OFF_URL = "http://localhost:3202";
 export const ADMIN_MFA_OFF_PORT = 3202;
 export const ADMIN_MFA_ON_URL = "http://localhost:3203";
 export const ADMIN_MFA_ON_PORT = 3203;
+
+/** Admin servers for the "what if a dependency stalls or fails" tests (same build, different environment). */
+export const ADMIN_VERCEL_HANG_URL = "http://localhost:3204"; // Vercel never answers
+export const ADMIN_VERCEL_429_URL = "http://localhost:3205"; // Vercel answers 429
+export const ADMIN_DB_STALLED_URL = "http://localhost:3206"; // the database accepts and never answers
+export const ADMIN_DB_FAULT_URL = "http://localhost:3207"; // the database has no bookings or messages tables
+export const ADMIN_EXTRA_PORTS = {
+  vercelHang: 3204,
+  vercel429: 3205,
+  dbStalled: 3206,
+  dbFault: 3207,
+};

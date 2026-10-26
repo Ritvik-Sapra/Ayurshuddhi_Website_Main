@@ -24,6 +24,8 @@ const envSchema = z.object({
   VERCEL_API_TOKEN: z.string().min(1).optional(),
   VERCEL_PROJECT_ID: z.string().min(1).optional(),
   VERCEL_TEAM_ID: z.string().min(1).optional(),
+  /** Test-only: where the Vercel API calls go instead of https://api.vercel.com. Leave unset. */
+  VERCEL_API_BASE_URL: z.url().optional(),
   // Two-factor sign-in (Supabase TOTP, aal2). Unset or any value but exactly "0" means required;
   // read it through isMfaRequired(). Server-only on purpose: never NEXT_PUBLIC_.
   ADMIN_MFA_REQUIRED: z.string().optional(),
@@ -45,6 +47,7 @@ const parsed = envSchema.safeParse({
   VERCEL_API_TOKEN: process.env.VERCEL_API_TOKEN || undefined,
   VERCEL_PROJECT_ID: process.env.VERCEL_PROJECT_ID || undefined,
   VERCEL_TEAM_ID: process.env.VERCEL_TEAM_ID || undefined,
+  VERCEL_API_BASE_URL: process.env.VERCEL_API_BASE_URL || undefined,
   // Kept as typed (no `|| undefined`): only the exact string "0" matters.
   ADMIN_MFA_REQUIRED: process.env.ADMIN_MFA_REQUIRED,
   DB_POOL_MAX: process.env.DB_POOL_MAX,

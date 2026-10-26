@@ -1,7 +1,7 @@
 /** The two Vercel Web Analytics endpoints this app reads. */
 export type VercelKind = "count" | "aggregate";
 
-const BASE = "https://api.vercel.com/v1/query/web-analytics/visits";
+export const BASE = "https://api.vercel.com/v1/query/web-analytics/visits";
 
 /**
  * The request URL for one call: `projectId` always, `teamId` only when set (Vercel wants it for a
@@ -14,8 +14,9 @@ export function vercelUrl(
   kind: VercelKind,
   params: [string, string][],
   ids: { projectId: string; teamId?: string },
+  base: string = BASE,
 ): URL {
-  const url = new URL(`${BASE}/${kind}`);
+  const url = new URL(`${base}/${kind}`);
   url.searchParams.set("projectId", ids.projectId);
   if (ids.teamId) url.searchParams.set("teamId", ids.teamId);
   for (const [key, value] of params) url.searchParams.append(key, value);

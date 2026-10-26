@@ -14,11 +14,18 @@ export const login = {
     bot: "Bot check failed. Please try again.",
     auth: "Sign-in did not finish. Please try again.",
     google: "Google sign-in could not start. Please try again.",
+    unavailable: "The sign-in service is not answering right now. Please try again in a minute.",
   },
 };
 
 export const forbiddenPage = {
   title: "You don't have access",
+  body: "You are signed in, but this account is not set up as an admin. Ask the clinic owner to give you access, or sign out and use a different account.",
+  signOut: "Sign out",
+};
+
+export const notAdminPage = {
+  title: "This account is not an admin",
   body: "You are signed in, but this account is not set up as an admin. Ask the clinic owner to give you access, or sign out and use a different account.",
   signOut: "Sign out",
 };

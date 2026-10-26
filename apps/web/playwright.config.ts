@@ -1,6 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 import { CLINIC_INBOX, TEST_SITE_URL } from "./tests/e2e/support/site";
 import {
+  ADMIN_EXTRA_PORTS,
   ADMIN_FAIL_PORT,
   ADMIN_MFA_OFF_PORT,
   ADMIN_MFA_ON_PORT,
@@ -44,6 +45,12 @@ const adminEnv = {
   NEXT_PUBLIC_TURNSTILE_SITE_KEY: PASS_SITE_KEY,
   TURNSTILE_SECRET_KEY: PASS_SECRET,
   ADMIN_URL: `http://localhost:${ADMIN_PORT}`,
+  // The Vercel Analytics API, answered by the mock (it stands in for api.vercel.com): numbers by
+  // default, and a different project id makes it hang or answer 429 (see mock-supabase.mjs).
+  VERCEL_API_TOKEN: "tok_test",
+  VERCEL_PROJECT_ID: "prj_ok",
+  VERCEL_TEAM_ID: "team_test",
+  VERCEL_API_BASE_URL: "http://localhost:54329",
 };
 
 export default defineConfig({
@@ -145,6 +152,28 @@ export default defineConfig({
       reuseExistingServer: !process.env.CI,
       timeout: 60_000,
     },
+    // The same admin build with one dependency stalled or broken each (see admin-resilience.spec.ts).
+    ...(
+      [
+        [ADMIN_EXTRA_PORTS.vercelHang, { VERCEL_PROJECT_ID: "prj_hang" }],
+        [ADMIN_EXTRA_PORTS.vercel429, { VERCEL_PROJECT_ID: "prj_429" }],
+        [
+          ADMIN_EXTRA_PORTS.dbStalled,
+          { DATABASE_URL: "postgres://postgres:postgres@127.0.0.1:54331/postgres" },
+        ],
+        [
+          ADMIN_EXTRA_PORTS.dbFault,
+          { DATABASE_URL: `${appEnv.DATABASE_URL}?search_path=faultschema` },
+        ],
+      ] as const
+    ).map(([port, env]) => ({
+      env: { ...adminEnv, ...env },
+      cwd: "../admin",
+      command: `npx next start --port ${port}`,
+      url: `http://localhost:${port}/login`,
+      reuseExistingServer: !process.env.CI,
+      timeout: 60_000,
+    })),
     {
       // Supabase's CAPTCHA protection on (SUPABASE_CAPTCHA=1): this server must leave the token
       // for Supabase. Always-fail secret, so a check made here would refuse every request.

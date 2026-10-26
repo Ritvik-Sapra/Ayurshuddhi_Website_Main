@@ -5,6 +5,7 @@ import { z } from "zod";
 import { adminUrl } from "@/backend/env";
 import { emailField } from "@ayurshuddhi/shared/schemas/email";
 import { createSupabaseServerClient } from "@/backend/supabase/server";
+import { safeAdminNext } from "@/backend/auth/safeNext";
 import { verifyBeforeSupabase } from "@/backend/services/turnstile";
 
 /**
@@ -45,7 +46,8 @@ export async function signInWithPasswordAction(
     options: { captchaToken: captchaToken.data },
   });
   if (error) return { error: error.code === "captcha_failed" ? "bot" : "failed" };
-  redirect("/");
+  // `next` came from the form: only a safe same-site path, never a sign-in page, is followed.
+  redirect(safeAdminNext(formData.get("next")));
 }
 
 /** Starts the Google OAuth redirect; /auth/callback finishes the sign-in. */

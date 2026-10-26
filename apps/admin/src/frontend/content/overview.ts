@@ -7,6 +7,7 @@ import { compareVisitorPill, compareWithLastWeek, plural } from "@/frontend/lib/
  */
 export const overview = {
   loading: "Loading…",
+  unavailable: "These numbers can't be loaded right now. Please try again in a minute.",
   title: "Overview",
   greeting: { morning: "Good morning", afternoon: "Good afternoon", evening: "Good evening" },
   tiles: {

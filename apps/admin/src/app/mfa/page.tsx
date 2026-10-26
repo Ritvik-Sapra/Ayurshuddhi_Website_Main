@@ -10,9 +10,13 @@ import { getAdminSession } from "@/backend/auth/requireAdmin";
 import { createSupabaseServerClient } from "@/backend/supabase/server";
 import { MfaChallengeForm, MfaEnrollForm } from "@/frontend/components/forms/MfaForms";
 import { CenteredCard } from "@/frontend/components/layout/CenteredCard";
+import { TIMEOUTS, withTimeout } from "@/backend/timeout";
 import { mfaPage } from "@/frontend/content/mfa";
+import { unavailablePage } from "@/frontend/content/site";
 import { buttonClass } from "@/frontend/lib/ui";
 import { safeAdminNext } from "@/backend/auth/safeNext";
+
+export const maxDuration = 30;
 
 export const metadata: Metadata = { title: mfaPage.title };
 
@@ -34,11 +38,23 @@ export default async function MfaPage({
   const session = await getAdminSession();
   if (session.status === "signed_out") redirect("/login");
   if (session.status === "forbidden") notFound();
+  if (session.status === "unavailable") {
+    return (
+      <CenteredCard title={unavailablePage.title}>
+        <p role="alert">{unavailablePage.body}</p>
+      </CenteredCard>
+    );
+  }
   if (session.aal2) redirect(next);
 
   const supabase = await createSupabaseServerClient();
-  const { data } = await supabase.auth.mfa.listFactors();
-  const enrolled = (data?.totp.length ?? 0) > 0;
+  // A listing that does not answer in time counts as "no factor yet": the enroll step then checks again on the server.
+  const listed = await withTimeout(
+    supabase.auth.mfa.listFactors(),
+    TIMEOUTS.auth,
+    "auth listFactors",
+  ).catch(() => null);
+  const enrolled = (listed?.data?.totp.length ?? 0) > 0;
 
   return (
     <CenteredCard title={mfaPage.title}>

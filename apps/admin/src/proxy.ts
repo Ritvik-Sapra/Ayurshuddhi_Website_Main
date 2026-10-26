@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import { updateSession } from "@/backend/supabase/proxy";
 
-/** Refreshes the Supabase session cookies for every page request. Access control is requireAdmin(). */
+/** Sends visitors without a session to /login at once, and refreshes the Supabase session cookies of everyone else. Access control is requireAdmin(). */
 export async function proxy(request: NextRequest) {
   return updateSession(request);
 }

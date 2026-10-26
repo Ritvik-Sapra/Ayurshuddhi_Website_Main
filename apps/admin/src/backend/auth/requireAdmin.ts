@@ -1,11 +1,13 @@
 import "server-only";
 import { and, eq, isNull } from "drizzle-orm";
-import { forbidden, redirect } from "next/navigation";
+import { forbidden, redirect, unstable_rethrow } from "next/navigation";
 import { cache } from "react";
 import { profiles } from "@ayurshuddhi/db/schema";
 import { db } from "@/backend/db/client";
 import { isMfaRequired } from "@/backend/env";
+import { authUnavailable } from "@/backend/auth/authUnavailable";
 import { createSupabaseServerClient } from "@/backend/supabase/server";
+import { TIMEOUTS, withTimeout } from "@/backend/timeout";
 
 export type Admin = { id: string; email: string; firstName: string };
 
@@ -20,12 +22,23 @@ export const MFA_PATH = "/mfa";
 export type AdminState =
   | { status: "signed_out" }
   | { status: "forbidden" }
+  /** The database or Supabase Auth did not answer in time (or failed): nobody is let in, and nobody is told they are signed out. */
+  | { status: "unavailable" }
   | { status: "aal1"; admin: Admin }
   | { status: "ok"; admin: Admin };
 
-type AdminSession =
+/** Thrown by `requireAdmin()` when the guard could not decide in time; the layout turns it into a "temporarily unavailable" page. */
+export class GuardUnavailableError extends Error {
+  constructor() {
+    super("The admin guard could not reach the database or sign-in service");
+    this.name = "GuardUnavailableError";
+  }
+}
+
+export type AdminSession =
   | { status: "signed_out" }
   | { status: "forbidden" }
+  | { status: "unavailable" }
   /** `aal2`: whether the session carries an authenticator code; null when not looked up yet. */
   | { status: "admin"; admin: Admin; aal2: boolean | null };
 
@@ -56,12 +69,22 @@ function asAdmin(
  */
 export async function hasAal2(userId: string): Promise<boolean> {
   const supabase = await createSupabaseServerClient();
-  const { data, error } = await supabase.auth.getClaims();
-  return !error && data?.claims.sub === userId && data.claims.aal === "aal2";
+  try {
+    const { data, error } = await withTimeout(
+      supabase.auth.getClaims(),
+      TIMEOUTS.auth,
+      "auth getClaims",
+    );
+    return !error && data?.claims.sub === userId && data.claims.aal === "aal2";
+  } catch {
+    return false;
+  }
 }
 
 /**
- * A confirmed, non-deleted admin by the verified `getUser()`. Never throws.
+ * A confirmed, non-deleted admin by the verified `getUser()`. Never throws, and never waits
+ * longer than about 5 s for any one call: a database or Auth call that stalls or fails gives
+ * "unavailable" (logged by error name only), so the request always finishes.
  *
  * "page" (renders): the verified token claims come first (local when the project signs with
  * asymmetric keys), then `getUser()` and the role query run together, the query keyed by the
@@ -71,33 +94,48 @@ export async function hasAal2(userId: string): Promise<boolean> {
  * level is looked up later, only when two-factor is required.
  */
 async function loadAdmin(mode: "page" | "action"): Promise<AdminSession> {
-  const supabase = await createSupabaseServerClient();
+  try {
+    const supabase = await createSupabaseServerClient();
 
-  if (mode === "action") {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    // An address that was never confirmed is "not signed in".
-    if (!user?.email_confirmed_at) return { status: "signed_out" };
-    const [profile] = await profileOf(user.id);
+    if (mode === "action") {
+      const {
+        data: { user },
+        error,
+      } = await withTimeout(supabase.auth.getUser(), TIMEOUTS.auth, "auth getUser");
+      if (authUnavailable(error)) return { status: "unavailable" };
+      // An address that was never confirmed is "not signed in".
+      if (!user?.email_confirmed_at) return { status: "signed_out" };
+      const [profile] = await withTimeout(profileOf(user.id), TIMEOUTS.db, "profile query");
+      const admin = asAdmin(user, profile);
+      return admin ? { status: "admin", admin, aal2: null } : { status: "forbidden" };
+    }
+
+    const { data: verified, error: claimsError } = await withTimeout(
+      supabase.auth.getClaims(),
+      TIMEOUTS.auth,
+      "auth getClaims",
+    );
+    if (authUnavailable(claimsError)) return { status: "unavailable" };
+    const sub = claimsError ? undefined : verified?.claims.sub;
+    if (!sub) return { status: "signed_out" };
+    const [{ data: userData, error: userError }, [profile]] = await Promise.all([
+      withTimeout(supabase.auth.getUser(), TIMEOUTS.auth, "auth getUser"),
+      withTimeout(profileOf(sub), TIMEOUTS.db, "profile query"),
+    ]);
+    if (authUnavailable(userError)) return { status: "unavailable" };
+    const user = userData.user;
+    if (!user?.email_confirmed_at || user.id !== sub) return { status: "signed_out" };
     const admin = asAdmin(user, profile);
-    return admin ? { status: "admin", admin, aal2: null } : { status: "forbidden" };
+    return admin
+      ? { status: "admin", admin, aal2: verified?.claims.aal === "aal2" }
+      : { status: "forbidden" };
+  } catch (error) {
+    // Next signals "this render is dynamic" (and redirects) with errors: they must pass through.
+    unstable_rethrow(error);
+    // The error name only: the message of a database error can carry the query's values.
+    console.error(`[guard] unavailable ${error instanceof Error ? error.name : "unknown"}`);
+    return { status: "unavailable" };
   }
-
-  const { data: verified, error } = await supabase.auth.getClaims();
-  const sub = error ? undefined : verified?.claims.sub;
-  if (!sub) return { status: "signed_out" };
-  const [
-    {
-      data: { user },
-    },
-    [profile],
-  ] = await Promise.all([supabase.auth.getUser(), profileOf(sub)]);
-  if (!user?.email_confirmed_at || user.id !== sub) return { status: "signed_out" };
-  const admin = asAdmin(user, profile);
-  return admin
-    ? { status: "admin", admin, aal2: verified?.claims.aal === "aal2" }
-    : { status: "forbidden" };
 }
 
 /** The admin session for a page render (see `loadAdmin`); one lookup per request. */
@@ -129,6 +167,7 @@ export async function requireAdmin(): Promise<Admin> {
   const state = await getAdminState();
   if (state.status === "signed_out") redirect("/login");
   if (state.status === "forbidden") forbidden();
+  if (state.status === "unavailable") throw new GuardUnavailableError();
   if (state.status === "aal1") redirect(MFA_PATH);
   return state.admin;
 }
@@ -139,7 +178,8 @@ export async function requireAdmin(): Promise<Admin> {
  * an action may use.
  */
 export async function requireAdminForAction(): Promise<
-  { ok: true; admin: Admin } | { ok: false; error: "signed_out" | "forbidden" | "mfa_required" }
+  | { ok: true; admin: Admin }
+  | { ok: false; error: "signed_out" | "forbidden" | "mfa_required" | "unavailable" }
 > {
   const state = await getActionState();
   if (state.status === "ok") return { ok: true, admin: state.admin };

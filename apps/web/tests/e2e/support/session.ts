@@ -12,6 +12,8 @@ export type TestUser = {
   provider?: "email" | "google";
   /** Authenticator assurance level the session token carries (admin app: aal2 passes the MFA gate). */
   aal?: "aal1" | "aal2";
+  /** True for a session whose access token ran out an hour ago (its refresh token is no good either). */
+  expired?: boolean;
   /** False for an account whose email address is not confirmed yet. */
   emailConfirmed?: boolean;
 };
@@ -34,7 +36,7 @@ export function newTestUser(overrides: Partial<TestUser> = {}): TestUser {
  * token is a fake JWT that only tests/e2e/support/mock-supabase.mjs accepts.
  */
 export async function signIn(context: BrowserContext, baseURL: string, user: TestUser) {
-  const expiresAt = Math.floor(Date.now() / 1000) + 3600;
+  const expiresAt = Math.floor(Date.now() / 1000) + (user.expired ? -3600 : 3600);
   const userMetadata = user.fullName ? { full_name: user.fullName } : {};
   const accessToken = fakeAccessToken(user);
   const session = {
