@@ -17,6 +17,7 @@ export function fakeAccessToken({
   userMetadata,
   emailConfirmed = true,
   aal,
+  expired = false,
 }) {
   const b64 = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
   return [
@@ -33,7 +34,7 @@ export function fakeAccessToken({
       ...(aal
         ? { aal, amr: [{ method: aal === "aal2" ? "totp" : "password", timestamp: 0 }] }
         : {}),
-      exp: Math.floor(Date.now() / 1000) + 3600,
+      exp: Math.floor(Date.now() / 1000) + (expired ? -3600 : 3600),
       aud: "authenticated",
       e2e: true,
     }),

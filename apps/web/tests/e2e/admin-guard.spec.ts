@@ -62,6 +62,20 @@ function discoverRoutes(): string[] {
   return [...new Set(found)].sort();
 }
 
+/** Every page.tsx and route.ts under apps/admin/src/app. */
+function discoverFiles(): string[] {
+  const files: string[] = [];
+  const walk = (dir: string) => {
+    for (const name of readdirSync(dir)) {
+      const full = join(dir, name);
+      if (statSync(full).isDirectory()) walk(full);
+      else if (/^(page\.tsx|route\.ts)$/.test(name)) files.push(full);
+    }
+  };
+  walk(APP_DIR);
+  return files;
+}
+
 async function seedData(): Promise<Seed> {
   const service = await seedBookableService();
   const booking = await seedBookingRow(service, {
@@ -98,6 +112,14 @@ test.describe("every route is in the matrix or the public list", () => {
     expect(
       unlisted,
       `new routes need a row in PROTECTED_ROUTES (or a reason to be public)`,
+    ).toEqual([]);
+    // Every page and route handler caps its running time: a hang fails in 30 s, not in 300.
+    const missing = discoverFiles().filter(
+      (file) => !/export const maxDuration = 30;/.test(readFileSync(file, "utf8")),
+    );
+    expect(
+      missing,
+      "export const maxDuration = 30; (statically readable) in every page.tsx and route.ts",
     ).toEqual([]);
     // And the other way: a stale row would silently test nothing.
     expect(known.filter((route) => !discovered.includes(route))).toEqual([]);

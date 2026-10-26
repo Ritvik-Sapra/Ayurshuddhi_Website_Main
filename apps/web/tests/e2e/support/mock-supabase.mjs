@@ -3,6 +3,7 @@
 // It also stands in for the Resend API (POST /emails), which the app reaches through RESEND_BASE_URL.
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
+import { createServer as createTcpServer } from "node:net";
 import { fakeAccessToken, idForEmail } from "./ids.mjs";
 
 const PORT = Number(process.env.MOCK_SUPABASE_PORT ?? 54329);
@@ -125,6 +126,26 @@ const server = createServer(async (request, response) => {
   }
   urlsSeen.push(request.url ?? "");
   if (path === "/health") return send(200, { ok: true });
+  // Vercel Web Analytics API (the admin app's Analytics and Overview), by project id: "prj_hang"
+  // never answers, "prj_429" and "prj_403" answer with that status, any other project gets numbers.
+  if (path.startsWith("/v1/query/web-analytics/visits/")) {
+    const projectId = url.searchParams.get("projectId") ?? "";
+    if (projectId === "prj_hang") return; // the connection stays open, nothing is sent
+    if (projectId === "prj_429") return send(429, { error: { code: "rate_limited" } });
+    if (projectId === "prj_403") return send(403, { error: { code: "forbidden" } });
+    if (path.endsWith("/count")) {
+      return send(200, { data: { pageviews: 120, visitors: 45 }, query: {}, version: 1 });
+    }
+    const rows = Array.from({ length: 31 }, (_, index) => ({
+      timestamp: new Date(Date.UTC(2026, 9, 1 + index)).toISOString(),
+      pageviews: 10 + index,
+      visitors: 5 + (index % 7),
+      requestPath: index % 2 ? "/book" : "/",
+      referrerHostname: "google.com",
+      deviceType: index % 3 ? "mobile" : "desktop",
+    }));
+    return send(200, { data: rows, query: {}, version: 1 });
+  }
   // Tests ask which request URLs (paths and query strings) reached this mock.
   if (path === "/__urls-seen") return send(200, { urls: urlsSeen });
   // Tests ask whether a sign-up for this address ever reached "Supabase".
@@ -494,3 +515,10 @@ const server = createServer(async (request, response) => {
 });
 
 server.listen(PORT, "127.0.0.1", () => console.log(`mock supabase on ${PORT}`));
+
+// A database that accepts the connection and then says nothing, like a stalled pooler: what a
+// query against it does is the test (the admin app must give up, not wait).
+createTcpServer((socket) => {
+  socket.on("data", () => {});
+  socket.on("error", () => {});
+}).listen(Number(process.env.BLACKHOLE_DB_PORT ?? 54331), "127.0.0.1");

@@ -218,3 +218,19 @@ export async function bookingById(id: string) {
   >`select status, cancelled_by, cancel_reason from bookings where id = ${id}`;
   return row;
 }
+
+/**
+ * A schema that holds only a profiles table: a connection with `search_path=faultschema` (the admin
+ * server on :3207) finds its admin there but has no bookings or messages tables, so every page query
+ * fails fast. For tests of what the admin app does when a query fails.
+ */
+export async function seedFaultAdmin(user: { id: string; email: string }) {
+  await sql`create schema if not exists faultschema`;
+  await sql`
+    create table if not exists faultschema.profiles (
+      id uuid primary key, email text, full_name text, role text, deleted_at timestamptz)`;
+  await sql`
+    insert into faultschema.profiles (id, email, full_name, role)
+    values (${user.id}, ${user.email}, 'Fault Admin', 'admin')
+    on conflict (id) do update set role = 'admin', deleted_at = null`;
+}
