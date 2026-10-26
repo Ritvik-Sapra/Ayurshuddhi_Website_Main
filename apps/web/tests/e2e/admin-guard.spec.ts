@@ -163,12 +163,21 @@ test.describe("route x role", () => {
     expect((await visit(page, "/mfa")).url.pathname).toBe("/");
   });
 
-  test("an unknown id is a 404 for an aal2 admin, not an error", async ({ page, context }) => {
+  test("an unknown id shows the not-found page for an aal2 admin, not an error", async ({
+    page,
+    context,
+  }) => {
     await become(context, "admin_aal2");
     const missing = "00000000-0000-4000-8000-000000000000";
-    expect((await visit(page, `/bookings/${missing}`)).status).toBe(404);
-    expect((await visit(page, `/messages/${missing}`)).status).toBe(404);
-    expect((await visit(page, "/bookings/not-a-uuid")).status).toBe(404);
+    // The pages stream behind a loading skeleton (loading.tsx), so the status line is sent before
+    // the lookup finishes: a missing row is the not-found page with a 200, the same as a real one.
+    for (const path of [`/bookings/${missing}`, `/messages/${missing}`, "/bookings/not-a-uuid"]) {
+      const { status } = await visit(page, path);
+      expect(status, path).toBeLessThan(500);
+      await expect(page.getByRole("heading", { level: 1 }), path).toContainText(
+        "can't find that page",
+      );
+    }
   });
 });
 
@@ -363,6 +372,35 @@ test.describe("two-factor switched off (ADMIN_MFA_REQUIRED=0)", () => {
     await become(context, "admin_aal1");
     const response = await context.request.get(at("/bookings"), { maxRedirects: 0 });
     expect(response.status()).toBe(200);
+    expect(response.headers()["cache-control"]).toContain("no-store");
+    expect(response.headers()["x-robots-tag"]).toContain("noindex");
+  });
+});
+
+test.describe("caching: pages are never cached, static assets keep Next's own long caching", () => {
+  test("a hashed /_next/static file is immutable, not no-store, but still unframeable and noindex", async ({
+    request,
+  }) => {
+    const html = await (await request.get(`${ADMIN_URL}/login`)).text();
+    const chunk = html.match(/\/_next\/static\/[^"'\s]+\.js/)?.[0];
+    expect(chunk, "a script on the sign-in page").toBeTruthy();
+    const response = await request.get(`${ADMIN_URL}${chunk}`);
+    expect(response.status()).toBe(200);
+    const headers = response.headers();
+    expect(headers["cache-control"]).toContain("immutable");
+    expect(headers["cache-control"]).not.toContain("no-store");
+    // The security headers are on every response, static files too.
+    expect(headers["x-robots-tag"]).toContain("noindex");
+    expect(headers["x-content-type-options"]).toBe("nosniff");
+    expect(headers["referrer-policy"]).toBe("no-referrer");
+    expect(headers["content-security-policy"]).toContain("frame-ancestors 'none'");
+  });
+
+  test("a Server Action response is no-store too", async ({ request }) => {
+    const response = await request.post(`${ADMIN_URL}/login`, {
+      headers: { "next-action": "0".repeat(40), "content-type": "text/plain;charset=UTF-8" },
+      data: "[]",
+    });
     expect(response.headers()["cache-control"]).toContain("no-store");
     expect(response.headers()["x-robots-tag"]).toContain("noindex");
   });

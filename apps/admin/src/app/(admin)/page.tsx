@@ -8,7 +8,8 @@ import {
   getTodaysVisits,
   getUpcoming,
 } from "@/backend/queries/overview";
-import { getVisitorTotals, periodOf } from "@/backend/metrics/vercel";
+import { Suspense } from "react";
+import { OverviewTilesLoader } from "@/app/(admin)/_sections/OverviewTilesLoader";
 import { NeedsAttention } from "@/frontend/components/sections/overview/NeedsAttention";
 import { OverviewTiles } from "@/frontend/components/sections/overview/OverviewTiles";
 import { DailyChart } from "@/frontend/components/sections/overview/DailyChart";
@@ -21,16 +22,16 @@ export const metadata: Metadata = { title: overview.title };
 export default async function OverviewPage() {
   const admin = await requireAdmin();
   const now = new Date();
-  const [todaysVisits, upcoming, newBookings, cash, perDay, recentMessages, visitors] =
-    await Promise.all([
-      getTodaysVisits(),
-      getUpcoming(),
-      getBookingsWeekly(),
-      getCashExpected(),
-      getBookingsPerDay(),
-      getRecentMessages(),
-      getVisitorTotals(periodOf(7)),
-    ]);
+  // One Promise.all for our own database (the website-visitor tile streams in on its own below).
+  const [todaysVisits, upcoming, newBookings, cash, perDay, recentMessages] = await Promise.all([
+    getTodaysVisits(),
+    getUpcoming(),
+    getBookingsWeekly(),
+    getCashExpected(),
+    getBookingsPerDay(),
+    getRecentMessages(),
+  ]);
+  const tiles = { now, todaysVisits, upcoming, newBookings, cash };
 
   return (
     <>
@@ -39,14 +40,9 @@ export default async function OverviewPage() {
         intro={formatToday(now)}
       />
       <NeedsAttention now={now} visits={todaysVisits} messages={recentMessages} />
-      <OverviewTiles
-        now={now}
-        todaysVisits={todaysVisits}
-        upcoming={upcoming}
-        newBookings={newBookings}
-        cash={cash}
-        visitors={visitors.ok ? visitors.data : null}
-      />
+      <Suspense fallback={<OverviewTiles {...tiles} visitors="loading" />}>
+        <OverviewTilesLoader {...tiles} />
+      </Suspense>
       <DailyChart days={perDay} now={now} chart={overview.chart} />
     </>
   );

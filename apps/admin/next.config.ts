@@ -17,9 +17,11 @@ const nextConfig: NextConfig = {
     return [
       { source: "/:path*", headers: securityHeaders },
       {
-        // Patient data must never be cached, by the browser or a proxy. Every page and route
-        // handler; only the build's hashed static files and the image optimiser are left out.
-        source: "/((?!_next/static|_next/image).*)",
+        // Patient data must never be cached, by the browser or a proxy: every page, route handler
+        // and Server Action response. Everything under /_next/ (hashed chunks, fonts, the image
+        // optimiser) and the public image and font files keep Next's own long-lived caching.
+        source:
+          "/((?!_next/|.*\\.(?:svg|png|jpe?g|webp|avif|gif|ico|woff2?|ttf|otf)$).*)",
         headers: [{ key: "Cache-Control", value: "no-store" }],
       },
     ];

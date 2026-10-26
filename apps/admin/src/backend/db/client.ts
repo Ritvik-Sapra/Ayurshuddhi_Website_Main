@@ -1,5 +1,5 @@
 import "server-only";
 import { createDb } from "@ayurshuddhi/db/client";
-import { env } from "@/backend/env";
+import { dbPoolMax, env } from "@/backend/env";
 
-export const db = createDb(env.DATABASE_URL);
+export const db = createDb(env.DATABASE_URL, { max: dbPoolMax });

@@ -27,6 +27,8 @@ const envSchema = z.object({
   // Two-factor sign-in (Supabase TOTP, aal2). Unset or any value but exactly "0" means required;
   // read it through isMfaRequired(). Server-only on purpose: never NEXT_PUBLIC_.
   ADMIN_MFA_REQUIRED: z.string().optional(),
+  // Database connections per server instance (1 to 10, default 4). Anything unreadable gives 4.
+  DB_POOL_MAX: z.string().optional(),
   // This app's own public origin, for the Google sign-in redirect. Falls back to the project's
   // production URL that Vercel sets, and to localhost in development (see adminUrl).
   ADMIN_URL: z.url().optional(),
@@ -45,6 +47,7 @@ const parsed = envSchema.safeParse({
   VERCEL_TEAM_ID: process.env.VERCEL_TEAM_ID || undefined,
   // Kept as typed (no `|| undefined`): only the exact string "0" matters.
   ADMIN_MFA_REQUIRED: process.env.ADMIN_MFA_REQUIRED,
+  DB_POOL_MAX: process.env.DB_POOL_MAX,
   ADMIN_URL: process.env.ADMIN_URL || undefined,
   VERCEL_PROJECT_PRODUCTION_URL: process.env.VERCEL_PROJECT_PRODUCTION_URL || undefined,
 });
@@ -74,3 +77,9 @@ export function adminUrl(): string {
 export function isMfaRequired(): boolean {
   return parseMfaRequired(env.ADMIN_MFA_REQUIRED);
 }
+
+/** DB_POOL_MAX as a whole number between 1 and 10; 4 when unset, empty or not a number. */
+export const dbPoolMax = (() => {
+  const value = Number.parseInt(env.DB_POOL_MAX ?? "", 10);
+  return Number.isFinite(value) ? Math.min(10, Math.max(1, value)) : 4;
+})();

@@ -28,7 +28,9 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
       },
     },
   );
-  // Validates the token with Supabase and rotates it when it is close to expiry.
-  await supabase.auth.getUser();
+  // Verifies the token (locally when the project signs with asymmetric keys, with one call to
+  // Supabase Auth otherwise) and rotates it when it is close to expiry. Not an access check:
+  // requireAdmin() decides who gets in, with getUser().
+  await supabase.auth.getClaims();
   return response;
 }
