@@ -1,4 +1,5 @@
 export const common = {
+  loading: "Loading…",
   unnamedPatient: "an unnamed patient",
   unnamed: "No name given",
   helpToggle: "What does this mean?",

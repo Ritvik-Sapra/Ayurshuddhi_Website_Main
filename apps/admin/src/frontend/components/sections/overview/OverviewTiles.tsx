@@ -2,7 +2,7 @@ import { StatTile } from "@/frontend/components/ui/StatTile";
 import { overview } from "@/frontend/content/overview";
 import { formatDateTime, formatMoney, formatTime } from "@/frontend/lib/format";
 
-type OverviewTilesProps = {
+export type OverviewTilesProps = {
   now: Date;
   /** Today's visits, in time order. */
   todaysVisits: { startsAt: string; patientName: string | null }[];
@@ -10,7 +10,7 @@ type OverviewTilesProps = {
   newBookings: { thisWeek: number; lastWeek: number };
   cash: { paise: number; visits: number };
   /** Website visitors, last 7 days and the 7 before; null (tile hidden) when Vercel is not connected or fails. */
-  visitors: { now: { visitors: number }; before: { visitors: number } | null } | null;
+  visitors: { now: { visitors: number }; before: { visitors: number } | null } | null | "loading";
 };
 
 /**
@@ -66,7 +66,17 @@ export function OverviewTiles({
         pill={tiles.newBookings.pill(newBookings.thisWeek, newBookings.lastWeek)}
         help={tiles.newBookings.help}
       />
-      {visitors ? (
+      {visitors === "loading" ? (
+        <section
+          aria-label={tiles.visitors.title}
+          aria-busy="true"
+          className="flex flex-col gap-2 rounded-card border border-border bg-canvas p-4"
+        >
+          <h3 className="text-sm font-semibold">{tiles.visitors.title}</h3>
+          <div className="h-8 w-16 rounded-card bg-surface motion-safe:animate-pulse" />
+          <p className="text-sm text-ink-muted">{overview.loading}</p>
+        </section>
+      ) : visitors ? (
         <StatTile
           id="website-visitors"
           label={tiles.visitors.title}

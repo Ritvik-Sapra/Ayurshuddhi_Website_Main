@@ -76,7 +76,7 @@ export const analytics = {
   intro: "How many people visit the website, and how many of them book.",
   periodLabel: "Show numbers for",
   periods: { "7": "Last 7 days", "30": "Last 30 days" },
-  notConnected: "Website visitor numbers aren't connected yet.",
+  /** For the sections that read our own database; Vercel failures use vercelErrors. */
   unavailable: "These numbers can't be loaded right now. Please try again in a few minutes.",
   visitors: {
     section: "People visiting the website",

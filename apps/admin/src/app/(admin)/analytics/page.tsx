@@ -1,24 +1,20 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { z } from "zod";
 import { requireAdmin } from "@/backend/auth/requireAdmin";
-import {
-  getBookPageVisitors,
-  getDailyVisitors,
-  getMonthPageviews,
-  getTopBy,
-  getVisitorTotals,
-  periodOf,
-  vercelConfigured,
-} from "@/backend/metrics/vercel";
-import { getAccounts, getBookingsMade, getDatabaseSizeMb } from "@/backend/queries/analytics";
+import { periodOf } from "@/backend/metrics/vercel";
+import { getAccounts, getDatabaseSizeMb } from "@/backend/queries/analytics";
 import { AccountsDatabase } from "@/frontend/components/sections/analytics/AccountsDatabase";
-import { Allowance } from "@/frontend/components/sections/analytics/Allowance";
-import { Funnel } from "@/frontend/components/sections/analytics/Funnel";
-import { WebsiteVisitors } from "@/frontend/components/sections/analytics/WebsiteVisitors";
 import { PageHeader } from "@/frontend/components/ui/PageHeader";
+import { SectionSkeleton } from "@/frontend/components/ui/Skeleton";
 import { Tabs } from "@/frontend/components/ui/Tabs";
 import { analytics } from "@/frontend/content/analytics";
 import { listHref } from "@/frontend/lib/links";
+import {
+  AllowanceSection,
+  FunnelSection,
+  VisitorsSection,
+} from "@/app/(admin)/_sections/analyticsSections";
 
 export const metadata: Metadata = { title: analytics.title };
 
@@ -34,64 +30,9 @@ export default async function AnalyticsPage({
   const period = periodOf(days);
   const now = new Date();
 
-  // Independent sources, loaded together; each one that fails only hides its own section.
-  const top = (dimension: Parameters<typeof getTopBy>[0]) => getTopBy(dimension, period);
-  const [
-    totals,
-    daily,
-    pages,
-    referrers,
-    countries,
-    devices,
-    browsers,
-    systems,
-    bookVisitors,
-    monthViews,
-    bookings,
-    accounts,
-    size,
-  ] = await Promise.all([
-    getVisitorTotals(period),
-    getDailyVisitors(period),
-    top("requestPath"),
-    top("referrerHostname"),
-    top("country"),
-    top("deviceType"),
-    top("browserName"),
-    top("osName"),
-    getBookPageVisitors(period),
-    getMonthPageviews(),
-    getBookingsMade(period.days),
-    getAccounts(days),
-    getDatabaseSizeMb(),
-  ]);
-
-  const web =
-    totals.ok &&
-    daily.ok &&
-    pages.ok &&
-    referrers.ok &&
-    countries.ok &&
-    devices.ok &&
-    browsers.ok &&
-    systems.ok
-      ? {
-          totals: totals.data,
-          daily: daily.data,
-          pages: pages.data,
-          referrers: referrers.data,
-          countries: countries.data,
-          devices: devices.data,
-          browsers: browsers.data,
-          systems: systems.data,
-        }
-      : null;
-  const funnel =
-    bookVisitors.ok && bookings.ok
-      ? { visitors: bookVisitors.data, bookings: bookings.data }
-      : null;
-  const vercelNotice = (loaded: unknown) =>
-    !vercelConfigured ? analytics.notConnected : loaded ? null : analytics.unavailable;
+  // Our own database: quick, so the shell (header, tabs, these cards) goes out with them. The
+  // Vercel sections below stream in behind their own skeletons.
+  const [accounts, size] = await Promise.all([getAccounts(days), getDatabaseSizeMb()]);
 
   return (
     <>
@@ -105,17 +46,20 @@ export default async function AnalyticsPage({
           href: listHref("/analytics", { days: key }),
         }))}
       />
-      <WebsiteVisitors data={web} notice={vercelNotice(web)} now={now} days={days} />
-      <Funnel data={funnel} notice={vercelNotice(funnel)} />
+      <Suspense fallback={<SectionSkeleton title={analytics.visitors.section} blocks={2} />}>
+        <VisitorsSection period={period} now={now} days={days} />
+      </Suspense>
+      <Suspense fallback={<SectionSkeleton title={analytics.funnel.section} blocks={1} />}>
+        <FunnelSection period={period} />
+      </Suspense>
       <AccountsDatabase
         accounts={accounts.ok ? accounts.data : null}
         databaseMb={size.ok ? size.data : null}
         days={days}
       />
-      <Allowance
-        used={monthViews.ok ? monthViews.data : null}
-        notice={vercelNotice(monthViews.ok)}
-      />
+      <Suspense fallback={<SectionSkeleton title={analytics.allowance.section} blocks={1} />}>
+        <AllowanceSection period={period} />
+      </Suspense>
       <p className="text-sm text-ink-muted">
         {analytics.footer}{" "}
         <a

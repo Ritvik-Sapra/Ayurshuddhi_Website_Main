@@ -6,7 +6,7 @@ import {
   verifyChallengeAction,
 } from "@/backend/actions/mfa";
 import { signOutAction } from "@/backend/actions/auth";
-import { getAdminSession, hasAal2 } from "@/backend/auth/requireAdmin";
+import { getAdminSession } from "@/backend/auth/requireAdmin";
 import { createSupabaseServerClient } from "@/backend/supabase/server";
 import { MfaChallengeForm, MfaEnrollForm } from "@/frontend/components/forms/MfaForms";
 import { CenteredCard } from "@/frontend/components/layout/CenteredCard";
@@ -34,7 +34,7 @@ export default async function MfaPage({
   const session = await getAdminSession();
   if (session.status === "signed_out") redirect("/login");
   if (session.status === "forbidden") notFound();
-  if (await hasAal2(session.admin.id)) redirect(next);
+  if (session.aal2) redirect(next);
 
   const supabase = await createSupabaseServerClient();
   const { data } = await supabase.auth.mfa.listFactors();

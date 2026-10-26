@@ -1,7 +1,7 @@
 "use server";
 import "server-only";
 import { redirect } from "next/navigation";
-import { getAdminSession } from "@/backend/auth/requireAdmin";
+import { getAdminSessionForAction } from "@/backend/auth/requireAdmin";
 import { createSupabaseServerClient } from "@/backend/supabase/server";
 import type { MfaEnrollResult, MfaVerifyState } from "@ayurshuddhi/shared/schemas/mfa";
 import { safeAdminNext } from "@/backend/auth/safeNext";
@@ -30,7 +30,7 @@ async function totpFactors(supabase: Supabase) {
 }
 
 async function isAdminSession(): Promise<boolean> {
-  return (await getAdminSession()).status === "admin";
+  return (await getAdminSessionForAction()).status === "admin";
 }
 
 /** Step 1 of enrollment: drops stale unverified factors, then asks Supabase for a new secret and QR code. */

@@ -6,6 +6,7 @@ import { compareVisitorPill, compareWithLastWeek, plural } from "@/frontend/lib/
  * it. Comparisons are in words ("4 more than last week") and only appear when either week has data.
  */
 export const overview = {
+  loading: "Loading…",
   title: "Overview",
   greeting: { morning: "Good morning", afternoon: "Good afternoon", evening: "Good evening" },
   tiles: {

@@ -1,35 +1,26 @@
-import { AnalyticsSection } from "@/frontend/components/sections/analytics/AnalyticsSection";
 import { DailyChart } from "@/frontend/components/sections/overview/DailyChart";
+import { InfoPanel } from "@/frontend/components/ui/InfoPanel";
 import { ProgressBar } from "@/frontend/components/ui/ProgressBar";
 import { StatTile } from "@/frontend/components/ui/StatTile";
-import {
-  analytics,
-  countryName,
-  deviceName,
-  pageName,
-  referrerName,
-} from "@/frontend/content/analytics";
+import { analytics, deviceName, pageName, referrerName } from "@/frontend/content/analytics";
 
 type Row = { name: string | null; visitors: number };
 
-export type WebsiteVisitorsData = {
-  totals: {
-    now: { visitors: number; pageviews: number };
-    before: { visitors: number; pageviews: number } | null;
-  };
-  daily: { day: string; total: number }[];
-  pages: Row[];
-  referrers: Row[];
-  countries: Row[];
-  devices: Row[];
-  browsers: Row[];
-  systems: Row[];
+/** One part of the section: its data, or the notice that explains why it is missing. */
+export type Block<T> = { data: T; notice: null } | { data: null; notice: string };
+
+export type Totals = {
+  now: { visitors: number; pageviews: number };
+  before: { visitors: number; pageviews: number } | null;
 };
 
 type WebsiteVisitorsProps = {
-  /** null: the numbers could not be loaded, `notice` says why. */
-  data: WebsiteVisitorsData | null;
-  notice: string | null;
+  /** Each part loads (and fails) on its own, so one failed call hides only its own part. */
+  totals: Block<Totals>;
+  daily: Block<{ day: string; total: number }[]>;
+  pages: Block<Row[]>;
+  referrers: Block<Row[]>;
+  devices: Block<Row[]>;
   now: Date;
   /** Length of the chosen period, 7 or 30. */
   days: number;
@@ -76,29 +67,45 @@ function RankedList({ title, empty, rows, total }: RankedListProps) {
   );
 }
 
-/** Everything Vercel's own Analytics page shows that its API can give us, in plain words. */
-export function WebsiteVisitors({ data, notice, now, days }: WebsiteVisitorsProps) {
+function Notice({ text }: { text: string }) {
+  return (
+    <InfoPanel>
+      <p>{text}</p>
+    </InfoPanel>
+  );
+}
+
+/** Visitors, page views, the daily chart and the top lists: what Vercel's API gives us, in plain words. */
+export function WebsiteVisitors({
+  totals,
+  daily,
+  pages,
+  referrers,
+  devices,
+  now,
+  days,
+}: WebsiteVisitorsProps) {
   const { visitors: copy } = analytics;
-  let body = null;
-  if (data) {
-    const { totals } = data;
-    const all = data.devices.reduce((sum, row) => sum + row.visitors, 0);
-    const phones = data.devices
-      .filter((row) => row.name?.toLowerCase() === "mobile")
-      .reduce((sum, row) => sum + row.visitors, 0);
-    const total = totals.now.visitors;
-    body = (
-      <>
+  const total = totals.data?.now.visitors ?? 0;
+  const all = devices.data?.reduce((sum, row) => sum + row.visitors, 0) ?? 0;
+  const phones = (devices.data ?? [])
+    .filter((row) => row.name?.toLowerCase() === "mobile")
+    .reduce((sum, row) => sum + row.visitors, 0);
+
+  return (
+    <section aria-label={copy.section} className="flex flex-col gap-4">
+      <h2 className="text-lg font-semibold">{copy.section}</h2>
+      {totals.data ? (
         <div className="grid grid-cols-2 gap-4">
           <StatTile
             id="web-visitors"
             label={copy.visitors.title}
-            value={String(totals.now.visitors)}
-            sentence={copy.visitors.sentence(totals.now.visitors)}
+            value={String(totals.data.now.visitors)}
+            sentence={copy.visitors.sentence(totals.data.now.visitors)}
             pill={copy.compare(
-              totals.now.visitors,
-              totals.before?.visitors ?? null,
-              totals.before?.visitors ?? 0,
+              totals.data.now.visitors,
+              totals.data.before?.visitors ?? null,
+              totals.data.before?.visitors ?? 0,
               days,
             )}
             help={copy.visitors.help}
@@ -106,38 +113,48 @@ export function WebsiteVisitors({ data, notice, now, days }: WebsiteVisitorsProp
           <StatTile
             id="web-pageviews"
             label={copy.pageViews.title}
-            value={String(totals.now.pageviews)}
-            sentence={copy.pageViews.sentence(totals.now.pageviews)}
+            value={String(totals.data.now.pageviews)}
+            sentence={copy.pageViews.sentence(totals.data.now.pageviews)}
             pill={copy.compare(
-              totals.now.pageviews,
-              totals.before?.pageviews ?? null,
-              totals.before?.visitors ?? 0,
+              totals.data.now.pageviews,
+              totals.data.before?.pageviews ?? null,
+              totals.data.before?.visitors ?? 0,
               days,
             )}
             help={copy.pageViews.help}
           />
         </div>
-        <DailyChart days={data.daily} now={now} chart={copy.chart} />
-        <p className="text-sm text-ink-muted">{copy.testingNote}</p>
-        <p className="text-sm text-ink-muted">{copy.dayEdges}</p>
-        <div className="grid gap-4 md:grid-cols-2">
+      ) : (
+        <Notice text={totals.notice} />
+      )}
+      {daily.data ? (
+        <DailyChart days={daily.data} now={now} chart={copy.chart} />
+      ) : (
+        <Notice text={daily.notice} />
+      )}
+      <p className="text-sm text-ink-muted">{copy.testingNote}</p>
+      <p className="text-sm text-ink-muted">{copy.dayEdges}</p>
+      <div className="grid gap-4 md:grid-cols-2">
+        {pages.data ? (
           <RankedList
             title={copy.pages.title}
             empty={copy.pages.empty}
-            rows={top(data.pages, pageName, 8)}
+            rows={top(pages.data, pageName, 8)}
           />
+        ) : (
+          <Notice text={pages.notice} />
+        )}
+        {referrers.data ? (
           <RankedList
             title={copy.referrers.title}
             empty={copy.referrers.empty}
-            rows={top(data.referrers, referrerName, 7)}
+            rows={top(referrers.data, referrerName, 7)}
           />
-          <RankedList
-            title={copy.countries.title}
-            empty={copy.countries.empty}
-            rows={top(data.countries, countryName, 7)}
-            total={total}
-          />
-        </div>
+        ) : (
+          <Notice text={referrers.notice} />
+        )}
+      </div>
+      {devices.data ? (
         <section
           aria-label={copy.devices.title}
           className="flex flex-col gap-2 rounded-card border border-border p-4"
@@ -150,7 +167,7 @@ export function WebsiteVisitors({ data, notice, now, days }: WebsiteVisitorsProp
               <p>{copy.devices.sentence(Math.round((phones / all) * 10))}</p>
               <ProgressBar percent={(phones / all) * 100} label={copy.devices.barLabel} />
               <ul className="mt-1 flex flex-wrap gap-x-6 gap-y-1 text-ink-muted">
-                {top(data.devices, deviceName, 5).map(([name, visitors]) => (
+                {top(devices.data, deviceName, 5).map(([name, visitors]) => (
                   <li key={name}>
                     {name}: {copy.share(visitors, total)}
                   </li>
@@ -159,26 +176,9 @@ export function WebsiteVisitors({ data, notice, now, days }: WebsiteVisitorsProp
             </>
           )}
         </section>
-        <div className="grid gap-4 md:grid-cols-2">
-          <RankedList
-            title={copy.browsers.title}
-            empty={copy.browsers.empty}
-            rows={top(data.browsers, (name) => name ?? "Unknown", 7)}
-            total={total}
-          />
-          <RankedList
-            title={copy.systems.title}
-            empty={copy.systems.empty}
-            rows={top(data.systems, (name) => name ?? "Unknown", 7)}
-            total={total}
-          />
-        </div>
-      </>
-    );
-  }
-  return (
-    <AnalyticsSection title={copy.section} notice={notice}>
-      {body}
-    </AnalyticsSection>
+      ) : (
+        <Notice text={devices.notice} />
+      )}
+    </section>
   );
 }
