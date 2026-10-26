@@ -10,6 +10,9 @@ import { MessageDetail } from "@/frontend/components/sections/messages/MessageDe
 import { PageHeader } from "@/frontend/components/ui/PageHeader";
 import { messageDetail, messagesPage } from "@/frontend/content/messages";
 
+// A hang fails in 30 s, not in the platform's 300.
+export const maxDuration = 30;
+
 export const metadata: Metadata = { title: messagesPage.title };
 
 export default async function MessagePage({ params }: { params: Promise<{ id: string }> }) {

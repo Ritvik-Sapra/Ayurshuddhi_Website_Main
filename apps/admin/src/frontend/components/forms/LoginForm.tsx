@@ -17,7 +17,9 @@ type LoginFormProps = {
   /** Server action: starts the Google redirect. */
   googleAction: () => Promise<void>;
   /** An error carried back in the URL (a failed Google or callback round trip). */
-  urlError: "auth" | "google" | null;
+  urlError: "auth" | "google" | "unavailable" | null;
+  /** Where to go after signing in: a safe same-site path (checked again by the action). */
+  next: string;
   /** Cloudflare Turnstile site key for the bot check. */
   turnstileSiteKey: string;
 };
@@ -30,6 +32,7 @@ export function LoginForm({
   passwordAction,
   googleAction,
   urlError,
+  next,
   turnstileSiteKey,
 }: LoginFormProps) {
   const [state, formAction, pending] = useActionState(passwordAction, null);
@@ -85,6 +88,7 @@ export function LoginForm({
         </div>
         <TurnstileField ref={turnstile} siteKey={turnstileSiteKey} onToken={setToken} />
         <input type="hidden" name="turnstileToken" value={token} />
+        <input type="hidden" name="next" value={next} />
         <button
           type="submit"
           disabled={pending || !token}

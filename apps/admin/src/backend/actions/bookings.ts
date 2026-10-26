@@ -22,6 +22,12 @@ const NEEDS_CODE: AdminActionResult = {
 };
 const FAILED: AdminActionResult = { ok: false, message: "Something went wrong. Please try again." };
 
+/** What an action answers when the guard said no. */
+function guardAnswer(error: "signed_out" | "forbidden" | "mfa_required" | "unavailable") {
+  if (error === "mfa_required") return NEEDS_CODE;
+  return error === "unavailable" ? FAILED : NO_ACCESS;
+}
+
 /**
  * Admin: closes a confirmed booking as completed, no-show or cancelled. The guard (admin and an
  * authenticator code this session) is the first statement; the actor is the verified user, never
@@ -34,7 +40,7 @@ export async function updateBookingStatusAction(
   formData: FormData,
 ): Promise<AdminActionResult> {
   const guard = await requireAdminForAction();
-  if (!guard.ok) return guard.error === "mfa_required" ? NEEDS_CODE : NO_ACCESS;
+  if (!guard.ok) return guardAnswer(guard.error);
   const { admin } = guard;
 
   const parsed = adminBookingStatusInput.safeParse({
@@ -99,7 +105,7 @@ export async function markMessageHandledAction(
   formData: FormData,
 ): Promise<AdminActionResult> {
   const guard = await requireAdminForAction();
-  if (!guard.ok) return guard.error === "mfa_required" ? NEEDS_CODE : NO_ACCESS;
+  if (!guard.ok) return guardAnswer(guard.error);
   const { admin } = guard;
 
   const parsed = adminMessageHandledInput.safeParse({ messageId: formData.get("messageId") });

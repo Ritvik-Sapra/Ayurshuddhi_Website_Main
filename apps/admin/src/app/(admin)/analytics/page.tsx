@@ -16,6 +16,9 @@ import {
   VisitorsSection,
 } from "@/app/(admin)/_sections/analyticsSections";
 
+// A hang fails in 30 s, not in the platform's 300.
+export const maxDuration = 30;
+
 export const metadata: Metadata = { title: analytics.title };
 
 const searchSchema = z.object({ days: z.enum(["7", "30"]).catch("7") });

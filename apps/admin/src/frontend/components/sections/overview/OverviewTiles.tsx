@@ -10,7 +10,11 @@ export type OverviewTilesProps = {
   newBookings: { thisWeek: number; lastWeek: number };
   cash: { paise: number; visits: number };
   /** Website visitors, last 7 days and the 7 before; null (tile hidden) when Vercel is not connected or fails. */
-  visitors: { now: { visitors: number }; before: { visitors: number } | null } | null | "loading";
+  visitors:
+    | { now: { visitors: number }; before: { visitors: number } | null }
+    | null
+    | "loading"
+    | "unavailable";
 };
 
 /**
@@ -66,15 +70,17 @@ export function OverviewTiles({
         pill={tiles.newBookings.pill(newBookings.thisWeek, newBookings.lastWeek)}
         help={tiles.newBookings.help}
       />
-      {visitors === "loading" ? (
+      {visitors === "loading" || visitors === "unavailable" ? (
         <section
           aria-label={tiles.visitors.title}
-          aria-busy="true"
+          aria-busy={visitors === "loading"}
           className="flex flex-col gap-2 rounded-card border border-border bg-canvas p-4"
         >
           <h3 className="text-sm font-semibold">{tiles.visitors.title}</h3>
           <div className="h-8 w-16 rounded-card bg-surface motion-safe:animate-pulse" />
-          <p className="text-sm text-ink-muted">{overview.loading}</p>
+          <p className="text-sm text-ink-muted">
+            {visitors === "loading" ? overview.loading : overview.unavailable}
+          </p>
         </section>
       ) : visitors ? (
         <StatTile

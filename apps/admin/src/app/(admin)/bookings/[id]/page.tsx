@@ -11,6 +11,9 @@ import { PageHeader } from "@/frontend/components/ui/PageHeader";
 import { bookingDetail } from "@/frontend/content/bookings";
 import { common } from "@/frontend/content/common";
 
+// A hang fails in 30 s, not in the platform's 300.
+export const maxDuration = 30;
+
 export const metadata: Metadata = { title: bookingDetail.titleFallback };
 
 export default async function BookingPage({ params }: { params: Promise<{ id: string }> }) {

@@ -6,6 +6,9 @@ import { getTodaysVisits } from "@/backend/queries/overview";
 import { DaySheet } from "@/frontend/components/sections/bookings/DaySheet";
 import { daySheet } from "@/frontend/content/bookings";
 
+// A hang fails in 30 s, not in the platform's 300.
+export const maxDuration = 30;
+
 export const metadata: Metadata = { title: daySheet.title };
 
 /** Outside the (admin) group on purpose: the printed sheet has no header or tabs. */

@@ -14,6 +14,7 @@ import {
   type VercelRequest,
 } from "@/backend/metrics/requests";
 import { vercelUrl } from "@/backend/metrics/vercelUrl";
+import { TIMEOUTS } from "@/backend/timeout";
 import { addDays, clinicToday } from "@ayurshuddhi/shared/dates";
 
 /**
@@ -21,29 +22,69 @@ import { addDays, clinicToday } from "@ayurshuddhi/shared/dates";
  * default, so no environment filter is sent. Days are YYYY-MM-DD in clinic time (Vercel reads them
  * as UTC dates, so a day can be off by a few hours at its edges).
  */
-const TIMEOUT_MS = 4_000;
 /** Answers are kept five minutes, per URL (so per period): a page reload does not ask Vercel again. */
-const REVALIDATE_SECONDS = 300;
+const CACHE_MS = 5 * 60_000;
+const CACHE_MAX_ENTRIES = 50;
 
 export const vercelConfigured = Boolean(env.VERCEL_API_TOKEN && env.VERCEL_PROJECT_ID);
 /** Whether VERCEL_TEAM_ID is set: without it a team's project answers 403 or 404. */
 export const vercelTeamIdSet = Boolean(env.VERCEL_TEAM_ID);
 
+/**
+ * Our own small cache, not Next's data cache: a fetch with `next: { revalidate }` takes a lock per
+ * URL and a cache write that the response waits for, and a stalled write (or lock) holds every
+ * request that needs it. This cache is plain memory per server instance: a finished answer for
+ * five minutes, and one request in flight per URL that the others share. Failures are not kept.
+ */
+const answers = new Map<string, { at: number; data: unknown }>();
+const inFlight = new Map<string, Promise<unknown>>();
+
+function remember(key: string, data: unknown) {
+  answers.set(key, { at: Date.now(), data });
+  // Oldest first (Map keeps insertion order): drop what is no longer needed.
+  while (answers.size > CACHE_MAX_ENTRIES) answers.delete(answers.keys().next().value as string);
+}
+
 async function call<S extends z.ZodType>(
   { kind, params }: VercelRequest,
   schema: S,
 ): Promise<Result<z.infer<S>>> {
-  const { VERCEL_API_TOKEN: token, VERCEL_PROJECT_ID: projectId, VERCEL_TEAM_ID: teamId } = env;
+  const {
+    VERCEL_API_TOKEN: token,
+    VERCEL_PROJECT_ID: projectId,
+    VERCEL_TEAM_ID: teamId,
+    VERCEL_API_BASE_URL: base,
+  } = env;
   if (!token || !projectId) return unavailable;
 
+  const url = vercelUrl(
+    kind,
+    params,
+    { projectId, teamId },
+    base ? `${base}/v1/query/web-analytics/visits` : undefined,
+  );
+  const key = url.toString();
+  const kept = answers.get(key);
+  if (kept && Date.now() - kept.at < CACHE_MS) return { ok: true, data: kept.data as z.infer<S> };
+
+  // The token is never part of the key, the log or the error.
   return safely(async () => {
-    const response = await fetch(vercelUrl(kind, params, { projectId, teamId }), {
-      headers: { Authorization: `Bearer ${token}` },
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-      next: { revalidate: REVALIDATE_SECONDS },
-    });
-    if (!response.ok) throw new VercelHttpError(response.status);
-    return schema.parse(await response.json());
+    let request = inFlight.get(key);
+    if (!request) {
+      request = (async () => {
+        const response = await fetch(url, {
+          headers: { Authorization: `Bearer ${token}` },
+          signal: AbortSignal.timeout(TIMEOUTS.vercel),
+          cache: "no-store",
+        });
+        if (!response.ok) throw new VercelHttpError(response.status);
+        const data = schema.parse(await response.json());
+        remember(key, data);
+        return data;
+      })().finally(() => inFlight.delete(key));
+      inFlight.set(key, request);
+    }
+    return (await request) as z.infer<S>;
   });
 }
 
