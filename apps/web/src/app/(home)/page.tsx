@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import { home } from "@/frontend/content/home";
 import { site } from "@/frontend/content/site";
 import { clinicJsonLd } from "@/frontend/lib/jsonld";
 import { pageMetadata } from "@/frontend/lib/metadata";
 import { JsonLd } from "@/frontend/components/ui/JsonLd";
 import { GlassCta } from "@/frontend/components/ui/GlassCta";
+import { HeroPoster } from "@/frontend/components/ui/HeroPoster";
 import { BackgroundVideo } from "@/frontend/components/ui/BackgroundVideo";
 import { cormorant, inter } from "@/frontend/lib/fonts";
 import { HomeIntro } from "@/frontend/components/layout/HomeIntro";
@@ -32,16 +32,7 @@ export default function HomePage() {
         {/* Background: poster (LCP) with the video fading in over it. Flat placeholder until media is added. */}
         <div aria-hidden={hero.posterSrc ? undefined : true} className="absolute inset-0 -z-10">
           {hero.posterSrc ? (
-            <Image
-              src={hero.posterSrc}
-              alt={hero.posterAlt}
-              fill
-              preload
-              fetchPriority="high"
-              quality={75}
-              sizes="100vw"
-              className="object-cover"
-            />
+            <HeroPoster src={hero.posterSrc} mobileSrc={hero.posterMobileSrc} alt={hero.posterAlt} />
           ) : (
             <div className="size-full bg-gradient-to-b from-placeholder-dark via-placeholder-dark to-green-dark/60" />
           )}

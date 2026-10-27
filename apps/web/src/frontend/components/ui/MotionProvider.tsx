@@ -1,6 +1,6 @@
 "use client";
 
-import { LazyMotion, MotionConfig, domAnimation } from "framer-motion";
+import { LazyMotion, MotionConfig } from "framer-motion";
 import type { ReactNode } from "react";
 
 /**
@@ -24,6 +24,9 @@ if (typeof window !== "undefined" && typeof window.IntersectionObserver === "und
   window.IntersectionObserver = InViewEverywhere as unknown as typeof IntersectionObserver;
 }
 
+/** The animation features load as their own chunk after hydration, not in the first-load bundle. */
+const loadFeatures = () => import("@/frontend/lib/motionFeatures").then((module) => module.default);
+
 /**
  * Mounted once in the root layout. `reducedMotion="user"` makes every `m` component skip
  * transform animations (keeping the opacity fade) when the visitor prefers reduced motion;
@@ -32,7 +35,7 @@ if (typeof window !== "undefined" && typeof window.IntersectionObserver === "und
 export function MotionProvider({ children }: { children: ReactNode }) {
   return (
     <MotionConfig reducedMotion="user">
-      <LazyMotion features={domAnimation} strict>
+      <LazyMotion features={loadFeatures} strict>
         {children}
       </LazyMotion>
     </MotionConfig>

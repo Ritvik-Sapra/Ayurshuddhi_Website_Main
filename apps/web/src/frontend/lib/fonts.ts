@@ -8,12 +8,17 @@ export const openSans = Open_Sans({
   variable: "--font-open-sans",
 });
 
-/** Playfair Display is used only for the home intro wordmark (HomeIntro.tsx), never site-wide. */
+/**
+ * Playfair Display is used only for the home intro wordmark (HomeIntro.tsx), never site-wide, and
+ * only on a visitor's first home view of the session. So it is not preloaded on every page: the
+ * intro asks for it once the page has hydrated (HomeIntro waits for it before playing).
+ */
 export const playfair = Playfair_Display({
   subsets: ["latin"],
   weight: ["400", "700"],
   style: ["normal", "italic"],
   display: "swap",
+  preload: false,
   variable: "--font-playfair",
 });
 

@@ -24,7 +24,7 @@ const nextConfig: NextConfig = {
     ];
   },
   images: {
-    qualities: [75],
+    qualities: [60, 75],
     // The optimizer's output is keyed by source URL + width + quality; a year matches the headers above.
     minimumCacheTTL: 31536000,
     remotePatterns: [

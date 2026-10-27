@@ -1,6 +1,6 @@
 "use client";
 
-import { animate, stagger, type AnimationSequence } from "framer-motion";
+import type { AnimationSequence } from "framer-motion";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { site } from "@/frontend/content/site";
 import { playfair } from "@/frontend/lib/fonts";
@@ -101,6 +101,10 @@ export function HomeIntro() {
 
     async function play() {
       if (!tile || !emblem) return;
+      // From here the wordmark may use Playfair (motion.css): this is what starts fetching it.
+      root!.setAttribute("data-fonts", "");
+      // Split out of the first-load bundle: framer-motion's animate() is only needed while the intro plays.
+      const motion = import("framer-motion");
       // Measure once, after the wordmark font has loaded and layout has settled.
       await Promise.race([
         Promise.all([
@@ -122,6 +126,7 @@ export function HomeIntro() {
       const y = to.top + to.height / 2 - (from.top + from.height / 2);
       // The flight is one segment on the menu's own curve and duration (EASE_WIPE, WIPE_DURATION):
       // x, y and scale share a single ease-in-out, so there are no keyframe seams to stall on.
+      const { animate, stagger } = await motion;
       const sequence: AnimationSequence = [
         [stack, { y: ["105%", "0%"] }, { duration: CURTAIN, ease: EASE_WIPE, at: 0 }],
         [

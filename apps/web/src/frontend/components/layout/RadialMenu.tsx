@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { stagger, useAnimate, type AnimationSequence } from "framer-motion";
+import type { AnimationPlaybackControls, AnimationSequence, createScopedAnimate, stagger } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
 import {
   menuColumns,
@@ -27,6 +27,13 @@ import {
 
 /** How much larger the dashes are once they reach the centre of the screen. */
 const DASH_SCALE = 2;
+
+/** What the menu takes from framer-motion, fetched on demand so it stays out of the first-load bundle. */
+type Motion = { animate: ReturnType<typeof createScopedAnimate>; stagger: typeof stagger };
+type Scope = { current: HTMLDialogElement | null; animations: AnimationPlaybackControls[] };
+
+let motionModule: Promise<typeof import("framer-motion")> | undefined;
+const loadMotion = () => (motionModule ??= import("framer-motion"));
 
 /** The three hamburger strokes inside the 72x48 chip (same geometry as MenuLinesIcon). */
 const DASHES = [
@@ -98,16 +105,48 @@ function MenuLink({ link, pathname }: { link: NavLink; pathname: string }) {
  */
 export function RadialMenu({ signOutAction }: { signOutAction: () => Promise<void> }) {
   const { member } = useMember();
-  const [scope, animate] = useAnimate<HTMLDialogElement>();
+  // Same shape useAnimate() hands out: React fills `current`, framer-motion tracks `animations`.
+  const [scope] = useState<Scope>(() => ({ current: null, animations: [] }));
+  const motion = useRef<Motion | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const geometry = useRef<Geometry | null>(null);
-  const running = useRef<ReturnType<typeof animate> | null>(null);
+  const running = useRef<AnimationPlaybackControls | null>(null);
   const runId = useRef(0);
   const closing = useRef(false);
   /** Set while a menu link's page loads behind the overlay; `done` releases the close sequence. */
   const pendingPage = useRef<{ done: () => void } | null>(null);
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
+
+  /** Resolves with the animation helpers, fetching framer-motion the first time. */
+  async function ready(): Promise<Motion> {
+    if (motion.current) return motion.current;
+    const loaded = await loadMotion();
+    motion.current ??= {
+      animate: loaded.createScopedAnimate({ scope, reduceMotion: prefersReducedMotion() }),
+      stagger: loaded.stagger,
+    };
+    return motion.current;
+  }
+
+  // Fetch the animation code once the page has settled, so the first tap on the menu is instant.
+  useEffect(() => {
+    const warm = () => void loadMotion();
+    if (typeof window.requestIdleCallback !== "function") {
+      const timer = window.setTimeout(warm, 1500);
+      return () => window.clearTimeout(timer);
+    }
+    const idle = window.requestIdleCallback(warm, { timeout: 3000 });
+    return () => window.cancelIdleCallback(idle);
+  }, []);
+
+  useEffect(
+    () => () => {
+      scope.animations.forEach((animation) => animation.stop());
+      scope.animations.length = 0;
+    },
+    [scope],
+  );
 
   useEffect(() => {
     // A menu link's page has rendered behind the overlay (or redirected elsewhere): let the
@@ -127,7 +166,8 @@ export function RadialMenu({ signOutAction }: { signOutAction: () => Promise<voi
     const onResize = () => {
       const dialog = scope.current;
       const trigger = triggerRef.current;
-      if (!dialog || !trigger || closing.current) return;
+      const { animate } = motion.current ?? {};
+      if (!dialog || !trigger || !animate || closing.current) return;
       const g = measure(dialog, trigger);
       geometry.current = g;
       animate(".rm-bg", { clipPath: g.to }, { duration: 0 });
@@ -135,19 +175,20 @@ export function RadialMenu({ signOutAction }: { signOutAction: () => Promise<voi
     };
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
-  }, [open, scope, animate]);
+  }, [open, scope]);
 
-  function play(sequence: AnimationSequence) {
+  function play(mo: Motion, sequence: AnimationSequence) {
     running.current?.stop();
     runId.current += 1;
-    running.current = animate(sequence);
+    running.current = mo.animate(sequence);
     return { controls: running.current, id: runId.current };
   }
 
-  function openMenu() {
+  async function openMenu() {
+    const mo = await ready();
     const dialog = scope.current;
     const trigger = triggerRef.current;
-    if (!dialog || !trigger) return;
+    if (!dialog || !trigger || dialog.open) return;
     const reduceMotion = prefersReducedMotion();
 
     const root = document.documentElement;
@@ -176,7 +217,7 @@ export function RadialMenu({ signOutAction }: { signOutAction: () => Promise<voi
     setStyles(all(".rm-chrome"), { opacity: "0" });
 
     if (reduceMotion) {
-      play([
+      play(mo, [
         [".rm-bg", { opacity: [0, 1] }, { duration: 0.2 }],
         [".rm-link", { opacity: [0, 1] }, { duration: 0.2, at: 0 }],
         [".rm-chrome", { opacity: [0, 1] }, { duration: 0.2, at: 0 }],
@@ -184,7 +225,7 @@ export function RadialMenu({ signOutAction }: { signOutAction: () => Promise<voi
       return;
     }
 
-    play([
+    play(mo, [
       // 1. Radial wipe out of the button, with the dashes gliding to the centre on the same curve.
       [".rm-bg", { clipPath: [g.from, g.to] }, { duration: REVEAL, ease: EASE }],
       [
@@ -193,11 +234,11 @@ export function RadialMenu({ signOutAction }: { signOutAction: () => Promise<voi
         { duration: REVEAL, ease: EASE, at: 0 },
       ],
       // 2. The dashes collapse and the links drop in one by one.
-      [".rm-dash", { scaleX: [1, 0], opacity: [1, 0] }, { duration: 0.25, delay: stagger(0.05) }],
+      [".rm-dash", { scaleX: [1, 0], opacity: [1, 0] }, { duration: 0.25, delay: mo.stagger(0.05) }],
       [
         ".rm-link",
         { opacity: [0, 1], y: [-20, 0] },
-        { duration: 0.4, ease: "easeOut", delay: stagger(0.1), at: REVEAL + 0.05 },
+        { duration: 0.4, ease: "easeOut", delay: mo.stagger(0.1), at: REVEAL + 0.05 },
       ],
       [".rm-chrome", { opacity: [0, 1] }, { duration: 0.3, at: REVEAL + 0.1 }],
     ]);
@@ -226,7 +267,12 @@ export function RadialMenu({ signOutAction }: { signOutAction: () => Promise<voi
   async function closeWithAnimation(pace: number, href?: string) {
     const dialog = scope.current;
     const trigger = triggerRef.current;
+    const mo = motion.current;
     if (!dialog || !trigger || closing.current) return;
+    if (!mo) {
+      dialog.close();
+      return;
+    }
     closing.current = true;
     const reduceMotion = prefersReducedMotion();
     const g = geometry.current ?? measure(dialog, trigger);
@@ -236,14 +282,14 @@ export function RadialMenu({ signOutAction }: { signOutAction: () => Promise<voi
     // 1. Links retract and the dashes reappear in the centre.
     let id = runId.current;
     if (!reduceMotion) {
-      const first = play([
+      const first = play(mo, [
         [".rm-chrome", { opacity: 0 }, { duration: s(0.2) }],
         [
           ".rm-link",
           { opacity: 0, y: -20 },
-          { duration: s(0.25), ease: "easeIn", delay: stagger(s(0.06), { from: "last" }), at: 0 },
+          { duration: s(0.25), ease: "easeIn", delay: mo.stagger(s(0.06), { from: "last" }), at: 0 },
         ],
-        [".rm-dash", { scaleX: 1, opacity: 1 }, { duration: s(0.25), delay: stagger(s(0.05)) }],
+        [".rm-dash", { scaleX: 1, opacity: 1 }, { duration: s(0.25), delay: mo.stagger(s(0.05)) }],
       ]);
       id = first.id;
       await first.controls;
@@ -254,12 +300,12 @@ export function RadialMenu({ signOutAction }: { signOutAction: () => Promise<voi
 
     // 2. The dashes glide back to the button while the circle shrinks into it.
     const second = reduceMotion
-      ? play([
+      ? play(mo, [
           [".rm-link", { opacity: 0 }, { duration: 0.2 }],
           [".rm-chrome", { opacity: 0 }, { duration: 0.2, at: 0 }],
           [".rm-bg", { opacity: 0 }, { duration: 0.2, at: 0 }],
         ])
-      : play([
+      : play(mo, [
           [".rm-dashes", { x: g.x, y: g.y, scale: 1 }, { duration: s(REVEAL), ease: EASE }],
           [".rm-bg", { clipPath: g.from }, { duration: s(REVEAL), ease: EASE, at: "<" }],
         ]);
@@ -277,7 +323,7 @@ export function RadialMenu({ signOutAction }: { signOutAction: () => Promise<voi
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls="site-menu"
-        onClick={openMenu}
+        onClick={() => void openMenu()}
       >
         {/* While open, the dialog's own dashes stand in for these. */}
         <MenuLinesIcon className={cn(open && "invisible")} />
