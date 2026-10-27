@@ -695,11 +695,17 @@
   top: 50%;
   translate: -50% -50%;
   transform-origin: left center;
-  font-family: var(--font-playfair), serif;
+  /* Playfair is applied only once HomeIntro has hydrated (data-fonts): text that uses a web font
+   * makes the browser fetch it at first layout, even while it is clipped, and the page's first
+   * paint should not wait for or share bandwidth with the intro's two font files. */
+  font-family: serif;
   /* 8.4vw keeps the single line inside a 390px screen. */
   font-size: min(clamp(2.75rem, 7vw, 5rem), 8.4vw);
   line-height: 1.1;
   white-space: nowrap;
+}
+.home-intro[data-fonts] .hi-mark {
+  font-family: var(--font-playfair), serif;
 }
 /* The mask: padded so descenders and the italic overhang are not clipped. */
 .hi-curtain {

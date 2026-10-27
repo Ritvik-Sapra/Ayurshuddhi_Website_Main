@@ -24,6 +24,8 @@ export const home = {
     ] as readonly string[],
     /** Frame 0 of landing-video-1; shown until that clip plays, so the fade-in starts from it. */
     posterSrc: "/media/home/hero-poster.jpg" as string | undefined,
+    /** The same frame cropped to what an upright phone shows (300x534, from hero-poster.jpg), so phones skip the wide image. */
+    posterMobileSrc: "/media/home/hero-poster-mobile.jpg",
     posterAlt: "Forested hills around a carved cliff face under a blue sky",
   },
 };
