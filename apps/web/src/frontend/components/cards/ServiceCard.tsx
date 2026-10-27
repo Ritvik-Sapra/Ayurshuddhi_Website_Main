@@ -50,7 +50,7 @@ export function ServiceCard({
         src={imageSrc}
         // Cards render ~390px wide on desktop and the photo is scaled up to 1.12x, so request a wide source.
         sizes="(min-width: 1024px) 480px, (min-width: 768px) 50vw, 100vw"
-        quality={90}
+        quality={75}
         className={cn("card-media h-[204px] w-full shrink-0", imageClassName)}
       />
       <div className="flex flex-1 items-center gap-3 bg-card-fill p-5 text-cream">

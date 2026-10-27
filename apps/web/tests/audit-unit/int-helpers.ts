@@ -38,6 +38,9 @@ export const sql = postgres("postgres://postgres:postgres@127.0.0.1:54330/postgr
   onnotice: () => {},
 });
 
+/** The audit specs need the users and bookings seed.mjs puts in the test database; a plain e2e run has none. */
+export const isSeeded = async () => (await sql`select 1 from profiles where id = ${U.memberA.id}`).length > 0;
+
 /** Client IPs for the app's per-IP limits: my prefix (10.92.) only. */
 let ipCounter = Math.floor(Math.random() * 60000);
 export const freshIp = () => {
@@ -54,6 +57,8 @@ export type Who = {
   /** Replace the access token, e.g. one the mock rejects. */
   token?: string;
   expiresAt?: number;
+  /** Authenticator assurance level the token carries; the admin app needs aal2. */
+  aal?: "aal1" | "aal2";
 };
 
 /** A signed-in browser: a minted session (Who) or a raw Cookie header (e.g. from a real /auth/confirm). */
@@ -63,7 +68,7 @@ export function cookieFor(who: Auth): string {
   if ("raw" in who) return who.raw;
   const token =
     who.token ??
-    fakeAccessToken({ id: who.id, email: who.email, fullName: "Audit Member", emailConfirmed: who.confirmed !== false });
+    fakeAccessToken({ id: who.id, email: who.email, fullName: "Audit Member", emailConfirmed: who.confirmed !== false, aal: who.aal });
   const session = {
     access_token: token,
     token_type: "bearer",

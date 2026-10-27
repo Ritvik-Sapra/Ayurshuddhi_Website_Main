@@ -6,9 +6,6 @@ import { cn } from "@/frontend/lib/cn";
 type BackgroundVideoProps = {
   /** Video files played back to back, in the order given. Nothing is rendered when empty. */
   sources?: readonly string[];
-  /** Lighter files for narrow screens. */
-  sourcesMobile?: readonly string[];
-  poster?: string;
   className?: string;
 };
 
@@ -22,7 +19,13 @@ function subscribe(callback: () => void) {
     window.matchMedia("(prefers-reduced-motion: reduce)"),
   ];
   queries.forEach((query) => query.addEventListener("change", callback));
-  return () => queries.forEach((query) => query.removeEventListener("change", callback));
+  // Re-evaluate once the window has loaded: the video only starts then, so it never competes
+  // with the poster, fonts and scripts for bandwidth.
+  window.addEventListener("load", callback);
+  return () => {
+    queries.forEach((query) => query.removeEventListener("change", callback));
+    window.removeEventListener("load", callback);
+  };
 }
 
 type NetworkInformation = { saveData?: boolean };
@@ -30,24 +33,25 @@ type NetworkInformation = { saveData?: boolean };
 function getSnapshot() {
   // Without matchMedia we can't honour reduced motion, so no video.
   if (typeof window.matchMedia !== "function") return "off";
+  if (document.readyState !== "complete") return "off";
   const wide = window.matchMedia("(min-width: 768px)").matches;
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const saveData = (navigator as Navigator & { connection?: NetworkInformation }).connection
     ?.saveData;
-  return !reduced && !saveData ? (wide ? "wide" : "narrow") : "off";
+  // Phones keep the poster only: the clips are several MB each.
+  return wide && !reduced && !saveData ? "on" : "off";
 }
 
 /**
- * Muted, inline background video. It only mounts when the visitor has not asked for reduced
- * motion or data saving, and fades in over the poster once it is playing.
+ * Muted, inline background video. It only mounts on wide screens, after the window has loaded,
+ * when the visitor has not asked for reduced motion or data saving, and fades in over the
+ * poster (the page's own <Image>, which is the LCP element) once it is playing.
  * Clips play in the order given, looping. Two stacked players alternate: the idle one buffers the next
  * clip while the current one plays, then starts and crossfades in shortly before the current clip
  * ends, so the loop has no load delay or black frame.
  */
 export function BackgroundVideo({
   sources,
-  sourcesMobile,
-  poster,
   className,
 }: BackgroundVideoProps) {
   const mode = useSyncExternalStore(subscribe, getSnapshot, () => "off");
@@ -61,7 +65,7 @@ export function BackgroundVideo({
 
   useEffect(() => () => clearTimeout(swapTimer.current), []);
 
-  const list = (mode === "narrow" ? sourcesMobile : sources) ?? [];
+  const list = sources ?? [];
   if (!list.length || mode === "off") return null;
 
   const single = list.length < 2;
@@ -101,12 +105,11 @@ export function BackgroundVideo({
           className,
         )}
         src={fileFor(0)}
-        poster={poster}
         autoPlay
         muted
         loop
         playsInline
-        preload="metadata"
+        preload="none"
         aria-hidden="true"
         onPlaying={() => setPlaying(true)}
       />
@@ -130,13 +133,12 @@ export function BackgroundVideo({
             )}
             style={{ transitionDuration: `${CROSSFADE_SECONDS * 1000}ms` }}
             src={fileFor(slotTracks[slot])}
-            poster={slot === 0 ? poster : undefined}
             autoPlay={slot === 0}
             muted
             playsInline
             // The idle player only starts buffering the next clip once the first one is playing,
             // so no data goes on it before the page is up.
-            preload={isActive || playing ? "auto" : "none"}
+            preload={playing ? "auto" : "none"}
             aria-hidden="true"
             onPlaying={() => {
               if (isActive) setPlaying(true);

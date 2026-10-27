@@ -666,9 +666,9 @@
 /*
  * ---------- Home intro (HomeIntro.tsx) ----------
  * One-time, ~2.5s. HomeIntro's inline script sets data-state on .home-intro before first paint:
- *   play    veil + wordmark over the hero; menu button and headline hidden, and the logo tile
+ *   play    veil + wordmark over the hero; menu button hidden, and the logo tile
  *           invisible but still laid out (opacity only), so it can be measured
- *   reveal  wordmark gone, tile shown; menu button and headline fade up; page interactive
+ *   reveal  wordmark gone, tile shown; menu button fades up; page interactive
  *   done    overlay removed, everything back to normal
  * The overlay is display:none unless armed, so without JS (or with reduced motion, which the
  * script checks) nothing is ever hidden. The wordmark, veil, tile and emblem are all driven
@@ -729,30 +729,17 @@
 body:has(.home-intro[data-state="play"]) header > a.nav-chip {
   opacity: 0;
 }
-body:has(.home-intro[data-state="play"]) :is(header > .menu-trigger, .home-reveal) {
+/* The headline and CTA (.home-reveal) are never hidden: the hero is the LCP, so it must be visible
+ * on first paint; the veil above it just lifts. Only the menu button fades up with the wordmark. */
+body:has(.home-intro[data-state="play"]) header > .menu-trigger {
   opacity: 0;
 }
-body:has(.home-intro[data-state="play"]) .home-reveal {
-  transform: translateY(16px);
-}
-/* The headline and menu button fade up while the wordmark lands (HomeIntro sets data-headline). */
-body:has(.home-intro[data-state="play"][data-headline]) :is(header > .menu-trigger, .home-reveal) {
+body:has(.home-intro[data-state="play"][data-headline]) header > .menu-trigger {
   opacity: 1;
-  transform: none;
-  transition:
-    opacity 0.7s var(--ease-out-expo),
-    transform 0.7s var(--ease-out-expo);
+  transition: opacity 0.7s var(--ease-out-expo);
 }
-body:has(.home-intro[data-state="play"][data-headline]) .home-reveal--late {
-  transition-delay: 0.12s;
-}
-body:has(.home-intro[data-state="reveal"]) :is(header > .menu-trigger, .home-reveal) {
-  transition:
-    opacity 0.7s var(--ease-out-expo),
-    transform 0.7s var(--ease-out-expo);
-}
-body:has(.home-intro[data-state="reveal"]) .home-reveal--late {
-  transition-delay: 0.12s;
+body:has(.home-intro[data-state="reveal"]) header > .menu-trigger {
+  transition: opacity 0.7s var(--ease-out-expo);
 }
 @media (prefers-reduced-motion: reduce) {
   .home-intro {

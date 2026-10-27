@@ -32,7 +32,8 @@ const subscribe = () => () => {};
 /**
  * One-time home intro (motion.css, "Home intro"), ~1.9s; the headline is back by ~1.5s. The wordmark rises out of a curtain at
  * the centre of a cream veil, holds, then glides to the logo tile on the menu's curve and deletes itself
- * letter by letter while the tile's emblem fades in. The menu button and headline then fade up.
+ * letter by letter while the tile's emblem fades in. The menu button then fades up; the headline is
+ * already in place under the veil (it is the LCP, so it is never animated in).
  * Time-based, transform and opacity only. Scroll is locked while it runs and always restored.
  */
 export function HomeIntro() {
@@ -144,9 +145,8 @@ export function HomeIntro() {
       mark.style.willChange = "transform";
       const playing = animate(sequence);
       control = playing;
-      // The headline and menu button fade up as the wordmark lands on the logo tile, not after
-      // the veil has gone: the headline is the page's LCP element, so it must not wait for the
-      // whole intro. (The overlay stays until the end; motion.css keys off data-headline.)
+      // The menu button fades up as the wordmark lands on the logo tile, not after the veil has
+      // gone. (The overlay stays until the end; motion.css keys off data-headline.)
       const headlineTimer = setTimeout(
         () => root!.setAttribute("data-headline", ""),
         DELETE_AT * 1000,
@@ -155,7 +155,7 @@ export function HomeIntro() {
       clearTimeout(headlineTimer);
       if (cancelled) return;
       mark.style.willChange = "";
-      // Menu button and headline fade in via CSS; the page is interactive again.
+      // The menu button fades in via CSS; the page is interactive again.
       root!.setAttribute("data-state", "reveal");
       unlock();
       // Hold the overlay (now display:none) until the fade-ups finish: their CSS keys off it.

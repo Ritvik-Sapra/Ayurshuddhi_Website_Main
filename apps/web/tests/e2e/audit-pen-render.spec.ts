@@ -30,9 +30,9 @@ const HOSTILE_AVATAR = `https://evil.test/a.png" onerror="alert(3)`;
 const HOSTILE_NOTE =
   "</script><script>alert(4)</script> javascript:alert(5) data:text/html,<b>x</b>";
 
-function cookie(user: { id: string; email: string }) {
+function cookie(user: { id: string; email: string }, aal?: "aal2") {
   const session = {
-    access_token: fakeAccessToken({ id: user.id, email: user.email, fullName: "Audit" }),
+    access_token: fakeAccessToken({ id: user.id, email: user.email, fullName: "Audit", aal }),
     token_type: "bearer",
     expires_in: 3600,
     expires_at: Math.floor(Date.now() / 1000) + 3600,
@@ -60,8 +60,8 @@ async function lockDown(context: BrowserContext) {
   );
 }
 
-async function asUser(context: BrowserContext, user: { id: string; email: string }) {
-  const c = cookie(user);
+async function asUser(context: BrowserContext, user: { id: string; email: string }, aal?: "aal2") {
+  const c = cookie(user, aal);
   await context.addCookies([
     { ...c, url: WEB },
     { ...c, url: ADMIN },
@@ -110,7 +110,14 @@ async function inspect(page: Page, url: string) {
 
 let hostileTodayId = "";
 let spareBookingId = "";
-let spareBookingDay = "";
+
+// Needs the users and bookings that seed.mjs puts in the test database (see audit-unit/int-helpers.ts).
+test.beforeAll(async () => {
+  test.skip(
+    (await sql`select 1 from profiles where id = ${U.spare1.id}`).length === 0,
+    "audit seed not loaded in the test database",
+  );
+});
 
 test.describe.configure({ mode: "serial" });
 
@@ -144,7 +151,6 @@ test.beforeAll(async ({ request }) => {
   const [row] =
     await sql`select id, to_char(starts_at at time zone 'Asia/Kolkata','YYYY-MM-DD') d from bookings where patient_id = ${U.spare1.id} and notes = ${HOSTILE_NOTE} order by created_at desc limit 1`;
   spareBookingId = row.id;
-  spareBookingDay = row.d;
   // A hostile booking inside today's clinic day (the print day sheet only lists today's visits).
   const [today] = await sql`
     insert into bookings (patient_id, practitioner_id, service_id, starts_at, ends_at, consultation_type, status, payment_mode, price_paise, notes, patient_name, patient_phone, patient_email, consent_at)
@@ -156,6 +162,8 @@ test.beforeAll(async ({ request }) => {
 
 test.afterAll(async () => {
   // Leave the throwaway rows tidy: cancel the booking the test made and restore spare1's profile.
+  // (Nothing to tidy when beforeAll skipped for want of the seed.)
+  if (!spareBookingId) return sql.end();
   await sql`update bookings set status = 'cancelled' where id in ${sql([spareBookingId, hostileTodayId])}`;
   await sql`update profiles set full_name = 'Audit pen spare1', phone = ${U.spare1.phone}, avatar_url = null where id = ${U.spare1.id}`;
   await sql.end();
@@ -170,24 +178,9 @@ function expectInert(r: Awaited<ReturnType<typeof inspect>>, label: string) {
   expect(r.injected, `${label}: injected elements`).toBe(0);
 }
 
-test("web /admin renders the hostile booking strings as text", async ({ context, page }) => {
-  await lockDown(context);
-  await asUser(context, U.admin);
-  for (const url of [
-    `${WEB}/admin?date=2026-11-15`,
-    `${WEB}/admin?date=${spareBookingDay}`,
-    `${WEB}/admin`,
-  ]) {
-    const r = await inspect(page, url);
-    expectInert(r, url);
-  }
-  const r = await inspect(page, `${WEB}/admin?date=2026-11-15`);
-  expect(r.text).toContain("onerror=alert(1)"); // visible as literal text, not parsed
-});
-
 test("admin app pages render the hostile strings as text", async ({ context, page }) => {
   await lockDown(context);
-  await asUser(context, U.admin);
+  await asUser(context, U.admin, "aal2");
   const urls = [
     `${ADMIN}/`,
     `${ADMIN}/bookings?when=all`,

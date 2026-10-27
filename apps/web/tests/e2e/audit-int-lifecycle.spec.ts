@@ -19,6 +19,7 @@ import {
   todayPlus,
   webActionId,
   whoOf,
+  isSeeded,
 } from "../audit-unit/int-helpers";
 
 // Security audit (tester `int`), parts 2 and 4: the member lifecycle driven through the real
@@ -36,6 +37,11 @@ async function pickSlots(dayOffset: number, n = 2) {
   const picks = [...all].sort(() => Math.random() - 0.5).slice(0, n);
   return { date, picks };
 }
+
+// Needs the users and bookings that seed.mjs puts in the test database (see audit-unit/int-helpers.ts).
+test.beforeAll(async () => {
+  test.skip(!(await isSeeded()), "audit seed not loaded in the test database");
+});
 
 test.describe("member lifecycle", () => {
   test.describe.configure({ mode: "serial" });
@@ -391,7 +397,7 @@ test.describe("legacy guest bookings (patient_id null)", () => {
   });
 
   test("admin app shows it with its snapshot contact details", async () => {
-    const r = await req(ADMIN, `/bookings/${G.id}`, { who: whoOf(U.admin) });
+    const r = await req(ADMIN, `/bookings/${G.id}`, { who: whoOf(U.admin, { aal: "aal2" }) });
     expect(r.status).toBe(200);
     for (const text of [
       "Legacy Guest",
@@ -402,13 +408,8 @@ test.describe("legacy guest bookings (patient_id null)", () => {
       expect(r.body).toContain(text);
   });
 
-  test("web /admin shows it on its day, with the same details, and the admin list page includes it", async () => {
-    const [{ d }] =
-      await sql`select to_char(starts_at at time zone 'Asia/Kolkata','YYYY-MM-DD') d from bookings where id = ${G.id}`;
-    const web = await req(WEB, `/admin?date=${d}`, { who: whoOf(U.admin) });
-    expect(web.status).toBe(200);
-    for (const text of ["Legacy Guest", G.reference]) expect(web.body).toContain(text);
-    const list = await req(ADMIN, "/bookings", { who: whoOf(U.admin) });
+  test("the admin app list page includes it", async () => {
+    const list = await req(ADMIN, "/bookings", { who: whoOf(U.admin, { aal: "aal2" }) });
     expect(list.status).toBe(200);
   });
 
@@ -440,36 +441,29 @@ test.describe("legacy guest bookings (patient_id null)", () => {
     }
   });
 
-  test("a guest-booking phone counts toward the cap of a member with that phone (documented behaviour), and reveals nothing about it", async () => {
+  test("a guest-booking phone does not count toward a member's cap, and nothing about it leaks", async () => {
+    // Caps are keyed on patient_id: a phone is unverified and shared, so it must not lock another member out.
     const [{ patient_phone }] = await sql`select patient_phone from bookings where id = ${G.id}`;
     const m = await freshMember({ phone: patient_phone });
     const date = todayPlus(12);
     const slots = await slotsFor(date);
-    const r1 = await req(WEB, "/api/book", {
-      who: m,
-      method: "POST",
-      json: bookBody(slots[Math.floor(Math.random() * slots.length)], date),
-    });
-    const r2 = await req(WEB, "/api/book", {
-      who: m,
-      method: "POST",
-      json: bookBody(slots[Math.floor(Math.random() * slots.length)], date),
-    });
-    // the guest booking is 1 upcoming for this phone, so the 2nd own booking hits the cap of 2 (or r1/r2 lost a slot race)
-    const codes = [r1, r2].map((r) => `${r.status} ${JSON.parse(r.body).code ?? ""}`.trim());
-    expect(codes.filter((c) => c.startsWith("201")).length).toBeLessThanOrEqual(1);
-    for (const r of [r1, r2]) {
+    const replies = [];
+    for (const slot of [slots[1], slots[4]]) {
+      replies.push(
+        await req(WEB, "/api/book", { who: m, method: "POST", json: bookBody(slot, date) }),
+      );
+    }
+    const codes = replies.map((r) => `${r.status} ${JSON.parse(r.body).code ?? ""}`.trim());
+    expect(codes).toEqual(["201", "201"]);
+    for (const r of replies) {
       expect(r.body).not.toContain(G.reference);
       expect(r.body).not.toContain("Legacy Guest");
     }
   });
 
-  test("hostile strings in a booking snapshot render inert in admin app, web /admin and the patient's /profile", async () => {
-    const [{ d }] =
-      await sql`select to_char(starts_at at time zone 'Asia/Kolkata','YYYY-MM-DD') d from bookings where id = ${H.id}`;
+  test("hostile strings in a booking snapshot render inert in the admin app and the patient's /profile", async () => {
     const pages = [
-      await req(ADMIN, `/bookings/${H.id}`, { who: whoOf(U.admin) }),
-      await req(WEB, `/admin?date=${d}`, { who: whoOf(U.admin) }),
+      await req(ADMIN, `/bookings/${H.id}`, { who: whoOf(U.admin, { aal: "aal2" }) }),
       await req(WEB, "/profile", { who: whoOf(U.spare2) }),
     ];
     for (const p of pages) {

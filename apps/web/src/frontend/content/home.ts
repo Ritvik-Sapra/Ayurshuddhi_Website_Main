@@ -15,14 +15,10 @@ export const home = {
   },
   hero: {
     /**
-     * The two hero clips on Cloudflare R2, played in the order listed (not shuffled). Mobile gets
-     * the same files; TODO(media): lighter mobile versions under 2 MB (see ASSETS.md).
+     * The two hero clips on Cloudflare R2, played in the order listed (not shuffled). Wide
+     * screens only: phones show the poster. TODO(media): clips under 2 MB (see ASSETS.md).
      */
     videoSources: [
-      "https://pub-fe7d6537004a4bd49472a6861a9a1224.r2.dev/videos/landing-page-videos/landing-video-1.mp4",
-      "https://pub-fe7d6537004a4bd49472a6861a9a1224.r2.dev/videos/landing-page-videos/landing-video-2.mp4",
-    ] as readonly string[],
-    videoSourcesMobile: [
       "https://pub-fe7d6537004a4bd49472a6861a9a1224.r2.dev/videos/landing-page-videos/landing-video-1.mp4",
       "https://pub-fe7d6537004a4bd49472a6861a9a1224.r2.dev/videos/landing-page-videos/landing-video-2.mp4",
     ] as readonly string[],
