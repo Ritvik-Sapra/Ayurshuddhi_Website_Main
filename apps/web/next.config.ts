@@ -11,13 +11,22 @@ const securityHeaders = [
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
 ];
 
+/** Static files in public/ that are only ever replaced under a new name. */
+const immutableCache = [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }];
+
 const nextConfig: NextConfig = {
   transpilePackages: ["@ayurshuddhi/db", "@ayurshuddhi/shared"],
   async headers() {
-    return [{ source: "/(.*)", headers: securityHeaders }];
+    return [
+      { source: "/(.*)", headers: securityHeaders },
+      { source: "/media/:path*", headers: immutableCache },
+      { source: "/brand/:path*", headers: immutableCache },
+    ];
   },
   images: {
-    qualities: [75, 90],
+    qualities: [75],
+    // The optimizer's output is keyed by source URL + width + quality; a year matches the headers above.
+    minimumCacheTTL: 31536000,
     remotePatterns: [
       {
         protocol: "https",

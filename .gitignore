@@ -85,3 +85,5 @@ File_STRUCTURE.txt
 drizzle/
 
 ayurshuddhiwellness.com-audit/
+# security audit run (seed file, server logs)
+apps/web/tests/audit-support/.out/

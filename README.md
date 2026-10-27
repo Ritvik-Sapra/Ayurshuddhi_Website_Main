@@ -20,9 +20,20 @@ Run every command from the repo root (npm workspaces + Turborepo; Turbo runs eac
 | `npm run lint` | ESLint (also enforces the frontend / backend / shared / database boundaries) |
 | `npm run format` | Prettier |
 | `npm run test:e2e` | Builds the site and runs the Playwright tests (navigation, forms, reduced motion, axe accessibility checks). First time: `npx playwright install chromium`. Selected specs: `npm run test:e2e -w @ayurshuddhi/web -- auth book` |
+| `npm run test:audit` | Seeds the throwaway test database and runs the security audit specs (see below) |
 | `npm run check:legal` | Fails while the legal copy is still a draft |
 
 Copy `apps/web/.env.example` to `apps/web/.env.local` and fill it in. `DATABASE_URL`, `RESEND_API_KEY` and the `NEXT_PUBLIC_SUPABASE_*` keys are required; every other key is optional (its service logs instead of acting until the key is set).
+
+### Security audit specs
+
+`tests/e2e/audit-int-*.spec.ts` and `audit-pen-render.spec.ts` probe access rules, error paths and rendering of hostile stored strings. They need users, a service and bookings that a normal run does not have, so `npm run test:audit` runs them on their own:
+
+1. Playwright starts the same throwaway stack as `test:e2e` (test Postgres, Supabase mock, the site on :3100 and :3101, the admin app on :3200), minus the servers these specs never call.
+2. `tests/audit-support/seed.ts` fills the database (members in each state, an admin, a service, bookings with hostile strings) and writes `tests/audit-support/.out/seed.json`.
+3. The specs run one at a time. The site and admin logs are copied to `.out/log-web.txt` and `.out/log-admin.txt`, which some specs read to prove the servers log error codes only.
+
+`.out/` is git-ignored. In a plain `npm run test:e2e` these specs skip themselves (no seed). The web and admin apps are rebuilt on each run; run from the repo root or `apps/web`. First time: `npx playwright install chromium`.
 
 ## Routes
 

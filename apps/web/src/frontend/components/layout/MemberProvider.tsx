@@ -56,10 +56,10 @@ export function MemberProvider({ children }: { children: ReactNode }) {
     firstRun.current = false;
     const controller = new AbortController();
     fetch("/api/me", { cache: "no-store", signal: controller.signal })
-      // Always read the body, even for a 401: an unread response keeps the request "pending".
+      // Signed out is 200 `{ user: null }`; anything else that isn't ok is treated the same way.
       .then(async (response) => {
-        const body = (await response.json()) as Member;
-        return response.ok ? body : null;
+        const body = (await response.json()) as Member | { user: null };
+        return response.ok && !("user" in body) ? body : null;
       })
       .then((member) => setState({ member, loading: false }))
       .catch(() => {

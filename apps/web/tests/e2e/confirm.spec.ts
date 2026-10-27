@@ -75,7 +75,7 @@ test.describe("/auth/confirm", () => {
   test("an expired or already-used token fails", async ({ page }) => {
     await page.goto(confirmUrl({ token_hash: "used-token", type: "email" }));
     await expectFailure(page);
-    expect((await page.request.get("/api/me")).status()).toBe(401);
+    expect(await (await page.request.get("/api/me")).json()).toEqual({ user: null });
   });
 
   for (const [label, params] of [

@@ -9,6 +9,7 @@ import {
   U,
   WEB,
   actionResult,
+  adminActionId,
   bookBody,
   callFormAction,
   callJsonAction,
@@ -23,6 +24,7 @@ import {
   webActionId,
   whoOf,
   type Reply,
+  isSeeded,
 } from "../audit-unit/int-helpers";
 
 // Security audit (tester `int`), part 5: drive the catch/error branches with bad input and assert
@@ -30,6 +32,11 @@ import {
 // (b) the server logs for those requests carry codes only (no submitted values, no emails/phones).
 // The shared DB cannot be taken down, so inputs are crafted to make Postgres itself reject the
 // statement (NUL bytes -> 22021, over-long e-mail -> 23514) and to hit every validation branch.
+// Needs the users and bookings that `npm run test:audit` seeds (tests/audit-support); skipped otherwise.
+test.beforeAll(async () => {
+  test.skip(!(await isSeeded()), "audit seed not loaded in the test database");
+});
+
 test.describe.configure({ mode: "serial" });
 
 const MARK = `AUDITMARK${randomUUID().replace(/-/g, "").slice(0, 10)}`;
@@ -205,7 +212,8 @@ test.describe("error paths", () => {
     expect(logSince(LOG_WEB, before)).not.toContain("a".repeat(50));
   });
 
-  test("POST /api/contact insert failure (NUL byte): generic 500, no echo, no personal data in logs, no notification email", async () => {
+  test("POST /api/contact with a NUL byte in the message: a 400 from validation, no echo, nothing stored, no notification email", async () => {
+    // The insert-failure branch (500) is no longer reachable with a NUL: free text rejects control characters up front.
     const m = await freshMember({ fullName: `Name ${MARK}` });
     const before = logMark(LOG_WEB);
     const r = await req(WEB, "/api/contact", {
@@ -220,18 +228,18 @@ test.describe("error paths", () => {
         turnstileToken: TURNSTILE_OK,
       },
     });
-    expect(r.status).toBe(500);
+    expect(r.status).toBe(400);
     expectClean(r, "contact NUL");
-    expect(JSON.parse(r.body).message).toBe("Something went wrong on our side. Please try again.");
-    const log = logSince(LOG_WEB, before);
-    expect(log).toContain("[api/contact] insert failed:");
+    expect(JSON.parse(r.body).message).toBe("Please check the highlighted fields.");
+    expect(logSince(LOG_WEB, before)).not.toContain("[api/contact] insert failed:");
     expect(ownLogLines(before, ["+919200000999"]), "log lines naming my data").toEqual([]);
     expect(
       await sql`select 1 from contact_messages where name like ${"Visitor " + MARK + "%"}`,
     ).toHaveLength(0);
   });
 
-  test("update-profile and complete-profile catch branches (NUL byte in the name): generic message, code-only logs", async () => {
+  test("update-profile and complete-profile with a NUL byte in the name: refused by validation, nothing stored, no personal data in logs", async () => {
+    // The catch branches (generic "went wrong" message) are no longer reachable with a NUL: names reject control characters first.
     const m = await freshMember({ fullName: "Before Edit" });
     const before = logMark(LOG_WEB);
     const upd = await callJsonAction(
@@ -254,7 +262,7 @@ test.describe("error paths", () => {
     ] as const) {
       expect(actionResult(r.body), label).toMatchObject({
         ok: false,
-        message: "Something went wrong on our side. Please try again.",
+        message: "Please check the highlighted fields.",
       });
       expectClean(r, label);
     }
@@ -263,7 +271,9 @@ test.describe("error paths", () => {
     expect(p.full_name).toBe("Before Edit");
   });
 
-  test("admin status action catch branch (NUL byte in the cancel reason): generic message, booking unchanged, code-only logs", async () => {
+  test("admin app status action when the database fails inside its transaction: generic message, booking unchanged, no audit row, code-only log", async () => {
+    // The validated input cannot make Postgres fail any more, so a trigger does it: it rejects the
+    // audit_logs insert (the transaction's second statement) for this one booking only.
     const m = await freshMember();
     const t = new Date(
       Math.floor((Date.now() + 90 * 86400000 + Math.random() * 20 * 86400000) / 1000) * 1000,
@@ -273,24 +283,39 @@ test.describe("error paths", () => {
       hold_expires_at, patient_name, patient_phone, patient_email, payment_mode, consent_at)
       values (${m.id}, ${SVC.practitionerId}, ${SVC.serviceId}, ${t}, ${new Date(t.getTime() + 30000)}, 'in_person', 'confirmed', 50000, null,
       'Audit Fresh', ${m.phone}, ${m.email}, 'pay_at_clinic', now()) returning id`;
-    const before = logMark(LOG_WEB);
-    const r = await callFormAction(
-      WEB,
-      "/admin",
-      webActionId("updateBookingStatusAction"),
-      { bookingId: b.id, status: "cancelled", reason: `${MARK}${NUL}` },
-      whoOf(U.admin),
+    await sql.unsafe(`create or replace function audit_force_fail() returns trigger language plpgsql as $$
+      begin
+        if new.entity_id = '${b.id}' then raise exception 'forced failure for this booking'; end if;
+        return new;
+      end $$`);
+    await sql.unsafe(
+      "create trigger audit_force_fail before insert on audit_logs for each row execute function audit_force_fail()",
     );
-    expect(actionResult(r.body)).toMatchObject({
-      ok: false,
-      message: "Something went wrong. Please try again.",
-    });
-    expectClean(r, "admin action");
-    const [row] = await sql`select status from bookings where id = ${b.id}`;
-    expect(row.status).toBe("confirmed");
-    expect(await sql`select 1 from audit_logs where entity_id = ${b.id}`).toHaveLength(0);
-    expect(logSince(LOG_WEB, before)).toContain("[admin] status update failed:");
-    expect(ownLogLines(before, [m.email, m.phone ?? "no-phone"])).toEqual([]);
+    try {
+      const before = logMark(LOG_ADMIN);
+      const r = await callFormAction(
+        ADMIN,
+        "/bookings",
+        adminActionId("updateBookingStatusAction"),
+        { bookingId: b.id, status: "no_show" },
+        whoOf(U.admin, { aal: "aal2" }),
+      );
+      expect(actionResult(r.body), r.body.slice(-200)).toMatchObject({
+        ok: false,
+        message: "Something went wrong. Please try again.",
+      });
+      expectClean(r, "admin action");
+      const [row] = await sql`select status from bookings where id = ${b.id}`;
+      expect(row.status).toBe("confirmed"); // the failed audit insert rolled the update back
+      expect(await sql`select 1 from audit_logs where entity_id = ${b.id}`).toHaveLength(0);
+      const log = logSince(LOG_ADMIN, before);
+      expect(log).toContain("[admin] status update failed: P0001"); // the SQLSTATE only
+      expect(log).not.toContain("forced failure");
+      for (const own of [m.email, m.phone ?? "no-phone"]) expect(log).not.toContain(own);
+    } finally {
+      await sql.unsafe("drop trigger if exists audit_force_fail on audit_logs");
+      await sql.unsafe("drop function if exists audit_force_fail()");
+    }
   });
 
   test("hostile cookies and auth artefacts: treated as signed out, no 5xx, no stack", async () => {
@@ -305,7 +330,7 @@ test.describe("error paths", () => {
     ];
     for (const cookie of cookies) {
       for (const [base, path, allowed] of [
-        [WEB, "/api/me", [401]],
+        [WEB, "/api/me", [200]],
         [WEB, "/profile", [307]],
         [WEB, "/admin", [404]],
         [WEB, "/book", [200]],
@@ -368,7 +393,7 @@ test.describe("error paths", () => {
     expect(crossOrigin.status).toBeLessThan(500);
   });
 
-  test("admin app: hostile ids on detail pages -> 403 for non-admins, 404 for admin, no SQL error", async () => {
+  test("admin app: hostile ids on detail pages -> 403 for non-admins, the not-found fallback for admin, no SQL error", async () => {
     for (const id of [
       "' or 1=1--",
       "1; drop table bookings",
@@ -379,12 +404,14 @@ test.describe("error paths", () => {
       for (const section of ["bookings", "messages"]) {
         const path = `/${section}/${encodeURIComponent(id)}`;
         const member = await req(ADMIN, path, { who: whoOf(U.memberA) });
-        const admin = await req(ADMIN, path, { who: whoOf(U.admin) });
+        const admin = await req(ADMIN, path, { who: whoOf(U.admin, { aal: "aal2" }) });
+        // The page streams, so the not-found fallback arrives in a 200 body.
         expect([path.slice(0, 30), member.status, admin.status]).toEqual([
           path.slice(0, 30),
           403,
-          404,
+          200,
         ]);
+        expect(admin.body, path.slice(0, 30)).toContain("NEXT_HTTP_ERROR_FALLBACK");
         expectClean(member, path.slice(0, 30));
         expectClean(admin, path.slice(0, 30));
       }

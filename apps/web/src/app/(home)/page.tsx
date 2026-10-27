@@ -37,17 +37,15 @@ export default function HomePage() {
               alt={hero.posterAlt}
               fill
               preload
+              fetchPriority="high"
+              quality={75}
               sizes="100vw"
               className="object-cover"
             />
           ) : (
             <div className="size-full bg-gradient-to-b from-placeholder-dark via-placeholder-dark to-green-dark/60" />
           )}
-          <BackgroundVideo
-            sources={hero.videoSources}
-            sourcesMobile={hero.videoSourcesMobile}
-            poster={hero.posterSrc}
-          />
+          <BackgroundVideo sources={hero.videoSources} />
           <div className="absolute inset-0 bg-gradient-to-t from-black/25 via-transparent to-transparent" />
           <div className="hero-scrim absolute inset-0" />
         </div>
