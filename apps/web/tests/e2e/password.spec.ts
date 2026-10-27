@@ -330,7 +330,7 @@ test.describe("reset password by email", () => {
   test("an invalid link sends the member to ask for a new one", async ({ page, request }) => {
     await page.goto("/auth/confirm?token_hash=recovery%3Anot-a-real-token&type=recovery");
     await expectExpiredNotice(page);
-    expect((await request.get("/api/me")).status()).toBe(401);
+    expect(await (await request.get("/api/me")).json()).toEqual({ user: null });
   });
 
   test("a link works once", async ({ page, context }) => {

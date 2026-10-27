@@ -18,10 +18,10 @@ const member = {
   hasConsent: true,
 };
 
-/** Stands in for GET /api/me: a signed-in member, or null for logged out (401). */
+/** Stands in for GET /api/me: a signed-in member, or null for logged out (`{ user: null }`). */
 async function mockMe(page: Page, body: typeof member | null) {
   await page.route("**/api/me", (route) =>
-    body ? route.fulfill({ json: body }) : route.fulfill({ status: 401, json: { ok: false } }),
+    route.fulfill({ json: body ?? { user: null } }),
   );
 }
 
@@ -148,9 +148,10 @@ test.describe("contact gate", () => {
     expect(response.status()).toBe(401);
   });
 
-  test("/api/me is 401 and uncached without a session", async ({ request }) => {
+  test("/api/me is 200 { user: null } and uncached without a session", async ({ request }) => {
     const response = await request.get("/api/me");
-    expect(response.status()).toBe(401);
+    expect(response.status()).toBe(200);
+    expect(await response.json()).toEqual({ user: null });
     expect(response.headers()["cache-control"]).toBe("no-store");
   });
 });

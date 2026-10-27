@@ -68,7 +68,7 @@ const WEB_PAGES: [string, string | string[]][] = [
   // unconfirmed must be treated as signed out (STRICT: see finding if this row fails)
   ["/profile", [LOGIN_PROFILE, LOGIN_PROFILE, "200", "200", "200", "200"]],
   ["/admin", ["404", "404", "404", "404", "404", "200"]],
-  ["/api/me", ["401", "401", "200", "200", "200", "200"]],
+  ["/api/me", ["200", "200", "200", "200", "200", "200"]],
   ["/api/services", "200"],
   ["/api/practitioners", "200"],
   ["/api/availability", "400"],
@@ -163,9 +163,13 @@ test.describe("web: unconfirmed session with a complete profile and consent", ()
     expect(r.status).toBe(401);
     expect(JSON.parse(r.body).code).toBe("unauthorized");
   });
-  test("is refused by GET /api/me (401)", async () => {
+  test("is signed out on GET /api/me (200, user null)", async () => {
     const m = await freshMember({ confirmed: false });
-    expect((await req(WEB, "/api/me", { who: m })).status).toBe(401);
+    const r = await req(WEB, "/api/me", { who: m });
+    expect({ status: r.status, body: JSON.parse(r.body) }).toEqual({
+      status: 200,
+      body: { user: null },
+    });
   });
   test("is sent to /login by GET /profile", async () => {
     const m = await freshMember({ confirmed: false });

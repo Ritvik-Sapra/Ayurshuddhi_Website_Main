@@ -41,7 +41,7 @@ test.describe("a session whose email was never confirmed is signed out", () => {
     await signIn(context, baseURL!, user);
 
     const me = await page.request.get("/api/me");
-    expect(me.status()).toBe(401);
+    expect(await me.json()).toEqual({ user: null });
 
     await page.goto("/profile");
     await expect(page).toHaveURL(/\/login\?next=%2Fprofile$/);

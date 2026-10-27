@@ -305,7 +305,7 @@ test.describe("error paths", () => {
     ];
     for (const cookie of cookies) {
       for (const [base, path, allowed] of [
-        [WEB, "/api/me", [401]],
+        [WEB, "/api/me", [200]],
         [WEB, "/profile", [307]],
         [WEB, "/admin", [404]],
         [WEB, "/book", [200]],
