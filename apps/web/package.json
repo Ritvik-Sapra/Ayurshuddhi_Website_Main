@@ -11,6 +11,7 @@
     "typecheck": "tsc --noEmit",
     "format": "prettier --write .",
     "test:e2e": "playwright test",
+    "test:audit": "playwright test -c tests/audit-support/playwright.config.ts",
     "check:legal": "node scripts/check-legal.mjs"
   },
   "dependencies": {

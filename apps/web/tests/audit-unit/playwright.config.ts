@@ -18,7 +18,7 @@ Object.assign(process.env, {
 
 export default defineConfig({
   testDir: ".",
-  outputDir: "/private/tmp/claude-502/-Users-Naman-Desktop-Ayurshuddhi-Website-Main/6c48b52b-f816-43c0-b4bf-e82c816741d3/scratchpad/unit/test-results",
+  outputDir: "../audit-support/.out/unit-results",
   testMatch: /.*\.unit\.ts$/,
   fullyParallel: false,
   workers: 1,

@@ -9,7 +9,9 @@ import {
   U,
   WEB,
   actionResult,
+  adminActionId,
   bookBody,
+  callFormAction,
   callJsonAction,
   freshMember,
   leaks,
@@ -30,7 +32,7 @@ import {
 // (b) the server logs for those requests carry codes only (no submitted values, no emails/phones).
 // The shared DB cannot be taken down, so inputs are crafted to make Postgres itself reject the
 // statement (NUL bytes -> 22021, over-long e-mail -> 23514) and to hit every validation branch.
-// Needs the users and bookings that seed.mjs puts in the test database (see audit-unit/int-helpers.ts).
+// Needs the users and bookings that `npm run test:audit` seeds (tests/audit-support); skipped otherwise.
 test.beforeAll(async () => {
   test.skip(!(await isSeeded()), "audit seed not loaded in the test database");
 });
@@ -267,6 +269,53 @@ test.describe("error paths", () => {
     expect(ownLogLines(before, ["+919200000998"]), "log lines naming my data").toEqual([]);
     const [p] = await sql`select full_name from profiles where id = ${m.id}`;
     expect(p.full_name).toBe("Before Edit");
+  });
+
+  test("admin app status action when the database fails inside its transaction: generic message, booking unchanged, no audit row, code-only log", async () => {
+    // The validated input cannot make Postgres fail any more, so a trigger does it: it rejects the
+    // audit_logs insert (the transaction's second statement) for this one booking only.
+    const m = await freshMember();
+    const t = new Date(
+      Math.floor((Date.now() + 90 * 86400000 + Math.random() * 20 * 86400000) / 1000) * 1000,
+    );
+    const [b] =
+      await sql`insert into bookings (patient_id, practitioner_id, service_id, starts_at, ends_at, consultation_type, status, price_paise,
+      hold_expires_at, patient_name, patient_phone, patient_email, payment_mode, consent_at)
+      values (${m.id}, ${SVC.practitionerId}, ${SVC.serviceId}, ${t}, ${new Date(t.getTime() + 30000)}, 'in_person', 'confirmed', 50000, null,
+      'Audit Fresh', ${m.phone}, ${m.email}, 'pay_at_clinic', now()) returning id`;
+    await sql.unsafe(`create or replace function audit_force_fail() returns trigger language plpgsql as $$
+      begin
+        if new.entity_id = '${b.id}' then raise exception 'forced failure for this booking'; end if;
+        return new;
+      end $$`);
+    await sql.unsafe(
+      "create trigger audit_force_fail before insert on audit_logs for each row execute function audit_force_fail()",
+    );
+    try {
+      const before = logMark(LOG_ADMIN);
+      const r = await callFormAction(
+        ADMIN,
+        "/bookings",
+        adminActionId("updateBookingStatusAction"),
+        { bookingId: b.id, status: "no_show" },
+        whoOf(U.admin, { aal: "aal2" }),
+      );
+      expect(actionResult(r.body), r.body.slice(-200)).toMatchObject({
+        ok: false,
+        message: "Something went wrong. Please try again.",
+      });
+      expectClean(r, "admin action");
+      const [row] = await sql`select status from bookings where id = ${b.id}`;
+      expect(row.status).toBe("confirmed"); // the failed audit insert rolled the update back
+      expect(await sql`select 1 from audit_logs where entity_id = ${b.id}`).toHaveLength(0);
+      const log = logSince(LOG_ADMIN, before);
+      expect(log).toContain("[admin] status update failed: P0001"); // the SQLSTATE only
+      expect(log).not.toContain("forced failure");
+      for (const own of [m.email, m.phone ?? "no-phone"]) expect(log).not.toContain(own);
+    } finally {
+      await sql.unsafe("drop trigger if exists audit_force_fail on audit_logs");
+      await sql.unsafe("drop function if exists audit_force_fail()");
+    }
   });
 
   test("hostile cookies and auth artefacts: treated as signed out, no 5xx, no stack", async () => {

@@ -5,31 +5,14 @@ import { closeSync, existsSync, openSync, readFileSync, readSync, statSync } fro
 import { join } from "node:path";
 import postgres from "postgres";
 import { fakeAccessToken } from "../e2e/support/ids.mjs";
+import { ADMIN_DIR, WEB_DIR, loadSeed, type SeedUser } from "../audit-support/paths";
 
-const SCRATCH =
-  process.env.AUDIT_SCRATCH ??
-  "/private/tmp/claude-502/-Users-Naman-Desktop-Ayurshuddhi-Website-Main/6c48b52b-f816-43c0-b4bf-e82c816741d3/scratchpad";
+export { LOG_ADMIN, LOG_WEB, type SeedUser } from "../audit-support/paths";
 
 export const WEB = "http://localhost:3100";
 export const ADMIN = "http://127.0.0.1:3200";
-export const LOG_WEB = join(SCRATCH, "log-web.txt");
-export const LOG_ADMIN = join(SCRATCH, "log-admin.txt");
 
-export type SeedUser = { role: string; email: string; id: string; phone: string };
-type Seed = {
-  testers: {
-    int: {
-      users: Record<
-        "unconfirmed" | "incomplete" | "noconsent" | "memberA" | "memberB" | "admin" | "spare1" | "spare2",
-        SeedUser
-      >;
-      service: { slug: string; serviceId: string; practitionerId: string; durationMinutes: number };
-      bookings: Record<"memberB" | "legacyGuest" | "hostileStrings", { id: string; reference: string }>;
-      legacyBookingRequest: { id: string; reference: string };
-    };
-  };
-};
-export const SEED = (JSON.parse(readFileSync(join(SCRATCH, "seed.json"), "utf8")) as Seed).testers.int;
+export const SEED = loadSeed("int");
 export const U = SEED.users;
 export const SVC = SEED.service;
 
@@ -38,8 +21,9 @@ export const sql = postgres("postgres://postgres:postgres@127.0.0.1:54330/postgr
   onnotice: () => {},
 });
 
-/** The audit specs need the users and bookings seed.mjs puts in the test database; a plain e2e run has none. */
-export const isSeeded = async () => (await sql`select 1 from profiles where id = ${U.memberA.id}`).length > 0;
+/** The audit specs need the users and bookings `npm run test:audit` seeds; a plain e2e run has none. */
+export const isSeeded = async () =>
+  U.memberA.id !== "" && (await sql`select 1 from profiles where id = ${U.memberA.id}`).length > 0;
 
 /** Client IPs for the app's per-IP limits: my prefix (10.92.) only. */
 let ipCounter = Math.floor(Math.random() * 60000);
@@ -133,16 +117,17 @@ export async function req(
 /** "200" or "307 -> /login" for compact matrix comparisons. */
 export const cell = (r: Reply) => (r.location ? `${r.status} -> ${r.location}` : String(r.status));
 
-const manifestWeb = JSON.parse(
-  readFileSync(join(process.env.AUDIT_WEB_DIR ?? "/Users/Naman/Desktop/Ayurshuddhi_Website_Main/apps/web", ".next/server/server-reference-manifest.json"), "utf8"),
-);
+type Manifest = { node: Record<string, { exportedName: string }> };
+const manifestOf = (dir: string): Manifest =>
+  JSON.parse(readFileSync(join(dir, ".next/server/server-reference-manifest.json"), "utf8"));
 
-function idByName(manifest: { node: Record<string, { exportedName: string }> }, name: string) {
+function idByName(manifest: Manifest, name: string) {
   const hit = Object.entries(manifest.node).find(([, v]) => v.exportedName === name);
   if (!hit) throw new Error(`server action ${name} not in manifest`);
   return hit[0];
 }
-export const webActionId = (name: string) => idByName(manifestWeb as never, name);
+export const webActionId = (name: string) => idByName(manifestOf(WEB_DIR), name);
+export const adminActionId = (name: string) => idByName(manifestOf(ADMIN_DIR), name);
 
 /** Calls a web Server Action that takes plain JSON args (not a form), as the browser would. */
 export async function callJsonAction(

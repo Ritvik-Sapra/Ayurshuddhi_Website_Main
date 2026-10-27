@@ -1,22 +1,18 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import postgres from "postgres";
+import { loadSeed } from "../audit-support/paths";
 import { fakeAccessToken } from "./support/ids.mjs";
 
 // Security audit (tester `pen`), check 6: stored hostile strings render inert. Local stack only
 // (web :3100, admin :3200, mock Supabase :54329, test Postgres :54330); run with
-//   cd apps/web && npx playwright test -c tests/audit-unit/e2e-stack.config.ts audit-pen-render
+//   npm run test:audit
 // Member-writable profile columns (full_name, phone, avatar_url) are written straight into the
 // test DB, which is what a member can do through Supabase's REST API with the public anon key.
 // Every non-local request is aborted (and /_next/image, which proxies R2), per the audit brief.
 
-const SCRATCH =
-  process.env.AUDIT_SCRATCH ??
-  "/private/tmp/claude-502/-Users-Naman-Desktop-Ayurshuddhi-Website-Main/6c48b52b-f816-43c0-b4bf-e82c816741d3/scratchpad";
-const SEED = JSON.parse(readFileSync(join(SCRATCH, "seed.json"), "utf8")).testers.pen;
-const U = SEED.users as Record<string, { id: string; email: string; phone: string }>;
+const SEED = loadSeed("pen");
+const U = SEED.users;
 const WEB = "http://localhost:3100";
 const ADMIN = "http://127.0.0.1:3200";
 const sql = postgres("postgres://postgres:postgres@127.0.0.1:54330/postgres", {
@@ -111,10 +107,11 @@ async function inspect(page: Page, url: string) {
 let hostileTodayId = "";
 let spareBookingId = "";
 
-// Needs the users and bookings that seed.mjs puts in the test database (see audit-unit/int-helpers.ts).
+// Needs the users and bookings that `npm run test:audit` seeds (tests/audit-support); skipped otherwise.
 test.beforeAll(async () => {
   test.skip(
-    (await sql`select 1 from profiles where id = ${U.spare1.id}`).length === 0,
+    U.spare1.id === "" ||
+      (await sql`select 1 from profiles where id = ${U.spare1.id}`).length === 0,
     "audit seed not loaded in the test database",
   );
 });

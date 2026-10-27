@@ -33,6 +33,9 @@
     },
     "test:e2e": {
       "cache": false
+    },
+    "test:audit": {
+      "cache": false
     }
   }
 }

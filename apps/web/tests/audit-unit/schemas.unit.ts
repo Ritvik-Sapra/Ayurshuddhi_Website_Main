@@ -358,6 +358,7 @@ test.describe("signUpSchema", () => {
     expect(ok(signUpSchema, { ...base, website: "x".repeat(201) })).toBe(false);
   });
   test("missing token fails with botCheckMissing", () => {
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- dropped on purpose: the schema must reject its absence
     const { turnstileToken: _t, ...rest } = base;
     const r = signUpSchema.safeParse(rest);
     expect(!r.success && botCheckMissing(r.error)).toBe(true);

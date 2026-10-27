@@ -38,7 +38,7 @@ async function pickSlots(dayOffset: number, n = 2) {
   return { date, picks };
 }
 
-// Needs the users and bookings that seed.mjs puts in the test database (see audit-unit/int-helpers.ts).
+// Needs the users and bookings that `npm run test:audit` seeds (tests/audit-support); skipped otherwise.
 test.beforeAll(async () => {
   test.skip(!(await isSeeded()), "audit seed not loaded in the test database");
 });
