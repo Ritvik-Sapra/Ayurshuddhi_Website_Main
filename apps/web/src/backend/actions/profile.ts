@@ -6,7 +6,7 @@ import { db } from "@/backend/db/client";
 import { dbErrorCode } from "@ayurshuddhi/db/errors";
 import { profiles } from "@ayurshuddhi/db/schema";
 import { recordConsent } from "@/backend/services/consent";
-import { isRateLimited } from "@/backend/services/spam";
+import { checkRateLimit } from "@/backend/services/rateLimit";
 import { createSupabaseServerClient } from "@/backend/supabase/server";
 import { completeProfileSchema } from "@ayurshuddhi/shared/schemas/completeProfile";
 import { profileDetailsSchema } from "@ayurshuddhi/shared/schemas/profileDetails";
@@ -82,11 +82,15 @@ export async function updateProfileDetailsAction(input: unknown): Promise<FormRe
     };
   }
 
-  if (isRateLimited(`profile:${user.id}`, EDIT_LIMIT)) {
+  const limited = await checkRateLimit("profile", [`user:${user.id}`], EDIT_LIMIT);
+  if (limited === "limited") {
     return {
       ok: false,
       message: "You've changed your details several times. Please try again later.",
     };
+  }
+  if (limited === "unavailable") {
+    return { ok: false, message: "Something went wrong on our side. Please try again." };
   }
 
   try {

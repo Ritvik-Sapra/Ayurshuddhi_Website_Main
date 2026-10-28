@@ -9,6 +9,7 @@ process.env.NODE_OPTIONS = `${process.env.NODE_OPTIONS ?? ""} --conditions=react
 Object.assign(process.env, {
   DATABASE_URL: "postgres://postgres:postgres@127.0.0.1:54330/postgres",
   RESEND_API_KEY: "re_test_key",
+  CONTACT_TO_EMAIL: "clinic-inbox@ayurshuddhi.test",
   TURNSTILE_SECRET_KEY: "1x0000000000000000000000000000000AA",
   NEXT_PUBLIC_SUPABASE_URL: "http://localhost:54329",
   NEXT_PUBLIC_SUPABASE_ANON_KEY: "sb_publishable_test",

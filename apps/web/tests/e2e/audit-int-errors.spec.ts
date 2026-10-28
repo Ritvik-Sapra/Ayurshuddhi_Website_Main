@@ -429,7 +429,7 @@ test.describe("error paths", () => {
         accept: "text/x-component",
         "content-type": "text/plain;charset=UTF-8",
         cookie: (await import("../audit-unit/int-helpers")).cookieFor(m),
-        "x-forwarded-for": "10.92.250.250",
+        "x-real-ip": "10.92.250.250",
       },
       body: "[]",
     });

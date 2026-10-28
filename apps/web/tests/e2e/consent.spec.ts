@@ -71,7 +71,7 @@ test.describe("email sign-up", () => {
   // Sign-ups are limited to 5 an hour per IP: give each test its own.
   test.beforeEach(async ({ page }) => {
     await page.setExtraHTTPHeaders({
-      "x-forwarded-for": `10.4.${Math.floor(Math.random() * 255)}.1`,
+      "x-real-ip": `10.4.${Math.floor(Math.random() * 255)}.1`,
     });
   });
 
@@ -298,14 +298,15 @@ test.describe("Google sign-in", () => {
 test.describe("gating", () => {
   const message = () => ({
     fullName: "Test Member",
-    email: "member@example.com",
+    // Unique per message: the contact limiter counts per email as well as per IP.
+    email: `member-${Date.now()}-${Math.floor(Math.random() * 1e6)}@example.com`,
     phone: "",
     subject: "General Inquiry",
     message: "Hello, I would like to know more about Panchakarma.",
     website: "",
     turnstileToken: TURNSTILE_TOKEN,
   });
-  const fromNewIp = () => ({ "x-forwarded-for": `10.7.${Math.floor(Math.random() * 255)}.1` });
+  const fromNewIp = () => ({ "x-real-ip": `10.7.${Math.floor(Math.random() * 255)}.1` });
 
   for (const consent of ["none", "withdrawn", "outdated"] as const) {
     test(`/api/contact returns 403 consent_required (${consent})`, async ({
@@ -425,14 +426,14 @@ test.describe("/profile consent", () => {
       page.request.post("/api/contact", {
         data: {
           fullName: "Test Member",
-          email: "member@example.com",
+          email: `member-${Date.now()}-${Math.floor(Math.random() * 1e6)}@example.com`,
           phone: "",
           subject: "General Inquiry",
           message: "Hello, I would like to know more about Panchakarma.",
           website: "",
           turnstileToken: TURNSTILE_TOKEN,
         },
-        headers: { "x-forwarded-for": `10.8.${Math.floor(Math.random() * 255)}.1` },
+        headers: { "x-real-ip": `10.8.${Math.floor(Math.random() * 255)}.1` },
       });
     const blocked = await contactNow();
     expect(blocked.status()).toBe(403);
@@ -487,7 +488,7 @@ test.describe("passwords", () => {
   for (const email of ["someone@example.com", "nobody-registered@example.com"]) {
     test(`forgot password gives the same answer for ${email}`, async ({ page }) => {
       await page.setExtraHTTPHeaders({
-        "x-forwarded-for": `10.6.${Math.floor(Math.random() * 255)}.1`,
+        "x-real-ip": `10.6.${Math.floor(Math.random() * 255)}.1`,
       });
       await page.goto("/forgot-password");
       await page.getByLabel("Email").fill(email);

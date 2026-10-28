@@ -160,7 +160,7 @@ test.describe("the password goes nowhere but Supabase", () => {
   // Sign-ups are limited to 5 an hour per IP: give each test its own.
   test.beforeEach(async ({ page }) => {
     await page.setExtraHTTPHeaders({
-      "x-forwarded-for": `10.5.${Math.floor(Math.random() * 255)}.1`,
+      "x-real-ip": `10.5.${Math.floor(Math.random() * 255)}.1`,
     });
   });
 
@@ -233,7 +233,7 @@ test.describe("reset password by email", () => {
   // Reset emails are limited to 5 an hour per IP: give each test its own.
   test.beforeEach(async ({ page }) => {
     await page.setExtraHTTPHeaders({
-      "x-forwarded-for": `10.9.${Math.floor(Math.random() * 255)}.1`,
+      "x-real-ip": `10.9.${Math.floor(Math.random() * 255)}.1`,
     });
   });
 

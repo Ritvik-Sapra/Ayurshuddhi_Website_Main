@@ -1,14 +1,15 @@
 "use server";
 import "server-only";
 import { requestIp } from "@/backend/requestContext";
-import { isCaptchaError, isRateLimited, verifyBeforeSupabase } from "@/backend/services/spam";
+import { checkRateLimit } from "@/backend/services/rateLimit";
+import { isCaptchaError, verifyBeforeSupabase } from "@/backend/services/spam";
 import { createSupabaseServerClient } from "@/backend/supabase/server";
 import { BOT_CHECK_FAILED_MESSAGE } from "@ayurshuddhi/shared/constants";
 import type { FormResult } from "@ayurshuddhi/shared/schemas/result";
 import { botCheckMissing } from "@ayurshuddhi/shared/schemas/turnstile";
 import { resendConfirmationSchema } from "@ayurshuddhi/shared/schemas/resendConfirmation";
 
-/** Per IP: 5 resend requests an hour (Supabase also limits emails per address). */
+/** Per IP, and per email: 5 resend requests an hour (Supabase also limits emails per address). */
 const RESEND_LIMIT = { max: 5, windowMs: 60 * 60 * 1000 };
 
 /**
@@ -35,7 +36,15 @@ export async function resendConfirmationAction(input: unknown): Promise<FormResu
   if (!(await verifyBeforeSupabase(parsed.data.turnstileToken, ip))) {
     return { ok: false, code: "turnstile_failed", message: BOT_CHECK_FAILED_MESSAGE };
   }
-  if (isRateLimited(`resend:${ip}`, RESEND_LIMIT)) {
+  const limited = await checkRateLimit(
+    "resend",
+    [`ip:${ip}`, `email:${parsed.data.email.trim().toLowerCase()}`],
+    RESEND_LIMIT,
+  );
+  if (limited === "unavailable") {
+    return { ok: false, message: "Something went wrong on our side. Please try again." };
+  }
+  if (limited === "limited") {
     return {
       ok: false,
       code: "rate_limited",
