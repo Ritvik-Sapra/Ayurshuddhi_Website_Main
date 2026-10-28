@@ -683,10 +683,13 @@
 .home-intro[data-state="play"] {
   display: block;
 }
+/* Fully opaque: the headline sits under the veil from first paint (it is never hidden, see below),
+ * and even a 12% see-through veil let its cream text show through the wordmark. The veil fades
+ * out at the end of the timeline, which is what reveals the hero. */
 .hi-veil {
   position: absolute;
   inset: 0;
-  background: color-mix(in srgb, var(--color-cream) 88%, transparent);
+  background: var(--color-cream);
 }
 /* Fixed and centred with the `translate` property, so JS can own `transform` outright. */
 .hi-mark {
