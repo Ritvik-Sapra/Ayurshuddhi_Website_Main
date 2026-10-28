@@ -5,7 +5,9 @@ import { dbErrorCode } from "@ayurshuddhi/db/errors";
 import { contactMessages } from "@ayurshuddhi/db/schema";
 import { contactSchema } from "@ayurshuddhi/shared/schemas/contact";
 import { sendContactNotification } from "@/backend/services/notifications";
-import { clientIp, isRateLimited, verifyTurnstile } from "@/backend/services/spam";
+import { clientIpFrom } from "@/backend/requestContext";
+import { checkRateLimit } from "@/backend/services/rateLimit";
+import { verifyTurnstile } from "@/backend/services/spam";
 import { getCurrentMember } from "@/backend/services/profile";
 import { json, memberAccessDenied } from "@/backend/handlers/http";
 import { BOT_CHECK_FAILED_MESSAGE } from "@ayurshuddhi/shared/constants";
@@ -39,14 +41,23 @@ export async function handleContact(request: Request): Promise<Response> {
   void website;
 
   // First, before any rate-limit, database or email work.
-  if (!(await verifyTurnstile(message.turnstileToken, clientIp(request)))) {
+  const ip = clientIpFrom(request.headers);
+  if (!(await verifyTurnstile(message.turnstileToken, ip))) {
     return json({ ok: false, code: "turnstile_failed", message: BOT_CHECK_FAILED_MESSAGE }, 400);
   }
-  if (isRateLimited(clientIp(request))) {
+  // Per IP and per email (default limit: 5 every 10 minutes). Fail closed: no counter, no message stored.
+  const limited = await checkRateLimit("contact", [
+    `ip:${ip}`,
+    `email:${message.email.trim().toLowerCase()}`,
+  ]);
+  if (limited === "limited") {
     return json(
       { ok: false, message: "Too many requests. Please try again in a few minutes." },
       429,
     );
+  }
+  if (limited === "unavailable") {
+    return json({ ok: false, message: "Something went wrong on our side. Please try again." }, 503);
   }
 
   const member = await getCurrentMember();

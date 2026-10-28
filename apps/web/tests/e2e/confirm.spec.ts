@@ -230,7 +230,7 @@ test.describe("resend confirmation on /login", () => {
   test("sends a new link and gives the same answer for any address", async ({ page }) => {
     for (const email of ["someone@example.com", "nobody-registered@example.com"]) {
       await page.setExtraHTTPHeaders({
-        "x-forwarded-for": `10.5.${Math.floor(Math.random() * 255)}.1`,
+        "x-real-ip": `10.5.${Math.floor(Math.random() * 255)}.1`,
       });
       await page.goto("/login?error=confirmation_failed");
       await expect(expiredNotice(page)).toBeVisible();
@@ -252,7 +252,7 @@ test.describe("resend confirmation on /login", () => {
     page,
   }) => {
     await page.setExtraHTTPHeaders({
-      "x-forwarded-for": `10.4.${Math.floor(Math.random() * 255)}.1`,
+      "x-real-ip": `10.4.${Math.floor(Math.random() * 255)}.1`,
     });
     await page.goto("/login?error=confirmation_failed");
     await page.getByLabel("Email").first().fill("limited@example.com");
@@ -276,7 +276,7 @@ test.describe("email sign-up confirmation", () => {
 
   test.beforeEach(async ({ page }) => {
     await page.setExtraHTTPHeaders({
-      "x-forwarded-for": `10.3.${Math.floor(Math.random() * 255)}.1`,
+      "x-real-ip": `10.3.${Math.floor(Math.random() * 255)}.1`,
     });
   });
 

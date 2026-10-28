@@ -2,14 +2,15 @@
 import "server-only";
 import { redirect } from "next/navigation";
 import { requestIp } from "@/backend/requestContext";
-import { isCaptchaError, isRateLimited, verifyBeforeSupabase } from "@/backend/services/spam";
+import { checkRateLimit } from "@/backend/services/rateLimit";
+import { isCaptchaError, verifyBeforeSupabase } from "@/backend/services/spam";
 import { createSupabaseServerClient } from "@/backend/supabase/server";
 import { BOT_CHECK_FAILED_MESSAGE } from "@ayurshuddhi/shared/constants";
 import type { FormResult } from "@ayurshuddhi/shared/schemas/result";
 import { signInSchema } from "@ayurshuddhi/shared/schemas/signin";
 import { botCheckMissing } from "@ayurshuddhi/shared/schemas/turnstile";
 
-/** Per IP: 20 password sign-in attempts every 10 minutes. */
+/** Per IP, and per email: 20 password sign-in attempts every 10 minutes. */
 const SIGNIN_LIMIT = { max: 20, windowMs: 10 * 60 * 1000 };
 
 /**
@@ -37,8 +38,17 @@ export async function signInAction(input: unknown): Promise<FormResult> {
   if (!(await verifyBeforeSupabase(turnstileToken, ip))) {
     return { ok: false, code: "turnstile_failed", message: BOT_CHECK_FAILED_MESSAGE };
   }
-  if (isRateLimited(`signin:${ip}`, SIGNIN_LIMIT)) {
+  const limited = await checkRateLimit(
+    "signin",
+    [`ip:${ip}`, `email:${email.trim().toLowerCase()}`],
+    SIGNIN_LIMIT,
+  );
+  if (limited === "limited") {
     return { ok: false, message: "Too many attempts. Please try again in a few minutes." };
+  }
+  // Fail closed: with no working counter, no password is tried.
+  if (limited === "unavailable") {
+    return { ok: false, message: "We couldn't sign you in. Please try again." };
   }
 
   const supabase = await createSupabaseServerClient();

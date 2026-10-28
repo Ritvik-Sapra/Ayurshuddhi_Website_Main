@@ -2,7 +2,8 @@
 import "server-only";
 import { redirect } from "next/navigation";
 import { requestIp } from "@/backend/requestContext";
-import { isCaptchaError, isRateLimited, verifyBeforeSupabase } from "@/backend/services/spam";
+import { checkRateLimit } from "@/backend/services/rateLimit";
+import { isCaptchaError, verifyBeforeSupabase } from "@/backend/services/spam";
 import { createSupabaseServerClient } from "@/backend/supabase/server";
 import { BOT_CHECK_FAILED_MESSAGE } from "@ayurshuddhi/shared/constants";
 import { forgotPasswordSchema, resetPasswordSchema } from "@ayurshuddhi/shared/schemas/password";
@@ -36,8 +37,16 @@ export async function forgotPasswordAction(input: unknown): Promise<FormResult> 
   if (!(await verifyBeforeSupabase(parsed.data.turnstileToken, ip))) {
     return { ok: false, code: "turnstile_failed", message: BOT_CHECK_FAILED_MESSAGE };
   }
-  if (isRateLimited(`forgot:${ip}`, FORGOT_LIMIT)) {
+  const limited = await checkRateLimit(
+    "forgot",
+    [`ip:${ip}`, `email:${parsed.data.email.trim().toLowerCase()}`],
+    FORGOT_LIMIT,
+  );
+  if (limited === "limited") {
     return { ok: false, message: "Too many requests. Please try again in an hour." };
+  }
+  if (limited === "unavailable") {
+    return { ok: false, message: "Something went wrong on our side. Please try again." };
   }
 
   const supabase = await createSupabaseServerClient();

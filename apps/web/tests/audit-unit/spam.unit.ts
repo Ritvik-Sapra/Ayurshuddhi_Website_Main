@@ -3,106 +3,34 @@ import { test, expect } from "@playwright/test";
 // Dynamic import: the file list is built in the main process, which lacks the react-server
 // condition that "server-only" needs; the workers have it (see playwright.config.ts).
 type Spam = typeof import("@/backend/services/spam");
-let clientIp: Spam["clientIp"], isCaptchaError: Spam["isCaptchaError"], isRateLimited: Spam["isRateLimited"], verifyTurnstile: Spam["verifyTurnstile"];
+let isCaptchaError: Spam["isCaptchaError"], verifyTurnstile: Spam["verifyTurnstile"];
 test.beforeAll(async () => {
-  ({ clientIp, isCaptchaError, isRateLimited, verifyTurnstile } = await import("@/backend/services/spam"));
+  ({ isCaptchaError, verifyTurnstile } = await import("@/backend/services/spam"));
 });
 
 // spam.ts imports "server-only" + backend/env.ts; both load fine here (see playwright.config.ts),
-// so the REAL module is exercised. The fake clock replaces Date.now only.
+// so the REAL module is exercised. (The rate limiter moved to the database: rateLimit.unit.ts.)
 const realNow = Date.now;
-let clock = 1_800_000_000_000;
-test.beforeEach(() => {
-  clock += 3 * 60 * 60 * 1000; // a fresh 3h epoch per test; also lets the 60s sweep fire
-  Date.now = () => clock;
-});
-test.afterEach(() => {
-  Date.now = realNow;
-});
-const advance = (ms: number) => {
-  clock += ms;
-};
-let n = 0;
-const key = () => `k${++n}-${Math.random()}`;
 
-test.describe("isRateLimited", () => {
-  test("default: 5 pass, 6th limited", () => {
-    const k = key();
-    const out = Array.from({ length: 7 }, () => isRateLimited(k));
-    expect(out).toEqual([false, false, false, false, false, true, true]);
+test.describe("clientIpFrom (backend/requestContext.ts)", () => {
+  let clientIpFrom: typeof import("@/backend/requestContext")["clientIpFrom"];
+  test.beforeAll(async () => {
+    ({ clientIpFrom } = await import("@/backend/requestContext"));
   });
-  test("window edge: exactly windowMs later the old hit has expired (strict <)", () => {
-    const k = key();
-    const lim = { max: 1, windowMs: 1000 };
-    expect(isRateLimited(k, lim)).toBe(false);
-    advance(999);
-    expect(isRateLimited(k, lim)).toBe(true); // 999ms old hit still counts (this call is also recorded)
-    advance(1000); // first hit 1999ms old, second 1000ms old -> both out of window (now - t < 1000 false)
-    expect(isRateLimited(k, lim)).toBe(false);
-  });
-  test("keys are isolated, including odd keys", () => {
-    const lim = { max: 1, windowMs: 60_000 };
-    for (const k of ["", "__proto__", "constructor", "a".repeat(100_000), "\u0000", "1.2.3.4", "1.2.3.4 "]) {
-      const kk = k + (k === "" ? "" : "");
-      expect(isRateLimited(kk + "-iso", lim)).toBe(false);
-    }
-    expect(isRateLimited("x-iso", lim)).toBe(false);
-    expect(isRateLimited("x-iso", lim)).toBe(true);
-    expect(isRateLimited("y-iso", lim)).toBe(false);
-  });
-  test("blocked attempts are recorded (standard sliding window): a client retrying faster than max/window stays locked", () => {
-    const k = key();
-    const lim = { max: 2, windowMs: 1000 };
-    isRateLimited(k, lim);
-    isRateLimited(k, lim);
-    expect(isRateLimited(k, lim)).toBe(true);
-    for (let i = 0; i < 20; i++) {
-      advance(400); // 2.5 attempts per window > max 2
-      expect(isRateLimited(k, lim)).toBe(true);
-    }
-    advance(1001);
-    expect(isRateLimited(k, lim)).toBe(false); // recovers once the client stops
-  });
-  test("expiry sweep: stale keys are dropped and a returning key starts fresh", () => {
-    const lim = { max: 1, windowMs: 1000 };
-    const ks = Array.from({ length: 2000 }, () => key());
-    for (const k of ks) isRateLimited(k, lim);
-    advance(61_000);
-    // this call triggers the sweep (>=60s since last)
-    expect(isRateLimited(key(), lim)).toBe(false);
-    for (const k of ks.slice(0, 50)) expect(isRateLimited(k, lim)).toBe(false);
-  });
-  test("sweep does not drop a live key (long window, other keys sweeping)", () => {
-    const live = key();
-    const long = { max: 1, windowMs: 10 * 60_000 };
-    expect(isRateLimited(live, long)).toBe(false);
-    for (let i = 0; i < 5; i++) {
-      advance(61_000);
-      isRateLimited(key(), { max: 1, windowMs: 1000 }); // forces sweeps
-    }
-    expect(isRateLimited(live, long)).toBe(true); // still remembered after ~5 min
-  });
-  test("[FINDING-candidate] attacker-chosen distinct keys grow the map without bound within a window (memory)", () => {
-    // 200k distinct keys in one 10-min window are all retained: no max-entries cap.
-    const before = process.memoryUsage().heapUsed;
-    for (let i = 0; i < 200_000; i++) isRateLimited(`10.${i}-mem`);
-    const grownMB = (process.memoryUsage().heapUsed - before) / 1e6;
-    console.log(`heap growth for 200k distinct keys: ~${grownMB.toFixed(1)} MB`);
-    expect(grownMB).toBeLessThan(500);
-  });
-});
+  const from = (headers: Record<string, string>) => clientIpFrom(new Headers(headers));
 
-test.describe("clientIp", () => {
-  const req = (h?: string) => new Request("http://x.test/", { headers: h === undefined ? {} : { "x-forwarded-for": h } });
-  test("first XFF entry, trimmed", () => {
-    expect(clientIp(req("1.2.3.4, 5.6.7.8"))).toBe("1.2.3.4");
-    expect(clientIp(req("  9.9.9.9  "))).toBe("9.9.9.9");
-    expect(clientIp(req())).toBe("unknown");
+  test("x-real-ip wins, then x-vercel-forwarded-for, both trimmed", () => {
+    expect(from({ "x-real-ip": " 1.2.3.4 ", "x-vercel-forwarded-for": "9.9.9.9" })).toBe("1.2.3.4");
+    expect(from({ "x-vercel-forwarded-for": " 9.9.9.9 " })).toBe("9.9.9.9");
   });
-  test("client-controlled: any string is accepted as the key (trusted only because Vercel overwrites XFF)", () => {
-    expect(clientIp(req("evil-key-1"))).toBe("evil-key-1");
-    expect(clientIp(req("a".repeat(8000)))).toHaveLength(8000);
-    expect(clientIp(req(", 1.2.3.4"))).toBe(""); // empty first entry -> shared "" bucket
+  test("x-forwarded-for is never read, whatever it holds (its leftmost value is the client's)", () => {
+    expect(from({ "x-forwarded-for": "6.6.6.6, 7.7.7.7", "x-real-ip": "1.2.3.4" })).toBe("1.2.3.4");
+    expect(from({ "x-forwarded-for": "6.6.6.6" })).toBe("127.0.0.1"); // not on Vercel: the local-development constant
+    expect(from({ "x-forwarded-for": "evil-key" })).not.toBe("evil-key");
+  });
+  test("no usable header falls back to one constant", () => {
+    expect(from({})).toBe("127.0.0.1");
+    expect(from({ "x-real-ip": "   " })).toBe("127.0.0.1");
   });
 });
 

@@ -9,7 +9,8 @@ import { json, memberAccessDenied } from "@/backend/handlers/http";
 import { getBookableService, type BookableService } from "@/backend/services/bookableServices";
 import { sendBookingNotifications, type ClinicContact } from "@/backend/services/notifications";
 import { getMemberStatus, syncProfileFromAuth } from "@/backend/services/profile";
-import { clientIp, verifyTurnstile } from "@/backend/services/spam";
+import { clientIpFrom } from "@/backend/requestContext";
+import { verifyTurnstile } from "@/backend/services/spam";
 import { createSupabaseServerClient } from "@/backend/supabase/server";
 import { BOT_CHECK_FAILED_MESSAGE } from "@ayurshuddhi/shared/constants";
 import { botCheckMissing } from "@ayurshuddhi/shared/schemas/turnstile";
@@ -145,7 +146,7 @@ export async function handleBooking(request: Request, clinic: ClinicContact): Pr
   if (website) return json({ ok: true });
 
   // First, before any database work: a bot never reaches the queries below.
-  if (!(await verifyTurnstile(booking.turnstileToken, clientIp(request)))) {
+  if (!(await verifyTurnstile(booking.turnstileToken, clientIpFrom(request.headers)))) {
     return json({ ok: false, code: "turnstile_failed", message: BOT_CHECK_FAILED_MESSAGE }, 400);
   }
 

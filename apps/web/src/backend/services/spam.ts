@@ -1,38 +1,6 @@
 import "server-only";
 import { env } from "@/backend/env";
 
-/** Default: max 5 submissions per key (an IP) per 10 minutes. */
-const DEFAULT_LIMIT = { max: 5, windowMs: 10 * 60 * 1000 };
-const SWEEP_INTERVAL_MS = 60 * 1000;
-/** `expiresAt` is when the key's newest hit leaves its window, so the sweep needs no per-key limit. */
-const hits = new Map<string, { times: number[]; expiresAt: number }>();
-let lastSweep = 0;
-
-/**
- * TODO(spam): in-memory state resets on every serverless cold start and is not shared
- * between instances. Move to Upstash/Redis (or Cloudflare Turnstile) before launch.
- */
-export function isRateLimited(
-  key: string,
-  { max, windowMs }: { max: number; windowMs: number } = DEFAULT_LIMIT,
-): boolean {
-  const now = Date.now();
-  // Drop keys with no hit left in their window, or keys that never return would sit here forever.
-  // Throttled so a flood of distinct keys cannot make every request walk the whole map.
-  if (now - lastSweep >= SWEEP_INTERVAL_MS) {
-    lastSweep = now;
-    for (const [k, entry] of hits) if (entry.expiresAt <= now) hits.delete(k);
-  }
-  const recent = (hits.get(key)?.times ?? []).filter((time) => now - time < windowMs);
-  recent.push(now);
-  hits.set(key, { times: recent, expiresAt: now + windowMs });
-  return recent.length > max;
-}
-
-export function clientIp(request: Request): string {
-  return request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
-}
-
 const SITEVERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 const SITEVERIFY_TIMEOUT_MS = 5_000;
 

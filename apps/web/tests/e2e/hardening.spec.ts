@@ -16,7 +16,7 @@ test.describe("password-reset link", () => {
   }) => {
     // Sign-ups and reset emails are limited per IP: this test has its own.
     await page.setExtraHTTPHeaders({
-      "x-forwarded-for": `10.9.${Math.floor(Math.random() * 255)}.1`,
+      "x-real-ip": `10.9.${Math.floor(Math.random() * 255)}.1`,
     });
     const email = `hdr-${randomUUID().slice(0, 8)}@example.com`;
     await page.goto("/forgot-password");
@@ -49,14 +49,14 @@ test.describe("a session whose email was never confirmed is signed out", () => {
     const contact = await page.request.post("/api/contact", {
       data: {
         fullName: "Test Member",
-        email: "member@example.com",
+        email: `member-${Date.now()}-${Math.floor(Math.random() * 1e6)}@example.com`,
         phone: "",
         subject: "General Inquiry",
         message: "Hello, I would like to know more about Panchakarma.",
         website: "",
         turnstileToken: TURNSTILE_TOKEN,
       },
-      headers: { "x-forwarded-for": `10.9.${Math.floor(Math.random() * 255)}.2` },
+      headers: { "x-real-ip": `10.9.${Math.floor(Math.random() * 255)}.2` },
     });
     expect(contact.status()).toBe(401);
 

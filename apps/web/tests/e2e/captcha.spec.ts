@@ -82,6 +82,13 @@ const forms = [signUp, forgot, resend, logIn];
 /** The three that call a Server Action, which also checks the token itself unless Supabase does. */
 const serverActionForms = [signUp, forgot, resend];
 
+// The limiter keys on the client IP (x-real-ip) and keeps its counters in the shared test database
+// for the whole run: give every test its own address so these forms do not use up one another's.
+test.beforeEach(async ({ page }) => {
+  const octet = () => Math.floor(Math.random() * 255);
+  await page.setExtraHTTPHeaders({ "x-real-ip": `10.11.${octet()}.${octet()}` });
+});
+
 test.describe("the token reaches Supabase as captchaToken", () => {
   for (const form of forms) {
     test(`${form.name}`, async ({ page }) => {

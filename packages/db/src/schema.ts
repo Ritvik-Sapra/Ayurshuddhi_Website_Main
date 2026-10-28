@@ -203,10 +203,12 @@ export const profiles = pgTable("profiles", {
 	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
 	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
 }, (table) => [
+	// schema.ts only mirrors Supabase: the live policies (Supabase dashboard / docs/sql) are the
+	// source of truth, and this list is edited by hand to match them, never pushed (no drizzle-kit).
 	pgPolicy("profiles_update_own", { as: "permissive", for: "update", to: ["authenticated"], using: sql`(( SELECT auth.uid() AS uid) = id)`, withCheck: sql`(( SELECT auth.uid() AS uid) = id)` }),
-	pgPolicy("profiles_select_my_patients", { as: "permissive", for: "select", to: ["authenticated"] }),
-	pgPolicy("profiles_select_admin", { as: "permissive", for: "select", to: ["authenticated"] }),
-	pgPolicy("profiles_select_own", { as: "permissive", for: "select", to: ["authenticated"] }),
+	pgPolicy("profiles_select_my_patients", { as: "permissive", for: "select", to: ["authenticated"], using: sql`(EXISTS ( SELECT 1 FROM bookings b WHERE ((b.patient_id = profiles.id) AND (b.practitioner_id = current_practitioner_id()))))` }),
+	pgPolicy("profiles_select_admin", { as: "permissive", for: "select", to: ["authenticated"], using: sql`is_admin()` }),
+	pgPolicy("profiles_select_own", { as: "permissive", for: "select", to: ["authenticated"], using: sql`(( SELECT auth.uid() AS uid) = id)` }),
 ]);
 
 // Edited by hand to match the Supabase SQL; no drizzle-kit. Only signed-in members book now, but
@@ -478,4 +480,20 @@ export const consentLogs = pgTable("consent_logs", {
 	pgPolicy("consent_logs_select_own", { as: "permissive", for: "select", to: ["authenticated"], using: sql`(( SELECT auth.uid() AS uid) = user_id)` }),
 	check("consent_logs_action_check", sql`action = ANY (ARRAY['granted'::text, 'withdrawn'::text])`),
 	check("consent_logs_source_check", sql`source = ANY (ARRAY['signup'::text, 'complete_profile'::text, 'profile'::text])`),
+]);
+
+// Mirrors docs/sql/rate-limits.sql. Supabase is the source of truth; this is edited by hand and
+// never pushed (no drizzle-kit). Fixed-window counters, bumped by one atomic upsert in
+// apps/web/src/backend/services/rateLimit.ts. `key` is "<scope>:<sha-256 hex>" (never a raw IP or
+// email). RLS is on with no policy and no grants for anon/authenticated: only the server's direct
+// connection touches it. Old windows are deleted by the pg_cron job in the SQL file.
+export const rateLimits = pgTable("rate_limits", {
+	key: text().notNull(),
+	windowStart: timestamp("window_start", { withTimezone: true, mode: 'string' }).notNull(),
+	count: integer().default(1).notNull(),
+}, (table) => [
+	primaryKey({ columns: [table.key, table.windowStart], name: "rate_limits_pkey" }),
+	index("idx_rate_limits_window").using("btree", table.windowStart.asc().nullsLast().op("timestamptz_ops")),
+	check("rate_limits_key_check", sql`char_length(key) <= 200`),
+	check("rate_limits_count_check", sql`count >= 1`),
 ]);

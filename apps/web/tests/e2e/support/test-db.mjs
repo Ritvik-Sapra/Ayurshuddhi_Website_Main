@@ -269,6 +269,14 @@ await sql.unsafe(`
     created_at timestamptz not null default now()
   );
 
+  -- Mirrors docs/sql/rate-limits.sql (the website's rate limiter).
+  create table rate_limits (
+    key text not null check (char_length(key) <= 200),
+    window_start timestamptz not null,
+    count integer not null default 1 check (count >= 1),
+    primary key (key, window_start)
+  );
+
   create table booking_requests (
     id uuid primary key default gen_random_uuid(),
     reference text not null unique default upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 8)),

@@ -134,7 +134,7 @@ test.describe("contact gate", () => {
 
   test("the API refuses an anonymous message", async ({ request }) => {
     const response = await request.post("/api/contact", {
-      headers: { "x-forwarded-for": "10.8.8.8" },
+      headers: { "x-real-ip": "10.8.8.8" },
       data: {
         fullName: "Test Person",
         email: "test@example.com",

@@ -199,10 +199,10 @@ test.describe("accordion", () => {
 });
 
 test.describe("forms", () => {
-  // The API rate-limits by IP; give every test its own so runs do not interfere.
+  // The API rate-limits by IP (x-real-ip, which the test server trusts); give every test its own so runs do not interfere.
   test.beforeEach(async ({ page }) => {
     const ip = `10.${Math.floor(Math.random() * 255)}.${Math.floor(Math.random() * 255)}.${Math.floor(Math.random() * 255)}`;
-    await page.setExtraHTTPHeaders({ "x-forwarded-for": ip });
+    await page.setExtraHTTPHeaders({ "x-real-ip": ip });
     // The forms are for registered members: stand in for a signed-in one (no real auth).
     await page.route("**/api/me", (route) =>
       route.fulfill({
@@ -234,7 +234,7 @@ test.describe("forms", () => {
 
   test("the API rejects a filled honeypot", async ({ request }) => {
     const response = await request.post("/api/contact", {
-      headers: { "x-forwarded-for": "10.9.9.9" },
+      headers: { "x-real-ip": "10.9.9.9" },
       data: {
         fullName: "Bot",
         email: "bot@example.com",

@@ -132,7 +132,7 @@ test.beforeAll(async ({ request }) => {
   const res = await request.post(`${WEB}/api/book`, {
     headers: {
       cookie: `${cookie(U.spare1).name}=${cookie(U.spare1).value}`,
-      "x-forwarded-for": "10.91.240.1",
+      "x-real-ip": "10.91.240.1",
     },
     data: {
       serviceSlug: svc.slug,

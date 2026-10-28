@@ -95,7 +95,7 @@ export async function req(
     body?: string;
   } = {},
 ): Promise<Reply> {
-  const h: Record<string, string> = { "x-forwarded-for": freshIp(), ...headers };
+  const h: Record<string, string> = { "x-real-ip": freshIp(), ...headers };
   if (who) h.cookie = cookieFor(who);
   if (json !== undefined) h["content-type"] = "application/json";
   const res = await fetch(base + path, {
@@ -146,7 +146,7 @@ export async function callJsonAction(
       origin: base,
       accept: "text/x-component",
       "content-type": "text/plain;charset=UTF-8",
-      "x-forwarded-for": ip,
+      "x-real-ip": ip,
     },
     body: JSON.stringify(args),
   });
@@ -164,7 +164,7 @@ export async function callFormAction(
   const fd = new FormData();
   for (const [k, v] of Object.entries(fields)) fd.set(`${prefix}1_${k}`, v);
   fd.set("0", JSON.stringify([null, "$K1"])); // root part last: React resolves $K1 from the parts before it
-  const h: Record<string, string> = { "next-action": actionId, origin: base, accept: "text/x-component", "x-forwarded-for": freshIp() };
+  const h: Record<string, string> = { "next-action": actionId, origin: base, accept: "text/x-component", "x-real-ip": freshIp() };
   if (who) h.cookie = cookieFor(who);
   const res = await fetch(base + pagePath, { method: "POST", headers: h, body: fd, redirect: "manual" });
   const body = await res.text();
