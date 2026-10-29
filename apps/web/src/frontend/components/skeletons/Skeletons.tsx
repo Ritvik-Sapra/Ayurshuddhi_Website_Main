@@ -148,20 +148,18 @@ export function LegalSkeleton() {
 
 export function ContactSkeleton() {
   return (
-    <>
-      <Shell tone="sk-on-green sk-bg-green">
+    <div className="sk-on-green sk-bg-green-dark" style={{ minHeight: "100svh", paddingTop: 160 }}>
+      <Shell tone="">
         <div className="sk-head">
           <div className="sk sk--text-short" style={{ width: 120 }} />
           <div className="sk sk--title" />
           <div className="sk sk--text sk-w-60" />
         </div>
-      </Shell>
-      <div className="sk-on-dark sk-bg-ph" aria-hidden="true">
         <div className="sk-list" style={{ paddingTop: 48 }}>
           <div className="sk" style={{ height: 380 }} />
           <div className="sk" style={{ height: 560 }} />
         </div>
-      </div>
-    </>
+      </Shell>
+    </div>
   );
 }

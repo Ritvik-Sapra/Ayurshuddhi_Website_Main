@@ -96,6 +96,9 @@
 .sk-bg-green {
   background: var(--color-green);
 }
+.sk-bg-green-dark {
+  background: var(--color-green-dark);
+}
 .sk-bg-cream {
   background: var(--color-cream);
 }
