@@ -56,7 +56,7 @@ export function WithdrawConsent({ action, copy }: WithdrawConsentProps) {
           {copy.withdrawDialog.body}
         </p>
         {error ? (
-          <p role="alert" className="mt-3 text-small text-accent-soft">
+          <p role="alert" className="mt-3 text-small text-error">
             {error}
           </p>
         ) : null}

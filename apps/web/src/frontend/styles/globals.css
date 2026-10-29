@@ -15,6 +15,9 @@
   --color-accent: #eab279;
   /* Accent lightened to reach 4.5:1 as text on green and olive panels (plain accent is 3.3:1). */
   --color-accent-soft: #f8dec2;
+  /* Form errors: red text (4.5:1+ on green-dark) and a stronger red for field outlines (3:1+). */
+  --color-error: #ff9a9a;
+  --color-error-border: #ff5c5c;
   --color-ink: #1b1f1b;
   /* Home intro wordmark (HomeIntro.tsx). */
   --color-wordmark-name: #1e2220;
@@ -200,6 +203,11 @@ body {
   outline: 2px solid var(--color-accent);
   outline-offset: 3px;
   border-radius: var(--radius-sm);
+}
+
+/* A field that failed validation keeps its red outline while it has focus. */
+:where(input, select, textarea, fieldset)[aria-invalid="true"]:focus-visible {
+  outline-color: var(--color-error-border);
 }
 
 /* Headings focused by script after a page transition are not controls: no focus ring. */

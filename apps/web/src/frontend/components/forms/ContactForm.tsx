@@ -189,7 +189,7 @@ export function ContactForm({ className }: { className?: string }) {
         </div>
 
         {serverError ? (
-          <p role="alert" className="text-small text-accent-soft">
+          <p role="alert" className="text-small text-error">
             {serverError}
           </p>
         ) : null}

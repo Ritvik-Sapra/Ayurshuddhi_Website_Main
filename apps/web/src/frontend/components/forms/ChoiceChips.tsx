@@ -30,7 +30,7 @@ export function ChoiceChips({
 }: ChoiceChipsProps) {
   return (
     <fieldset
-      className="flex min-w-0 flex-col gap-2"
+      className="group/chips flex min-w-0 flex-col gap-2"
       aria-invalid={error ? true : undefined}
       aria-describedby={error ? `${name}-error` : undefined}
     >
@@ -51,6 +51,7 @@ export function ChoiceChips({
               // box): positioned against an ancestor outside it, it would widen the whole page.
               "relative inline-flex min-h-11 cursor-pointer items-center rounded-sm bg-glass-strong px-5 text-small text-cream",
               "transition-colors duration-150 hover:bg-cream/15",
+              "group-aria-[invalid=true]/chips:outline group-aria-[invalid=true]/chips:outline-2 group-aria-[invalid=true]/chips:outline-error-border",
               "has-[:checked]:bg-cream has-[:checked]:text-green-dark",
               "has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent",
               "has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60",
@@ -82,7 +83,7 @@ export function ChoiceChips({
         ))}
       </div>
       {error ? (
-        <p id={`${name}-error`} role="alert" className="text-small text-accent-soft">
+        <p id={`${name}-error`} role="alert" className="text-small text-error">
           {error}
         </p>
       ) : null}

@@ -20,7 +20,7 @@ export function MemberGateNotice({
   const next = encodeURIComponent(returnTo ?? pathname);
   return (
     <div role="alert" className="flex flex-col gap-2 rounded-sm bg-glass-strong p-4 text-cream">
-      <p className="text-body">{message}</p>
+      <p className="text-body text-error">{message}</p>
       <p className="flex flex-wrap gap-x-6 text-small">
         <Link href={`/login?next=${next}`} className="link-underline py-2">
           Log in

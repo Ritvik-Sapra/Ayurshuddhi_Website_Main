@@ -28,7 +28,7 @@ export function FormField({
       </label>
       {children}
       {error ? (
-        <p id={`${htmlFor}-error`} role="alert" className="text-small text-accent-soft">
+        <p id={`${htmlFor}-error`} role="alert" className="text-small text-error">
           {error}
         </p>
       ) : null}
@@ -43,7 +43,7 @@ export function FormField({
 export const controlClass =
   "w-full rounded-sm bg-glass-strong px-6 py-4 text-body text-white placeholder:text-white/70 md:text-small " +
   "transition-colors duration-150 hover:bg-cream/15 focus-visible:bg-cream/15 " +
-  "aria-[invalid=true]:outline aria-[invalid=true]:outline-1 aria-[invalid=true]:outline-accent " +
+  "aria-[invalid=true]:bg-error/10 aria-[invalid=true]:outline aria-[invalid=true]:outline-2 aria-[invalid=true]:outline-error-border " +
   "[color-scheme:dark]";
 
 /**

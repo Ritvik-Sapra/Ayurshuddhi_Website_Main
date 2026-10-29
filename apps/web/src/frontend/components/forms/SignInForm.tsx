@@ -114,14 +114,14 @@ export function SignInForm({ copy, next, authFailed = false, action }: SignInFor
       </Link>
 
       {credentialsFailed ? (
-        <p role="alert" className="text-small text-accent-soft">
+        <p role="alert" className="text-small text-error">
           {copy.invalidCredentials.message} {copy.invalidCredentials.prompt}{" "}
           <Link href={`/signup?next=${encodeURIComponent(next)}`} className={textLinkClass}>
             {copy.invalidCredentials.linkLabel}
           </Link>
         </p>
       ) : rootError ? (
-        <p role="alert" className="text-small text-accent-soft">
+        <p role="alert" className="text-small text-error">
           {rootError}
         </p>
       ) : null}

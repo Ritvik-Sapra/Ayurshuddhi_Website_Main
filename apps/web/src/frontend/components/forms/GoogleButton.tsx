@@ -44,7 +44,7 @@ export function GoogleButton({ label, errorMessage, next }: GoogleButtonProps) {
         {label}
       </button>
       {failed ? (
-        <p role="alert" className="text-small text-accent-soft">
+        <p role="alert" className="text-small text-error">
           {errorMessage}
         </p>
       ) : null}

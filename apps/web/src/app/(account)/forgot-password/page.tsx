@@ -31,7 +31,7 @@ export default async function ForgotPasswordPage({ searchParams }: PageProps<"/f
         </h1>
         {expired ? (
           <div role="alert" className="flex flex-col gap-1 rounded-sm bg-glass-strong p-4">
-            <p className="text-body font-semibold">{page.expired.title}</p>
+            <p className="text-body font-semibold text-error">{page.expired.title}</p>
             <p className="text-small">{page.expired.body}</p>
           </div>
         ) : null}

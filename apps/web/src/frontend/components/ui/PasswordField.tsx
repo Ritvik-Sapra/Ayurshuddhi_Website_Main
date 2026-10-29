@@ -19,9 +19,15 @@ type PasswordFieldProps = Omit<ComponentProps<"input">, "type" | "value" | "id">
   matches?: string;
 };
 
-function Item({ met, children }: { met: boolean; children: string }) {
+function Item({ met, flagged, children }: { met: boolean; flagged: boolean; children: string }) {
   return (
-    <li data-met={met} className="flex items-center gap-2 text-small text-cream/85">
+    <li
+      data-met={met}
+      className={cn(
+        "flex items-center gap-2 text-small text-cream/85",
+        flagged && !met && "text-error",
+      )}
+    >
       {met ? <CheckCircleIcon /> : <CircleIcon />}
       <span>
         <span className="sr-only">{met ? copy.met : copy.notMet}</span>
@@ -78,7 +84,7 @@ export function PasswordField({
       {checklist ? (
         <ul id={listId} aria-label={copy.checklistLabel} className="flex flex-col gap-1">
           {PASSWORD_RULES.map((rule) => (
-            <Item key={rule.id} met={rule.test(value)}>
+            <Item key={rule.id} met={rule.test(value)} flagged={Boolean(error)}>
               {rule.label}
             </Item>
           ))}
@@ -86,7 +92,9 @@ export function PasswordField({
       ) : null}
       {matches !== undefined ? (
         <ul id={listId} className="flex flex-col gap-1">
-          <Item met={value !== "" && value === matches}>{copy.matchLabel}</Item>
+          <Item met={value !== "" && value === matches} flagged={Boolean(error)}>
+            {copy.matchLabel}
+          </Item>
         </ul>
       ) : null}
     </FormField>
