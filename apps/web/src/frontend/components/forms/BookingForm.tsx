@@ -404,7 +404,7 @@ export function BookingForm({
               </button>
             ) : null}
             {errors.startsAt?.message ? (
-              <p id="book-slot-error" role="alert" className="text-small text-accent-soft">
+              <p id="book-slot-error" role="alert" className="text-small text-error">
                 {errors.startsAt.message}
               </p>
             ) : null}
@@ -505,7 +505,7 @@ export function BookingForm({
       </div>
 
       {errors.root?.message ? (
-        <p role="alert" className="text-small text-accent-soft">
+        <p role="alert" className="text-small text-error">
           {errors.root.message}
           {rootLink ? (
             <>

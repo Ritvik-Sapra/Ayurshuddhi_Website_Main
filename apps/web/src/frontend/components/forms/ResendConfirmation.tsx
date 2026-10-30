@@ -71,7 +71,7 @@ export function ResendConfirmation({ copy, action }: ResendConfirmationProps) {
       aria-labelledby="confirmation-failed-title"
       className="flex flex-col gap-4 rounded-sm bg-glass-strong p-4"
     >
-      <p id="confirmation-failed-title" role="alert" className="text-body font-semibold">
+      <p id="confirmation-failed-title" role="alert" className="text-body font-semibold text-error">
         {copy.message}
       </p>
       <p className="text-small">{copy.hint}</p>
@@ -87,7 +87,7 @@ export function ResendConfirmation({ copy, action }: ResendConfirmationProps) {
         />
       </FormField>
       {errors.root?.message ? (
-        <p role="alert" className="text-small text-accent-soft">
+        <p role="alert" className="text-small text-error">
           {errors.root.message}
         </p>
       ) : null}

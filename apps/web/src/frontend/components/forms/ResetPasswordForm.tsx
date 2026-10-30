@@ -67,7 +67,7 @@ export function ResetPasswordForm({ content, action }: ResetPasswordFormProps) {
         {...register("confirmPassword")}
       />
       {errors.root?.message ? (
-        <p role="alert" className="text-small text-accent-soft">
+        <p role="alert" className="text-small text-error">
           {errors.root.message}
         </p>
       ) : null}
