@@ -15,6 +15,8 @@ const securityHeaders = [
 const immutableCache = [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }];
 
 const nextConfig: NextConfig = {
+  // Dev only: lets an ngrok tunnel (free domains change per tunnel) load /_next/hmr and other dev resources.
+  allowedDevOrigins: ["*.ngrok-free.dev"],
   transpilePackages: ["@ayurshuddhi/db", "@ayurshuddhi/shared"],
   async headers() {
     return [

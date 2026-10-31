@@ -133,7 +133,8 @@ export const about = {
     eyebrow: "Our Practitioner",
     name: "Acharya Abbhiraath Singh",
     title: "Nadi Vaidya & Ayurvedacharya",
-    bio: "Trained under Himalayan Gurus in pulse diagnosis, with a Master's in Yogic Science and over a decade treating root causes across body, mind and spirit.",
+    // TODO(copy): the sentences after the first are draft wording; replace with the practitioner's own.
+    bio: "Trained under Himalayan Gurus in pulse diagnosis, with a Master's in Yogic Science and over a decade treating root causes across body, mind and spirit. Every consultation begins with an unhurried reading of the pulse and a conversation about your routine, diet, sleep and stress, so the plan is built around you rather than a single symptom. Classical Ayurvedic practice is combined with yoga and lifestyle guidance, and each step is explained in plain language so you always understand what you are doing and why.",
     credentials: [
       { icon: "mountain", text: "Trained under Himalayan Gurus" },
       { icon: "scroll", text: "Master's in Yogic Science" },

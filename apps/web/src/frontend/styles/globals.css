@@ -11,6 +11,8 @@
   /* Colours */
   --color-green: #456a4b;
   --color-green-dark: #2f4a34;
+  /* Darker than green-dark: the services page backdrop, so its green cards stand out against it. */
+  --color-green-deep: color-mix(in srgb, var(--color-green-dark) 40%, var(--color-ink));
   --color-cream: #fffbe7;
   --color-accent: #eab279;
   /* Accent lightened to reach 4.5:1 as text on green and olive panels (plain accent is 3.3:1). */
@@ -161,6 +163,17 @@ html {
  * Page scroll lock while the menu overlay is open. --sbw (set by RadialMenu) is the
  * scrollbar width, added back as padding so the page behind doesn't shift.
  */
+/*
+ * /services: the page backdrop is very dark, so its cards use the brand green (lighter than the
+ * default card fill) to stand out, with a darker arrow tile so the arrow still reads on them.
+ */
+.services-stage {
+  --color-card-fill: var(--color-green);
+}
+.services-stage .card-arrow rect {
+  fill: var(--color-green-dark);
+}
+
 /* Lenis (SmoothScroll.tsx): its own scrolling replaces native smooth scrolling while it runs. */
 html.lenis,
 html.lenis body {

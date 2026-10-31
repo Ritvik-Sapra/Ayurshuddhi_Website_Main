@@ -1,5 +1,6 @@
 import type { About, PractitionerCredential } from "@/frontend/content/about";
 import { Reveal } from "@/frontend/components/ui/Reveal";
+import { StaggerGroup, StaggerItem } from "@/frontend/components/ui/Stagger";
 import { MediaPlaceholder } from "@/frontend/components/ui/MediaPlaceholder";
 import { LeafIcon, MountainIcon, ScrollIcon } from "@/frontend/components/ui/icons";
 
@@ -49,7 +50,7 @@ export function AboutPractitioner({ practitioner }: { practitioner: About["pract
   return (
     <section
       aria-labelledby="practitioner-heading"
-      className="section-reveal relative flex flex-col gap-12 overflow-hidden bg-cream py-16 text-green lg:gap-16 lg:py-30"
+      className="section-reveal relative flex flex-col gap-12 overflow-clip bg-cream py-16 text-green lg:gap-16 lg:py-30"
     >
       <HangingLeaf />
       <div className="flex flex-col items-center gap-10 px-5 lg:flex-row lg:gap-20 lg:px-10">
@@ -66,20 +67,21 @@ export function AboutPractitioner({ practitioner }: { practitioner: About["pract
           </h2>
           <p className="text-h6">{practitioner.title}</p>
           <p className="text-body-l">{practitioner.bio}</p>
-          <ul className="flex flex-col pt-4">
+          <StaggerGroup as="ul" className="flex flex-col pt-4">
             {practitioner.credentials.map((credential) => {
               const Icon = credentialIcons[credential.icon];
               return (
-                <li
+                <StaggerItem
+                  as="li"
                   key={credential.text}
                   className="flex items-center gap-4 border-t border-green py-4"
                 >
                   <Icon />
                   <span className="text-body-l">{credential.text}</span>
-                </li>
+                </StaggerItem>
               );
             })}
-          </ul>
+          </StaggerGroup>
         </Reveal>
       </div>
     </section>

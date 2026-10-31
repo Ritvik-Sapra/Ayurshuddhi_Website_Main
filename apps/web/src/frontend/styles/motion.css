@@ -161,6 +161,51 @@
 }
 
 /*
+ * ---------- Nav chips hide on scroll ----------
+ * NavAutoHide.tsx puts `data-nav-hidden` on <html> while the page is scrolled down. The chips then
+ * shrink and spin away (logo one way, menu button the other, 60ms apart) and come back the same way
+ * on scroll up. Uses `scale`, `rotate` and `opacity` only, so it never fights the footer yield
+ * (`translate`) or the menu scripts (`transform`). A focused chip always stays, so keyboard users
+ * can reach the menu.
+ */
+body > header > :is(a.nav-chip, .menu-trigger) {
+  transition:
+    background-color var(--duration-base) var(--ease-out-expo),
+    scale var(--duration-slow) var(--ease-out-expo),
+    rotate var(--duration-slow) var(--ease-out-expo),
+    opacity var(--duration-base) var(--ease-out-expo),
+    visibility 0s;
+}
+html[data-nav-hidden] header:not(:focus-within) > :is(a.nav-chip, .menu-trigger) {
+  opacity: 0;
+  scale: 0.4;
+  visibility: hidden;
+  pointer-events: none;
+  /* Visibility flips only after the animation has finished. */
+  transition-delay: 0s, 0s, 0s, 0s, var(--duration-slow);
+}
+html[data-nav-hidden] header:not(:focus-within) > a.nav-chip {
+  rotate: -90deg;
+}
+html[data-nav-hidden] header:not(:focus-within) > .menu-trigger {
+  rotate: 90deg;
+  transition-delay: 60ms, 60ms, 60ms, 60ms, calc(var(--duration-slow) + 60ms);
+}
+@media (prefers-reduced-motion: reduce) {
+  body > header > :is(a.nav-chip, .menu-trigger) {
+    transition:
+      background-color var(--duration-base) var(--ease-out-expo),
+      opacity var(--duration-reduced) ease-out,
+      visibility 0s;
+  }
+  html[data-nav-hidden] header:not(:focus-within) > :is(a.nav-chip, .menu-trigger) {
+    scale: 1;
+    rotate: 0deg;
+    transition-delay: 0s, 0s, var(--duration-reduced);
+  }
+}
+
+/*
  * ---------- Nav chips yield to the footer ----------
  * The fixed chips may only sit over the footer photo. When the content below the photo
  * (.footer-body) scrolls up to the chip area, the chips ride up with the photo, 1:1 with the
