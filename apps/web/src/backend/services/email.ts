@@ -49,8 +49,8 @@ const COLOR = {
   text: "#1E2220",
   muted: "#6B6F6C",
 } as const;
-const HEADING_FONT = "'Cormorant Garamond', Georgia, 'Times New Roman', serif";
-const BODY_FONT = "Inter, Arial, Helvetica, sans-serif";
+const HEADING_FONT = "Newsreader, Georgia, 'Times New Roman', serif";
+const BODY_FONT = "'Open Sans', Arial, Helvetica, sans-serif";
 
 function escapeHtml(value: string): string {
   return value

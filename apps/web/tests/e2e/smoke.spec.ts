@@ -47,7 +47,7 @@ test.describe("navigation", () => {
 
   test("blog list links the published article only", async ({ page }) => {
     await page.goto("/blogs");
-    await expect(page.getByText("Coming soon")).toHaveCount(4);
+    await expect(page.getByRole("main").getByText("Coming soon")).toHaveCount(4);
     await page.getByRole("link", { name: /Morning Ritual/ }).click();
     await expect(page).toHaveURL(/dinacharya-daily-routine$/);
   });

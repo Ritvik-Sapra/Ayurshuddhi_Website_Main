@@ -7,6 +7,7 @@ panchakarma/          hero photo, intro video, booking background         (conte
 services/             one photo per service card (9)                      (content/services.ts)
 about/gallery/        10 gallery photos                                   (content/about.ts)
 about/story/          story background photo                              (content/about.ts)
+(R2)  about-us-images/about-us image 11.png   photo under the About story text (content/about.ts, hero.storyImage)
 about/practitioner/   4 practitioner photos                               (content/about.ts)
 about/testimonials/   testimonials background photo                       (content/about.ts)
 blogs/                one cover photo per blog card (5)                   (content/blogs.ts)

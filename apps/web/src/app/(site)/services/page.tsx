@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { breadcrumbJsonLd } from "@/frontend/lib/jsonld";
 import { pageMetadata } from "@/frontend/lib/metadata";
+import { BotanicalScatter } from "@/frontend/components/ui/MenuBotanicals";
 import { JsonLd } from "@/frontend/components/ui/JsonLd";
 import { getServices } from "@/frontend/content";
 import { ServicesGrid } from "@/frontend/components/sections/services/ServicesGrid";
@@ -19,7 +20,8 @@ export default async function ServicesPage() {
   const services = await getServices();
   return (
     <>
-      <ServicesStage className="relative isolate overflow-clip bg-green px-5 pb-16 pt-[160px] text-cream lg:px-10 lg:pb-[120px] lg:pt-[228px]">
+      <ServicesStage className="services-stage relative isolate overflow-clip bg-green-deep px-5 pb-16 pt-[160px] text-cream lg:px-10 lg:pb-[120px] lg:pt-[228px]">
+        <BotanicalScatter />
         <ServicesIntro
           title="Care for every layer of you."
           lede="Nine practices drawn from Ayurveda and naturopathy — chosen to meet you where you are."

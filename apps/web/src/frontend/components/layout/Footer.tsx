@@ -4,7 +4,6 @@ import Link from "next/link";
 import { footer, type FooterGroup } from "@/frontend/content/footer";
 import { site } from "@/frontend/content/site";
 import { cn } from "@/frontend/lib/cn";
-import { cormorant, inter } from "@/frontend/lib/fonts";
 import { ChipsYieldFallback } from "@/frontend/components/layout/ChipsYieldFallback";
 import {
   FacebookIcon,
@@ -47,7 +46,9 @@ const LINK_TEXT = "text-body text-cream/80 sm:text-footer-link";
 
 function GroupHeading({ children }: { children: ReactNode }) {
   return (
-    <h2 className="mb-2 text-eyebrow uppercase tracking-label text-footer-heading">{children}</h2>
+    <h2 className="mb-2 font-sans text-eyebrow font-normal uppercase tracking-label text-footer-heading">
+      {children}
+    </h2>
   );
 }
 
@@ -156,7 +157,7 @@ function StackedLogo() {
  */
 export function Footer() {
   return (
-    <footer className={cn(cormorant.variable, inter.variable, "site-footer bg-footer text-cream")}>
+    <footer className={cn("site-footer bg-footer text-cream")}>
       <div className="footer-band @container relative aspect-3/1 min-h-80 w-full">
         <Image
           src={footer.imageSrc}

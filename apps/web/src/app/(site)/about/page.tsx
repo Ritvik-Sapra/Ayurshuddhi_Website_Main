@@ -15,14 +15,14 @@ export const metadata: Metadata = pageMetadata({
   path: "/about",
 });
 
-/** Figma: About. Scroll-split hero, guides, practitioner and client testimonials. */
+/** Figma: About. Practitioner, scroll-split hero, guides and client testimonials. */
 export default async function AboutPage() {
   const about = await getAbout();
   return (
     <>
+      <AboutPractitioner practitioner={about.practitioner} />
       <AboutHero hero={about.hero} story={about.story} />
       <GuidesSection guides={about.guides} />
-      <AboutPractitioner practitioner={about.practitioner} />
       <AboutTestimonials testimonials={about.testimonials} intro={about.testimonialsIntro} />
       <JsonLd data={physicianJsonLd(about.practitioner)} />
       <JsonLd data={breadcrumbJsonLd([{ name: "About Us", path: "/about" }])} />

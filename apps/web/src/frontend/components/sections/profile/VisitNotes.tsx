@@ -53,7 +53,7 @@ export function VisitNotes({ visit, copy, triggerLabel }: VisitNotesProps) {
             </div>
           ))}
         </dl>
-        <h3 className="mt-6 text-body-l">{copy.yourNotesHeading}</h3>
+        <h3 className="mt-6 font-sans text-body-l font-normal">{copy.yourNotesHeading}</h3>
         {visit.details.notes ? (
           <p className="mt-2 whitespace-pre-wrap wrap-break-word text-body">
             {visit.details.notes}

@@ -11,6 +11,8 @@
   /* Colours */
   --color-green: #456a4b;
   --color-green-dark: #2f4a34;
+  /* Darker than green-dark: the services page backdrop, so its green cards stand out against it. */
+  --color-green-deep: color-mix(in srgb, var(--color-green-dark) 40%, var(--color-ink));
   --color-cream: #fffbe7;
   --color-accent: #eab279;
   /* Accent lightened to reach 4.5:1 as text on green and olive panels (plain accent is 3.3:1). */
@@ -45,9 +47,11 @@
 
   /* Font */
   --font-sans: var(--font-open-sans), ui-sans-serif, system-ui, sans-serif;
+  /* Headings: Newsreader, the only serif. h1 to h4 get it from the base layer below; use `font-heading` on anything else styled as a title. */
+  --font-heading: var(--font-newsreader), ui-serif, Georgia, serif;
 
   /* Type scale (Figma text styles) */
-  /* Home hero headline (Cormorant): 48px on mobile up to 88px on large desktop. */
+  /* Home hero headline: 48px on mobile up to 88px on large desktop. */
   --text-display: clamp(3rem, 2rem + 4.2vw, 5.5rem);
   --text-display--line-height: 1;
   --text-display--letter-spacing: -0.01em;
@@ -87,10 +91,10 @@
   --text-eyebrow: 0.75rem;
   --text-eyebrow--line-height: 1.33;
   --text-eyebrow--letter-spacing: 0.04em;
-  /* Footer links (Inter). */
+  /* Footer links. */
   --text-footer-link: 1.0625rem;
   --text-footer-link--line-height: 1.5;
-  /* Footer stacked wordmark (Cormorant): 38px on mobile up to 56px on large desktop. */
+  /* Footer stacked wordmark: 38px on mobile up to 56px on large desktop. */
   --text-wordmark: clamp(2.375rem, 1.957rem + 1.7143vw, 3.5rem);
   --text-wordmark--line-height: 1;
 
@@ -124,12 +128,6 @@
   --breakpoint-2xl: 1536px;
 }
 
-/* Playfair Display for the testimonials heading and avatar initials only. Inline so the utility reads
-   --font-playfair where it is used (AboutTestimonials.tsx sets it), not at :root where it is undefined. */
-@theme inline {
-  --font-serif: var(--font-playfair), ui-serif, serif;
-}
-
 :root {
   --gutter: 20px;
   --nav-height: 104px;
@@ -161,6 +159,21 @@ html {
  * Page scroll lock while the menu overlay is open. --sbw (set by RadialMenu) is the
  * scrollbar width, added back as padding so the page behind doesn't shift.
  */
+/*
+ * /services: the page backdrop is very dark, so its cards use the brand green (lighter than the
+ * default card fill) to stand out, with a darker arrow tile so the arrow still reads on them.
+ */
+.services-stage {
+  --color-card-fill: var(--color-green);
+}
+.services-stage .card-arrow rect {
+  fill: var(--color-green-dark);
+}
+/* Cream at 80% on the brand green is 4.46:1, just under AA; full cream clears it. */
+.services-stage [data-service-card] p {
+  color: var(--color-cream);
+}
+
 /* Lenis (SmoothScroll.tsx): its own scrolling replaces native smooth scrolling while it runs. */
 html.lenis,
 html.lenis body {
@@ -191,6 +204,19 @@ body {
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
   overflow-x: clip;
+}
+
+@layer base {
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-heading);
+    font-weight: 500;
+    font-optical-sizing: auto;
+    /* The body's "wdth" setting is for Open Sans; Newsreader has no such axis. */
+    font-variation-settings: normal;
+  }
 }
 
 ::selection {
@@ -242,18 +268,10 @@ body {
 }
 .hero-headline {
   max-width: 9em;
-  font-family: var(--font-cormorant), serif;
+  font-family: var(--font-heading);
   font-weight: 500;
   text-wrap: balance;
   text-shadow: 0 1px 24px color-mix(in srgb, var(--color-ink) 35%, transparent);
-}
-.hero-sub {
-  font-family: var(--font-inter), sans-serif;
-}
-
-/* Footer (Footer.tsx): Inter throughout, Cormorant for the stacked wordmark. */
-.site-footer {
-  font-family: var(--font-inter), sans-serif;
 }
 /*
  * Footer photo band: 3:1 and at least 320px, but never taller than 640px or 65% of the screen,
@@ -280,7 +298,7 @@ body {
   }
 }
 .footer-wordmark {
-  font-family: var(--font-cormorant), serif;
+  font-family: var(--font-heading);
   font-weight: 500;
 }
 /* Letter spacing also trails the last letter; pull it back so the word centres under the mark. */

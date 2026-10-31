@@ -57,7 +57,7 @@ export function ForgotPasswordForm({ content, action }: ForgotPasswordFormProps)
   if (sent) {
     return (
       <div role="status" className="flex flex-col gap-2">
-        <p className="text-h5">{content.sent.title}</p>
+        <p className="font-heading text-h5 font-medium">{content.sent.title}</p>
         <p className="text-body">{content.sent.body}</p>
       </div>
     );

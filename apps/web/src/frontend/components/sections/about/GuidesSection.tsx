@@ -59,7 +59,7 @@ export function GuidesSection({ guides }: { guides: About["guides"] }) {
       <section
         ref={section}
         aria-labelledby="guides-heading"
-        className="relative hidden h-[320vh] bg-cream text-green md:block motion-reduce:hidden"
+        className="relative hidden h-[320vh] bg-cream text-green motion-safe:md:block"
       >
         <div className="sticky top-0 h-screen overflow-clip">
           <m.div
@@ -84,7 +84,7 @@ export function GuidesSection({ guides }: { guides: About["guides"] }) {
 
       <section
         aria-labelledby="guides-heading-static"
-        className="flex flex-col items-center gap-6 bg-cream px-5 py-16 text-center text-green md:hidden motion-reduce:flex"
+        className="flex flex-col items-center gap-6 bg-cream px-5 py-16 text-center text-green motion-safe:md:hidden"
       >
         <h2 id="guides-heading-static" className="text-h3">
           {guides.heading}

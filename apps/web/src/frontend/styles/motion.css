@@ -46,26 +46,6 @@
     0 0 0 1px color-mix(in srgb, var(--color-cream) 14%, transparent),
     0 0 24px 6px color-mix(in srgb, var(--color-cream) 10%, transparent);
 }
-/* Menu links: the current page gets a dot to its left instead of a permanent underline. */
-.rm-nav-link::before {
-  content: "";
-  position: absolute;
-  top: 50%;
-  right: calc(100% + 0.75rem);
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--color-cream);
-  transform: translateY(-50%) scale(0);
-  transition: transform var(--duration-base) var(--ease-out-expo);
-}
-.rm-nav-link[aria-current="page"]::before {
-  transform: translateY(-50%) scale(1);
-}
-.rm-nav-link[aria-current="page"]:not(:hover, :focus-visible)::after {
-  transform: scaleX(0);
-}
-
 /*
  * ---------- Radial menu (<dialog>) ----------
  * The dialog itself is transparent; its .rm-bg layer is the green circle that RadialMenu
@@ -157,6 +137,51 @@
   }
   .footer-link:is(:hover, :focus-visible) .footer-link__text::after {
     opacity: 1;
+  }
+}
+
+/*
+ * ---------- Nav chips hide on scroll ----------
+ * NavAutoHide.tsx puts `data-nav-hidden` on <html> while the page is scrolled down. The chips then
+ * shrink and spin away (logo one way, menu button the other, 60ms apart) and come back the same way
+ * on scroll up. Uses `scale`, `rotate` and `opacity` only, so it never fights the footer yield
+ * (`translate`) or the menu scripts (`transform`). A focused chip always stays, so keyboard users
+ * can reach the menu.
+ */
+body > header > :is(a.nav-chip, .menu-trigger) {
+  transition:
+    background-color var(--duration-base) var(--ease-out-expo),
+    scale var(--duration-slow) var(--ease-out-expo),
+    rotate var(--duration-slow) var(--ease-out-expo),
+    opacity var(--duration-base) var(--ease-out-expo),
+    visibility 0s;
+}
+html[data-nav-hidden] header:not(:focus-within) > :is(a.nav-chip, .menu-trigger) {
+  opacity: 0;
+  scale: 0.4;
+  visibility: hidden;
+  pointer-events: none;
+  /* Visibility flips only after the animation has finished. */
+  transition-delay: 0s, 0s, 0s, 0s, var(--duration-slow);
+}
+html[data-nav-hidden] header:not(:focus-within) > a.nav-chip {
+  rotate: -90deg;
+}
+html[data-nav-hidden] header:not(:focus-within) > .menu-trigger {
+  rotate: 90deg;
+  transition-delay: 60ms, 60ms, 60ms, 60ms, calc(var(--duration-slow) + 60ms);
+}
+@media (prefers-reduced-motion: reduce) {
+  body > header > :is(a.nav-chip, .menu-trigger) {
+    transition:
+      background-color var(--duration-base) var(--ease-out-expo),
+      opacity var(--duration-reduced) ease-out,
+      visibility 0s;
+  }
+  html[data-nav-hidden] header:not(:focus-within) > :is(a.nav-chip, .menu-trigger) {
+    scale: 1;
+    rotate: 0deg;
+    transition-delay: 0s, 0s, var(--duration-reduced);
   }
 }
 
@@ -633,6 +658,8 @@
   .marquee {
     overflow-x: auto;
     mask-image: none;
+    /* Without this the scrollable row still widened the whole page on phones. */
+    contain: paint;
   }
   .marquee-track {
     animation: none;
@@ -698,17 +725,11 @@
   top: 50%;
   translate: -50% -50%;
   transform-origin: left center;
-  /* Playfair is applied only once HomeIntro has hydrated (data-fonts): text that uses a web font
-   * makes the browser fetch it at first layout, even while it is clipped, and the page's first
-   * paint should not wait for or share bandwidth with the intro's two font files. */
-  font-family: serif;
+  font-family: var(--font-heading);
   /* 8.4vw keeps the single line inside a 390px screen. */
   font-size: min(clamp(2.75rem, 7vw, 5rem), 8.4vw);
   line-height: 1.1;
   white-space: nowrap;
-}
-.home-intro[data-fonts] .hi-mark {
-  font-family: var(--font-playfair), serif;
 }
 /* The mask: padded so descenders and the italic overhang are not clipped. */
 .hi-curtain {
@@ -724,11 +745,12 @@
   display: inline-block;
 }
 .hi-name {
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: -0.02em;
   color: var(--color-wordmark-name);
 }
 .hi-sub {
+  font-family: var(--font-newsreader-italic), var(--font-heading);
   margin-left: 0.25em;
   font-weight: 400;
   font-style: italic;

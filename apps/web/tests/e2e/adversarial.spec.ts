@@ -92,12 +92,22 @@ async function expectMenuWorks(page: Page) {
   await trigger(page).click();
   await expect(menu(page)).toBeVisible();
   await page.waitForTimeout(SETTLE_MS);
-  const links = menu(page).locator("nav a");
-  // Six page links, then Log in and Create account in the User Portal card (signed out).
-  await expect(links).toHaveCount(8);
-  for (const link of await links.all()) {
-    await expect(link).toBeVisible();
-    await expect(link.locator("xpath=..")).toHaveCSS("opacity", "1");
+  // The main pages, the booking button and the signed-out account links are all there.
+  for (const name of [
+    "Home",
+    "About us",
+    "Blogs",
+    "Contact",
+    "Book a consultation",
+    "Log in",
+    "Create account",
+  ]) {
+    await expect(menu(page).getByRole("link", { name, exact: false }).first()).toBeVisible();
+  }
+  await expect(menu(page).getByText("Services", { exact: true }).first()).toBeVisible();
+  // Everything that drops in has finished.
+  for (const item of await menu(page).locator(".rm-link").all()) {
+    await expect(item).toHaveCSS("opacity", "1");
   }
   await page.getByRole("button", { name: "Close menu" }).click();
   await expect(menu(page)).toBeHidden();
@@ -161,8 +171,8 @@ test.describe("rapid state changes: menu", () => {
     const errors = watchErrors(page);
     await trigger(page).click();
     await page.waitForTimeout(SETTLE_MS);
-    await menu(page).getByRole("link", { name: "Services" }).dblclick();
-    await expect(page).toHaveURL(/\/services$/);
+    await menu(page).getByRole("link", { name: "Contact" }).first().dblclick();
+    await expect(page).toHaveURL(/\/contact$/);
     await expectMenuConsistent(page);
     expect((await menuState(page)).open).toBe(false);
     await expectMenuWorks(page);
@@ -174,10 +184,10 @@ test.describe("rapid state changes: menu", () => {
   }) => {
     await trigger(page).click();
     await page.waitForTimeout(SETTLE_MS);
-    await menu(page).getByRole("link", { name: "Ayurveda" }).click();
+    await menu(page).getByRole("link", { name: "About us" }).click();
     await page.waitForTimeout(150);
     await page.keyboard.press("Escape");
-    await expect(page).toHaveURL(/\/ayurveda$/);
+    await expect(page).toHaveURL(/\/about$/);
     await expectMenuConsistent(page);
     await expectMenuWorks(page);
   });
@@ -254,10 +264,12 @@ test.describe("viewport extremes", () => {
 
       const close = page.getByRole("button", { name: "Close menu" });
       const logo = menu(page).getByRole("link", { name: LOGO_NAME });
-      const contact = menu(page).getByRole("link", { name: "Contact us" });
-      const chrome = await Promise.all([close, logo, contact].map((l) => l.boundingBox()));
+      const chrome = await Promise.all([close, logo].map((l) => l.boundingBox()));
 
-      for (const link of await menu(page).locator("nav a").all()) {
+      // The links and buttons in the list, plus the booking and contact block under it.
+      for (const link of await menu(page)
+        .locator("nav a, nav button, .rm-chrome a, .rm-chrome button")
+        .all()) {
         await link.scrollIntoViewIfNeeded();
         const box = await link.boundingBox();
         expect(box, await link.innerText()).not.toBeNull();
@@ -266,7 +278,7 @@ test.describe("viewport extremes", () => {
         expect(box!.y + box!.height).toBeLessThanOrEqual(viewport.height);
         expect(box!.x).toBeGreaterThanOrEqual(0);
         expect(box!.x + box!.width).toBeLessThanOrEqual(viewport.width);
-        // ...not overlapping the logo, the X or "Contact us"...
+        // ...not overlapping the logo or the X...
         for (const other of chrome) expect(intersects(box!, other!)).toBe(false);
         // ...and actually the thing that receives a click there.
         await link.click({ trial: true });
@@ -339,8 +351,11 @@ test.describe("viewport extremes", () => {
     await expect(heading).toBeInViewport();
     await page.waitForTimeout(800); // smooth scroll
     const headingBox = (await heading.boundingBox())!;
-    const chipBox = (await trigger(page).boundingBox())!;
-    expect(headingBox.y).toBeGreaterThanOrEqual(chipBox.y + chipBox.height);
+    // Layout box, not the painted one: the chips are hidden after a jump down, and hiding scales them.
+    const chipBottom = await page
+      .locator(".menu-trigger")
+      .evaluate((el: HTMLElement) => el.offsetTop + el.offsetHeight);
+    expect(headingBox.y).toBeGreaterThanOrEqual(chipBottom);
   });
 });
 
@@ -425,6 +440,11 @@ test.describe("boundaries: hostile URLs", () => {
     await page.goto("/about");
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await page.mouse.wheel(0, 1500);
+    // The nav chips hide while scrolling down and return on the first scroll up. Smooth scrolling
+    // (Lenis) takes about two seconds to settle, and a wheel tick during it would still be heading down.
+    await page.waitForTimeout(2500);
+    await page.mouse.wheel(0, -100);
+    await page.waitForTimeout(500);
     await expectMenuWorks(page);
     expect(errors).toEqual([]);
   });

@@ -11,6 +11,8 @@ type MediaPlaceholderProps = {
   /** Mark as decorative (alt=""). Use for background imagery. */
   decorative?: boolean;
   sizes?: string;
+  /** CSS object-position of the photo inside its box (default centre). */
+  objectPosition?: string;
   /** Encoder quality (next.config.ts `images.qualities` lists the allowed values). */
   quality?: number;
   /** Preload the image (LCP images only). */
@@ -31,6 +33,7 @@ export function MediaPlaceholder({
   src,
   decorative = false,
   sizes = "100vw",
+  objectPosition,
   quality,
   preload = false,
   className,
@@ -56,6 +59,7 @@ export function MediaPlaceholder({
           quality={quality}
           preload={preload}
           className="object-cover"
+          style={objectPosition ? { objectPosition } : undefined}
         />
       ) : (
         <ImageIcon className={iconClassName} />

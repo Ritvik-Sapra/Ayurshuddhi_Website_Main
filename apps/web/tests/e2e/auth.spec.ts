@@ -20,9 +20,7 @@ const member = {
 
 /** Stands in for GET /api/me: a signed-in member, or null for logged out (`{ user: null }`). */
 async function mockMe(page: Page, body: typeof member | null) {
-  await page.route("**/api/me", (route) =>
-    route.fulfill({ json: body ?? { user: null } }),
-  );
+  await page.route("**/api/me", (route) => route.fulfill({ json: body ?? { user: null } }));
 }
 
 test.describe("safeNextPath", () => {
@@ -86,16 +84,20 @@ test.describe("account menu", () => {
     await expect(menu.getByRole("link", { name: "Create account" })).toBeVisible();
   });
 
-  test("logged in shows the avatar initial, name, Profile and Sign out", async ({ page }) => {
+  test("logged in shows My profile and Log out instead of Log in and Create account", async ({
+    page,
+  }) => {
     await mockMe(page, member);
     await page.goto("/");
     await page.getByRole("button", { name: "Open menu" }).click();
     const menu = page.getByRole("dialog", { name: "Site menu" });
-    await expect(menu.getByText("Priya Sharma")).toBeVisible();
-    await expect(menu.getByText("P", { exact: true })).toBeVisible();
-    await expect(menu.getByRole("link", { name: "Profile" })).toHaveAttribute("href", "/profile");
-    await expect(menu.getByRole("button", { name: "Sign out" })).toBeVisible();
+    await expect(menu.getByRole("link", { name: "My profile" })).toHaveAttribute(
+      "href",
+      "/profile",
+    );
+    await expect(menu.getByRole("button", { name: "Log out" })).toBeVisible();
     await expect(menu.getByRole("link", { name: "Log in" })).toHaveCount(0);
+    await expect(menu.getByRole("link", { name: "Create account" })).toHaveCount(0);
   });
 });
 

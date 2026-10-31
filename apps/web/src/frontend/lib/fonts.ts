@@ -1,6 +1,6 @@
-import { Cormorant_Garamond, Inter, Open_Sans, Playfair_Display } from "next/font/google";
+import { Newsreader, Open_Sans } from "next/font/google";
 
-/** Open Sans is the only typeface (Figma text styles). Two weights keep the payload small. */
+/** Open Sans is the body face: text, nav, buttons, forms, footer. Two weights keep the payload small. */
 export const openSans = Open_Sans({
   subsets: ["latin"],
   weight: ["400", "600"],
@@ -9,32 +9,26 @@ export const openSans = Open_Sans({
 });
 
 /**
- * Playfair Display is used only for the home intro wordmark (HomeIntro.tsx), never site-wide, and
- * only on a visitor's first home view of the session. So it is not preloaded on every page: the
- * intro asks for it once the page has hydrated (HomeIntro waits for it before playing).
+ * Newsreader is the only heading face (the only serif): h1 to h4, page and section titles, the
+ * wordmark. Variable font with the optical-size axis, so large titles get the fine display cut
+ * and small ones the sturdier text cut.
  */
-export const playfair = Playfair_Display({
+export const newsreader = Newsreader({
   subsets: ["latin"],
-  weight: ["400", "700"],
-  style: ["normal", "italic"],
+  axes: ["opsz"],
   display: "swap",
-  preload: false,
-  variable: "--font-playfair",
+  variable: "--font-newsreader",
 });
 
 /**
- * Cormorant Garamond and Inter are used only in the home hero (headline, supporting line) and
- * the footer (wordmark, everything else).
+ * Newsreader italic, for the home intro wordmark only. Not preloaded: it is fetched when the
+ * intro asks for it, so no other page or visit pays for it.
  */
-export const cormorant = Cormorant_Garamond({
+export const newsreaderItalic = Newsreader({
   subsets: ["latin"],
-  weight: ["400", "500"],
+  style: "italic",
+  axes: ["opsz"],
   display: "swap",
-  variable: "--font-cormorant",
-});
-export const inter = Inter({
-  subsets: ["latin"],
-  weight: ["400"],
-  display: "swap",
-  variable: "--font-inter",
+  preload: false,
+  variable: "--font-newsreader-italic",
 });

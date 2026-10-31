@@ -1,21 +1,12 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { AnimationPlaybackControls, AnimationSequence, createScopedAnimate, stagger } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
-import {
-  menuColumns,
-  menuContactLink,
-  menuMetaLinks,
-  menuPortal,
-  type NavLink,
-} from "@/frontend/content/nav";
-import { site } from "@/frontend/content/site";
 import { useMember } from "@/frontend/components/layout/MemberProvider";
-import { Avatar } from "@/frontend/components/ui/Avatar";
 import { LogoChip } from "@/frontend/components/layout/LogoChip";
 import { CloseIcon, MenuLinesIcon } from "@/frontend/components/ui/icons";
+import { MenuPanel } from "@/frontend/components/layout/menu/MenuPanel";
 import { MenuBotanicals } from "@/frontend/components/ui/MenuBotanicals";
 import { cn } from "@/frontend/lib/cn";
 import {
@@ -74,19 +65,6 @@ function measure(dialog: HTMLDialogElement, trigger: HTMLButtonElement): Geometr
 
 function setStyles(elements: Iterable<HTMLElement>, styles: Partial<CSSStyleDeclaration>) {
   for (const element of elements) Object.assign(element.style, styles);
-}
-
-/** One big uppercase menu link; the current page gets a dot beside it (see .rm-nav-link). */
-function MenuLink({ link, pathname }: { link: NavLink; pathname: string }) {
-  return (
-    <Link
-      href={link.href}
-      aria-current={pathname === link.href ? "page" : undefined}
-      className="rm-nav-link link-underline block whitespace-nowrap text-h6 font-semibold uppercase tracking-wide text-cream short:text-body-l"
-    >
-      {link.label}
-    </Link>
-  );
 }
 
 /**
@@ -343,7 +321,7 @@ export function RadialMenu({ signOutAction }: { signOutAction: () => Promise<voi
           setOpen(false);
         }}
         onClick={(event) => {
-          // Any link in the menu (logo, menu links, Contact us): the page starts loading at once
+          // Any link in the menu (logo, menu links, booking and contact links): the page starts loading at once
           // and the menu closes over it at normal speed. New-tab clicks leave the menu open.
           const link = (event.target as Element).closest("a");
           const newTab = event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
@@ -386,120 +364,7 @@ export function RadialMenu({ signOutAction }: { signOutAction: () => Promise<voi
           <CloseIcon />
         </button>
 
-        {/*
-          Phones and short landscape screens: the links and the contact block below them share
-          one column under the top chips that scrolls as a whole when it doesn't fit, so no link
-          is ever hidden in an inner scroller. From md up (md:contents) the links sit centred
-          between the chips and the contact block pinned to the bottom. Three columns from md up
-          and on landscape phones, one stacked column on narrow portrait screens.
-        */}
-        <div
-          data-lenis-prevent
-          className="absolute inset-x-0 top-20 bottom-0 flex flex-col overflow-y-auto overscroll-contain md:contents short:flex"
-        >
-          <nav
-            aria-label="Menu"
-            data-lenis-prevent
-            className="my-auto flex md:absolute md:inset-x-0 md:top-(--nav-height) md:bottom-32 md:my-0 md:overflow-y-auto md:overscroll-contain short:static short:my-auto short:overflow-visible"
-          >
-            <div className="m-auto grid grid-cols-1 gap-x-16 gap-y-2.5 px-(--gutter) py-2 text-center md:grid-cols-3 md:items-start md:gap-y-3 md:py-4 short:grid-cols-3 short:gap-x-12 short:py-2 lg:gap-x-24">
-              {menuColumns.map((column, index) => (
-                <ul
-                  key={column[0]?.label}
-                  className="flex flex-col items-center gap-2.5 md:gap-3 short:gap-2 lg:gap-5"
-                >
-                  {column.map((link) => (
-                    <li key={link.label} className="rm-link">
-                      <MenuLink link={link} pathname={pathname} />
-                    </li>
-                  ))}
-                  {index === menuColumns.length - 1 ? (
-                    <li className="rm-link mt-2 rounded-sm bg-glass-strong px-8 py-4 md:mt-3 md:py-5 short:mt-1 short:px-6 short:py-3 lg:px-10">
-                      <p className="text-h6 font-semibold uppercase tracking-wide text-cream short:text-body-l">
-                        {menuPortal.title}
-                      </p>
-                      {member ? (
-                        <div className="mt-3 flex flex-col items-center gap-2 text-small uppercase tracking-wide">
-                          <Avatar
-                            avatarUrl={member.avatarUrl}
-                            fullName={member.fullName}
-                            email={member.email}
-                          />
-                          <p className="max-w-48 break-words text-cream normal-case">
-                            {member.fullName ?? member.email}
-                          </p>
-                          <Link href="/profile" className="link-underline block py-1 text-cream">
-                            Profile
-                          </Link>
-                          <form action={signOutAction}>
-                            <button
-                              type="submit"
-                              className="link-underline block py-1 uppercase text-cream"
-                            >
-                              Sign out
-                            </button>
-                          </form>
-                        </div>
-                      ) : (
-                        <ul className="mt-3 flex flex-col items-center gap-2 text-small uppercase tracking-wide">
-                          {menuPortal.links.map((link) => (
-                            <li key={link.label}>
-                              <Link
-                                href={link.href}
-                                className="link-underline block py-1 text-cream"
-                              >
-                                {link.label}
-                              </Link>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </li>
-                  ) : null}
-                </ul>
-              ))}
-            </div>
-          </nav>
-
-          <div className="rm-chrome mt-auto flex flex-col items-center gap-3 px-(--gutter) pt-6 pb-8 text-center md:absolute md:inset-x-0 md:bottom-8 md:pt-0 md:pb-0 short:static short:pt-4 short:pb-4 lg:bottom-12">
-            <Link
-              href={menuContactLink.href}
-              aria-current={pathname === menuContactLink.href ? "page" : undefined}
-              className="py-1 text-body text-cream underline decoration-1 underline-offset-4 transition-colors duration-150 hover:text-accent"
-            >
-              {menuContactLink.label}
-            </Link>
-            {/* Stacked on phones, so no separator is ever left dangling at the end of a wrapped line. */}
-            <ul className="flex flex-col items-center gap-y-1 text-eyebrow uppercase text-cream md:flex-row md:flex-wrap md:justify-center md:gap-x-3 short:hidden">
-              {menuMetaLinks.map((link) => (
-                <li key={link.label} className="flex items-center gap-3">
-                  <Link href={link.href} className="py-1 transition-colors hover:text-accent">
-                    {link.label}
-                  </Link>
-                  <span aria-hidden="true" className="hidden md:inline">
-                    |
-                  </span>
-                </li>
-              ))}
-              <li className="flex items-center gap-3">
-                <a href={site.phoneHref} className="py-1 transition-colors hover:text-accent">
-                  Ph: {site.phone}
-                </a>
-                <span aria-hidden="true" className="hidden md:inline">
-                  |
-                </span>
-              </li>
-              <li className="max-w-full">
-                <a
-                  href={`mailto:${site.email}`}
-                  className="py-1 wrap-anywhere transition-colors hover:text-accent md:wrap-normal"
-                >
-                  Email: {site.email}
-                </a>
-              </li>
-            </ul>
-          </div>
-        </div>
+        <MenuPanel pathname={pathname} member={member} signOutAction={signOutAction} />
       </dialog>
     </>
   );
