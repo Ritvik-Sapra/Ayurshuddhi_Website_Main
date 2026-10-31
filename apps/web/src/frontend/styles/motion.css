@@ -46,26 +46,6 @@
     0 0 0 1px color-mix(in srgb, var(--color-cream) 14%, transparent),
     0 0 24px 6px color-mix(in srgb, var(--color-cream) 10%, transparent);
 }
-/* Menu links: the current page gets a dot to its left instead of a permanent underline. */
-.rm-nav-link::before {
-  content: "";
-  position: absolute;
-  top: 50%;
-  right: calc(100% + 0.75rem);
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--color-cream);
-  transform: translateY(-50%) scale(0);
-  transition: transform var(--duration-base) var(--ease-out-expo);
-}
-.rm-nav-link[aria-current="page"]::before {
-  transform: translateY(-50%) scale(1);
-}
-.rm-nav-link[aria-current="page"]:not(:hover, :focus-visible)::after {
-  transform: scaleX(0);
-}
-
 /*
  * ---------- Radial menu (<dialog>) ----------
  * The dialog itself is transparent; its .rm-bg layer is the green circle that RadialMenu

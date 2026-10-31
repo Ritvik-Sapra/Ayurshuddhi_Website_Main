@@ -123,7 +123,7 @@ async function openMenu(page: Page) {
   await page.getByRole("button", { name: "Open menu" }).click();
   const menu = page.getByRole("dialog", { name: "Site menu" });
   await expect(menu).toBeVisible();
-  // The User Portal card is the last to drop in.
+  // The booking block is the last to drop in.
   await expect(menu.locator(".rm-link").last()).toHaveCSS("opacity", "1");
   return menu;
 }
@@ -171,7 +171,7 @@ test.describe("landscape 667x375", () => {
     await expect(page.getByRole("link", { name: "Book Now" })).toBeInViewport({ ratio: 1 });
   });
 
-  test("menu: links never touch, and Log in and Create account show", async ({ page }) => {
+  test("menu: links never overlap, and Log in and Create account show", async ({ page }) => {
     await page.goto("/about");
     const menu = await openMenu(page);
     const boxes = [];
@@ -183,8 +183,8 @@ test.describe("landscape 667x375", () => {
       expect(box).not.toBeNull();
       if (box) boxes.push({ name: await link.innerText(), ...box });
     }
-    // At least 4px of clear space between any two links.
-    const gap = 4;
+    // The rows sit edge to edge with a divider, so they must not overlap (no clear gap needed).
+    const gap = 0;
     for (const [index, a] of boxes.entries()) {
       for (const b of boxes.slice(index + 1)) {
         const apart =
