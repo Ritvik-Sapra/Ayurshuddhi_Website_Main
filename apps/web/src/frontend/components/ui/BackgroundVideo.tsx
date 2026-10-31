@@ -14,10 +14,7 @@ const CROSSFADE_SECONDS = 1.5;
 
 function subscribe(callback: () => void) {
   if (typeof window.matchMedia !== "function") return () => {};
-  const queries = [
-    window.matchMedia("(min-width: 768px)"),
-    window.matchMedia("(prefers-reduced-motion: reduce)"),
-  ];
+  const queries = [window.matchMedia("(prefers-reduced-motion: reduce)")];
   queries.forEach((query) => query.addEventListener("change", callback));
   // Re-evaluate once the window has loaded: the video only starts then, so it never competes
   // with the poster, fonts and scripts for bandwidth.
@@ -34,17 +31,15 @@ function getSnapshot() {
   // Without matchMedia we can't honour reduced motion, so no video.
   if (typeof window.matchMedia !== "function") return "off";
   if (document.readyState !== "complete") return "off";
-  const wide = window.matchMedia("(min-width: 768px)").matches;
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const saveData = (navigator as Navigator & { connection?: NetworkInformation }).connection
     ?.saveData;
-  // Phones keep the poster only: the clips are several MB each.
-  return wide && !reduced && !saveData ? "on" : "off";
+  return !reduced && !saveData ? "on" : "off";
 }
 
 /**
- * Muted, inline background video. It only mounts on wide screens, after the window has loaded,
- * when the visitor has not asked for reduced motion or data saving, and fades in over the
+ * Muted, inline background video. It only mounts after the window has loaded, when the visitor
+ * has not asked for reduced motion or data saving (phones included), and fades in over the
  * poster (the page's own <Image>, which is the LCP element) once it is playing.
  * Clips play in the order given, looping. Two stacked players alternate: the idle one buffers the next
  * clip while the current one plays, then starts and crossfades in shortly before the current clip

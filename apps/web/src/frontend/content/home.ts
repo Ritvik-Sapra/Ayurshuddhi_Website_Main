@@ -16,16 +16,16 @@ export const home = {
   hero: {
     /**
      * The hero clip on Cloudflare R2. With one clip the player loops it; with two or more it
-     * crossfades through them in order. Wide screens only: phones show the poster. TODO(media):
+     * crossfades through them in order. Plays on phones too, unless reduced motion or data saving is on. TODO(media):
      * clip under 2 MB (see ASSETS.md).
      */
     videoSources: [
       "https://pub-fe7d6537004a4bd49472a6861a9a1224.r2.dev/videos/landing-page-videos/landing-video-2.mp4",
     ] as readonly string[],
-    /** A still frame shown until the clip plays, so the fade-in starts from it. TODO(media): re-cut it from landing-video-2 (it is frame 0 of the removed landing-video-1). */
+    /** A still frame shown until the clip plays, so the fade-in starts from it. Frame 0 of landing-video-2. */
     posterSrc: "/media/home/hero-poster.jpg" as string | undefined,
     /** The same frame cropped to what an upright phone shows (300x534, from hero-poster.jpg), so phones skip the wide image. */
     posterMobileSrc: "/media/home/hero-poster-mobile.jpg",
-    posterAlt: "Forested hills around a carved cliff face under a blue sky",
+    posterAlt: "Blurred silhouette of a person in an autumn forest",
   },
 };
