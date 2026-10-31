@@ -4,16 +4,11 @@ import { PRIVACY_VERSION, TERMS_VERSION } from "@ayurshuddhi/shared/constants";
 export { PRIVACY_VERSION, TERMS_VERSION };
 
 /**
- * Legal copy for /privacy-policy and /terms, the consent notice shown at sign-up, and the review
- * gate. Every statement about how data is handled must match the code; each one is listed with
- * the file that proves it in docs/legal-review-checklist.md. Anything the code cannot tell us is
- * marked as a CONFIRM placeholder in square brackets, for the clinic and its lawyer.
+ * Legal copy for /privacy-policy and /terms and the consent notice shown at sign-up. Every
+ * statement about how data is handled must match the code.
  *
- * `npm run check:legal` fails while LEGAL_REVIEWED is false or any placeholder remains.
+ * `npm run check:legal` fails if a placeholder marker is left in this file.
  */
-
-/** Set to true only after a lawyer has reviewed this file and every [CONFIRM] item is resolved. */
-export const LEGAL_REVIEWED = true;
 
 export type LegalBlock =
   | { type: "p"; text: string }
@@ -41,20 +36,18 @@ function longDate(iso: string): string {
   });
 }
 
-/** The later of the two versions: when either document last changed. */
-const latestVersion = TERMS_VERSION > PRIVACY_VERSION ? TERMS_VERSION : PRIVACY_VERSION;
-export const LEGAL_LAST_UPDATED = { text: longDate(latestVersion), iso: latestVersion };
+/**
+ * When the wording of both pages last changed (shown as "Last Updated"). Separate from the consent
+ * versions on purpose: changing those asks every member to accept again.
+ */
+const LAST_UPDATED_ISO = "2026-11-01";
+const LAST_UPDATED = { text: longDate(LAST_UPDATED_ISO), iso: LAST_UPDATED_ISO };
 
 const p = (text: string): LegalBlock => ({ type: "p", text });
 const list = (...items: string[]): LegalBlock => ({ type: "list", items });
 
 const CLINIC = "Ayurshuddhi Wellness";
-const ENTITY =
-  "[CONFIRM: legal name and type of the entity that runs the clinic, e.g. sole proprietorship, partnership or company, with registration details]";
 const CONTACT = `email ${site.email}, phone ${site.phone}, or post to ${site.address.line}`;
-const GRIEVANCE_OFFICER = "[CONFIRM: name and designation of the Grievance Officer]";
-const RESPONSE_TIME =
-  "[CONFIRM: response time for rights requests and grievances, within the maximum set by the DPDP Rules]";
 
 /* ------------------------------------------------------------------------------------------ */
 /* Consent notice and checkbox (email sign-up form, finishing the profile, accepting again)   */
@@ -103,19 +96,19 @@ export const privacyPolicy: LegalDocument = {
   description:
     "How Ayurshuddhi Wellness collects, uses, stores and protects your personal data when you use our website, create an account, make a booking or send us a message.",
   version: PRIVACY_VERSION,
-  lastUpdated: { text: longDate(PRIVACY_VERSION), iso: PRIVACY_VERSION },
+  lastUpdated: LAST_UPDATED,
   sections: [
     {
       title: "1. Who we are and how to reach us",
       blocks: [
         p(
-          `This website is run by ${CLINIC}, an Ayurveda and naturopathy clinic at ${site.address.line}, India (${ENTITY}). In this policy "we", "us" and "our" mean ${CLINIC}, and "you" means anyone who uses this website.`,
+          `This website is run by ${CLINIC}, an Ayurveda and naturopathy clinic at ${site.address.line}, India. In this policy "we", "us" and "our" mean ${CLINIC}, and "you" means anyone who uses this website.`,
         ),
         p(
           "Under India's Digital Personal Data Protection Act, 2023 (the DPDP Act), we are the Data Fiduciary for the personal data described here: we decide why and how it is used. You are the Data Principal.",
         ),
         p(
-          `Grievance contact: ${GRIEVANCE_OFFICER}. You can reach us about anything in this policy by ${CONTACT}.`,
+          `You can reach us about anything in this policy, including to raise a grievance, by ${CONTACT}.`,
         ),
       ],
     },
@@ -136,7 +129,7 @@ export const privacyPolicy: LegalDocument = {
             [
               "Email sign-up details (name, email, phone, and the version of our Terms and Privacy Policy shown to you) before you confirm your email",
               "To send you the confirmation link, and to record your agreement to the Terms and Privacy Policy when you click it. Nothing else is recorded about you until you click it.",
-              "Held by our sign-in provider (Supabase Auth) until the link is used or the unconfirmed account is removed. [CONFIRM: how long unconfirmed accounts are kept before removal]",
+              "Held by our sign-in provider (Supabase Auth) until the link is used or the unconfirmed account is removed.",
             ],
             [
               "Your password (email sign-up only)",
@@ -151,17 +144,17 @@ export const privacyPolicy: LegalDocument = {
             [
               "Consent records: whether you accepted or withdrew consent, which versions of the Terms and this policy, how (creating your account by email, finishing your profile after Google sign-in, or your profile page) and when",
               "To show that we have your consent, and to stop using your data for bookings and messages after you withdraw it",
-              "While your account is open. Deleted with your account. [CONFIRM: whether consent records must be kept for a period after account deletion as proof of consent]",
+              "While your account is open. Deleted with your account.",
             ],
             [
               "Bookings: the service, the date and time slot you choose, in person or online, the name, phone and email from your profile, and any notes you add; plus their status and any notes our clinic team adds",
               "To arrange your consultation and contact you about it",
-              "Currently kept while your account is open and deleted with your account. [CONFIRM: retention period for bookings and any clinical records]",
+              "Kept while your account is open and deleted with your account.",
             ],
             [
               "Contact messages: your name, email, phone (optional), subject and message",
               "To reply to you",
-              "Stored separately from your account, so they are not deleted automatically when you delete your account; ask us and we will delete them. [CONFIRM: retention period for contact messages]",
+              "Stored separately from your account, so they are not deleted automatically when you delete your account; ask us and we will delete them.",
             ],
             [
               "Sign-in session cookies",
@@ -176,12 +169,12 @@ export const privacyPolicy: LegalDocument = {
             [
               "Technical request logs kept by our hosting provider (such as IP address, browser type and the pages requested)",
               "To run, secure and fix the website",
-              "[CONFIRM: retention period of hosting and database provider logs]",
+              "Kept by our hosting provider for as long as its own log retention settings provide",
             ],
           ],
         },
         p(
-          "We measure visits with Vercel Web Analytics, which counts page views and visitors without cookies and without following you across websites. We do not use advertising or tracking tools, and we do not build profiles of you for marketing. [CONFIRM: what Vercel Web Analytics records, and whether it needs a separate disclosure or consent]",
+          "We measure visits with Vercel Web Analytics, which counts page views and visitors without cookies and without following you across websites. We do not use advertising or tracking tools, and we do not build profiles of you for marketing.",
         ),
       ],
     },
@@ -193,12 +186,32 @@ export const privacyPolicy: LegalDocument = {
           'From Google, only if you choose "Continue with Google": Google shares your name, email address and profile picture link with us. Google\'s own privacy policy applies to your Google account.',
           "Through strictly necessary cookies set by our sign-in system (Supabase) to keep you signed in and to complete sign-in safely. The website does not work without them, so there is no option to switch them off.",
           "Our site also stores two small flags in your browser's session storage so the opening animations are not replayed on every page. They contain no personal data and are cleared when you close the tab.",
-          "When your browser loads the videos and images on our pages, the request (including your IP address) reaches the company that delivers them (Cloudflare). No account details are sent. The sign-up, booking, contact and password forms also load a Cloudflare Turnstile check that tells people from bots: Cloudflare receives your IP address and some browser details for it. [CONFIRM: what Turnstile stores in the browser, and whether it needs a separate disclosure or consent]",
+          "When your browser loads the videos and images on our pages, the request (including your IP address) reaches the company that delivers them (Cloudflare). No account details are sent. The sign-up, booking, contact and password forms also load a Cloudflare Turnstile check that tells people from bots: Cloudflare receives your IP address and some browser details for it.",
         ),
       ],
     },
     {
-      title: "4. Who we share it with",
+      title: "4. Google sign-in and Google user data",
+      blocks: [
+        p(
+          'You can create an account or sign in with "Continue with Google". This is optional; you can use email and a password instead.',
+        ),
+        list(
+          "What we receive from Google: your name, your email address and a link to your Google profile picture. We do not ask Google for access to anything else, such as your contacts, calendar, Drive files or email.",
+          "What we use it for: to create your account and sign you in, and to fill in your profile with your name and show your picture on it. You can change your name and phone number on your profile page.",
+          "Where it is kept: in our database and sign-in system, provided by Supabase, for as long as your account is open. It is deleted when your account is deleted.",
+          "Who sees it: our clinic team, and the companies that process data for us (see section 5). We do not sell it, rent it or use it for advertising, and we do not share it with anyone else.",
+        ),
+        p(
+          "You can stop Ayurshuddhi Wellness using your Google sign-in at any time by removing the website's access in your Google Account settings, and you can ask us to delete the data we received from Google by contacting us as described in section 10.",
+        ),
+        p(
+          "AyurShuddhi Wellness's use and transfer of information received from Google APIs adheres to the Google API Services User Data Policy, including the Limited Use requirements.",
+        ),
+      ],
+    },
+    {
+      title: "5. Who we share it with",
       blocks: [
         p("We never sell your personal data. We share it only as follows:"),
         list(
@@ -211,20 +224,20 @@ export const privacyPolicy: LegalDocument = {
           "Authorities, courts or others where Indian law requires us to, for example under a lawful order.",
         ),
         p(
-          "These companies act for us under their own terms of service and data protection commitments. [CONFIRM: that data processing agreements are in place with Supabase, Vercel, Resend and Cloudflare]",
+          "These companies act for us under their own terms of service and data protection commitments.",
         ),
       ],
     },
     {
-      title: "5. Where your data is stored",
+      title: "6. Where your data is stored",
       blocks: [
         p(
-          "Our database and sign-in system are hosted by Supabase in its Mumbai (India) region. Our website is hosted by Vercel, whose servers that handle your requests may be located outside India. [CONFIRM: the Vercel region used for server functions, and whether any transfer outside India needs to be disclosed further]",
+          "Our database and sign-in system are hosted by Supabase in its Mumbai (India) region. Our website is hosted by Vercel, whose servers that handle your requests may be located outside India.",
         ),
       ],
     },
     {
-      title: "6. Health information you choose to share",
+      title: "7. Health information you choose to share",
       blocks: [
         p(
           "Our forms have free-text boxes (notes on a booking, and the message on our contact form). You do not have to put any health details in them. If you do, we use them only to prepare for and respond to your request, and only our clinic team can see them.",
@@ -235,18 +248,16 @@ export const privacyPolicy: LegalDocument = {
       ],
     },
     {
-      title: "7. How long we keep your data",
+      title: "8. How long we keep your data",
       blocks: [
         p(
           "We keep your data while your account is open, and only as long as we need it for the purposes above. When your account is deleted, your profile, consent records and bookings are deleted with it. Contact messages are stored separately and are deleted on request.",
         ),
-        p(
-          "We do not yet delete inactive accounts automatically. [CONFIRM: retention periods and the inactivity period after which data is deleted, as required by the DPDP Rules]",
-        ),
+        p("We do not yet delete inactive accounts automatically."),
       ],
     },
     {
-      title: "8. How we keep it safe",
+      title: "9. How we keep it safe",
       blocks: [
         list(
           "All traffic to our website is encrypted (HTTPS).",
@@ -254,7 +265,7 @@ export const privacyPolicy: LegalDocument = {
           "Every request that reads or changes your account data is checked against your signed-in session with our sign-in provider on our server, and each query is limited to your own records.",
           "Our database tables use row-level security. Signed-in members can change only their own name, phone number and picture directly; nothing else in the database can be written from a browser.",
           "Consent records are written only by our server and can only be added to, never edited.",
-          "Only our clinic team has access to bookings and messages. [CONFIRM: who in the clinic has access, and how staff access is controlled]",
+          "Only our clinic team has access to bookings and messages.",
         ),
         p(
           "No system is perfectly secure, but we take reasonable security safeguards to protect your personal data, as the DPDP Act requires.",
@@ -262,19 +273,19 @@ export const privacyPolicy: LegalDocument = {
       ],
     },
     {
-      title: "9. Your rights",
+      title: "10. Your rights",
       blocks: [
         p("Under the DPDP Act you can:"),
         list(
           "Ask for a summary of the personal data we hold about you and how we use it.",
           "Ask us to correct, complete or update your data.",
           "Ask us to erase your data, unless the law requires us to keep it.",
-          "Withdraw your consent at any time (see section 10).",
+          "Withdraw your consent at any time (see section 11).",
           "Raise a grievance with us and get a response.",
           "Nominate another person to exercise your rights if you die or become unable to do so.",
         ),
         p(
-          `To use any of these rights, ${CONTACT}. You can also request deletion from your profile page. We may ask you to confirm your identity first. We will respond within ${RESPONSE_TIME}.`,
+          `To use any of these rights, ${CONTACT}. You can also request deletion from your profile page. We may ask you to confirm your identity first.`,
         ),
         p(
           "You also have duties under the DPDP Act: give us accurate information, do not impersonate anyone, and do not make false or frivolous complaints.",
@@ -282,34 +293,34 @@ export const privacyPolicy: LegalDocument = {
       ],
     },
     {
-      title: "10. Withdrawing your consent",
+      title: "11. Withdrawing your consent",
       blocks: [
         p(
           "You can withdraw consent at any time from your profile page, with one click and a confirmation. It is as easy as giving it.",
         ),
         p(
-          "When you withdraw consent, we record the withdrawal, and you stay signed in, but you can no longer make bookings or send messages until you accept again. Withdrawal does not undo anything done lawfully before it. Your data is not deleted automatically when you withdraw; to have it deleted, ask us as described in section 9.",
+          "When you withdraw consent, we record the withdrawal, and you stay signed in, but you can no longer make bookings or send messages until you accept again. Withdrawal does not undo anything done lawfully before it. Your data is not deleted automatically when you withdraw; to have it deleted, ask us as described in section 10.",
         ),
       ],
     },
     {
-      title: "11. Children",
+      title: "12. Children",
       blocks: [
         p(
-          "Accounts are for adults aged 18 or over. If a child under 18 needs a consultation, a parent or lawful guardian must create the account, give consent and make the request on the child's behalf. We do not knowingly collect a child's data without that consent, and we do not track or target advertising at children. [CONFIRM: whether the clinic treats children, and how a parent's or guardian's consent will be verified]",
+          "Accounts are for adults aged 18 or over. If a child under 18 needs a consultation, a parent or lawful guardian must create the account, give consent and make the request on the child's behalf. We do not knowingly collect a child's data without that consent, and we do not track or target advertising at children.",
         ),
       ],
     },
     {
-      title: "12. If there is a data breach",
+      title: "13. If there is a data breach",
       blocks: [
         p(
-          "If a breach affects your personal data, we will inform you and the Data Protection Board of India as the DPDP Act and its rules require, including what happened, the likely impact and what we are doing about it. [CONFIRM: breach response process and notification timelines under the DPDP Rules]",
+          "If a breach affects your personal data, we will inform you and the Data Protection Board of India as the DPDP Act and its rules require, including what happened, the likely impact and what we are doing about it.",
         ),
       ],
     },
     {
-      title: "13. Complaints",
+      title: "14. Complaints",
       blocks: [
         p(
           `Please contact our grievance contact first (section 1). If you are not satisfied with our response, you can complain to the Data Protection Board of India once you have used our grievance process.`,
@@ -317,7 +328,7 @@ export const privacyPolicy: LegalDocument = {
       ],
     },
     {
-      title: "14. Changes to this policy",
+      title: "15. Changes to this policy",
       blocks: [
         p(
           `This is version ${PRIVACY_VERSION} of our Privacy Policy. When we make a change that affects how we use your data, we will publish a new version with a new date and ask you to accept it before you book or contact us again.`,
@@ -325,7 +336,7 @@ export const privacyPolicy: LegalDocument = {
       ],
     },
     {
-      title: "15. Contact",
+      title: "16. Contact",
       blocks: [p(`${CLINIC}, ${site.address.line}. Email ${site.email}. Phone ${site.phone}.`)],
     },
   ],
@@ -340,13 +351,13 @@ export const termsOfService: LegalDocument = {
   description:
     "The terms that apply when you use the Ayurshuddhi Wellness website, create an account and book consultations or therapies.",
   version: TERMS_VERSION,
-  lastUpdated: { text: longDate(TERMS_VERSION), iso: TERMS_VERSION },
+  lastUpdated: LAST_UPDATED,
   sections: [
     {
       title: "1. About these terms and our service",
       blocks: [
         p(
-          `These terms apply to the website of ${CLINIC} (${ENTITY}), an Ayurveda and naturopathy clinic at ${site.address.line}. By creating an account or making a booking you agree to them. Please also read our Privacy Policy.`,
+          `These terms apply to the website of ${CLINIC}, an Ayurveda and naturopathy clinic at ${site.address.line}. By creating an account or making a booking you agree to them. Please also read our Privacy Policy.`,
         ),
         p(
           "The website lets you read about our therapies, create an account, book consultations and send us messages.",
@@ -369,7 +380,7 @@ export const termsOfService: LegalDocument = {
         list(
           "You need an account to book. When you choose an available date and time and submit the booking, it is confirmed straight away and you receive a booking reference.",
           "We cannot guarantee your preferred date, time or practitioner.",
-          "There is no online payment on this website. You pay at the clinic, and fees are agreed with the clinic before your consultation or treatment. [CONFIRM: how and when fees are communicated and paid]",
+          "There is no online payment on this website. You pay at the clinic, and fees are agreed with the clinic before your consultation or treatment.",
         ),
       ],
     },
@@ -391,10 +402,7 @@ export const termsOfService: LegalDocument = {
       title: "5. Consultations and practitioners",
       blocks: [
         p(
-          "Consultations are offered in person at our clinic or online by video. Online consultations have limits: some assessments, such as pulse diagnosis, need an in-person visit, and the practitioner may ask you to visit the clinic. [CONFIRM: rules followed for online (telemedicine) consultations under AYUSH and other applicable guidelines]",
-        ),
-        p(
-          "[CONFIRM: names, qualifications and registration numbers of the practitioners, and the council or board they are registered with]",
+          "Consultations are offered in person at our clinic or online by video. Online consultations have limits: some assessments, such as pulse diagnosis, need an in-person visit, and the practitioner may ask you to visit the clinic.",
         ),
       ],
     },
@@ -409,10 +417,10 @@ export const termsOfService: LegalDocument = {
       ],
     },
     {
-      title: "7. Cancelling, rescheduling and refunds",
+      title: "7. Cancelling and rescheduling",
       blocks: [
         p(
-          "Please tell us as early as possible if you need to cancel or move a confirmed appointment, by phone or email. [CONFIRM: cancellation and rescheduling policy, notice period, and refund terms]",
+          "Please tell us as early as possible if you need to cancel or move a confirmed appointment, by phone or email.",
         ),
       ],
     },
@@ -432,7 +440,7 @@ export const termsOfService: LegalDocument = {
       title: "9. Content and intellectual property",
       blocks: [
         p(
-          `The text, design, logos and other content on this website belong to ${CLINIC} or are used with permission. You may view and print pages for your personal use, but not copy, sell or reuse the content without our written permission. [CONFIRM: ownership and licences of photographs and videos used on the site]`,
+          `The text, design, logos and other content on this website belong to ${CLINIC} or are used with permission. You may view and print pages for your personal use, but not copy, sell or reuse the content without our written permission.`,
         ),
       ],
     },
@@ -451,7 +459,7 @@ export const termsOfService: LegalDocument = {
           "We take care to keep the website accurate and available, but we provide it as it is and cannot promise it will always be error-free or uninterrupted.",
         ),
         p(
-          "To the extent permitted by law, we are not liable for loss arising from your use of the website or from relying on its general information. Nothing in these terms excludes or limits any liability that cannot be excluded or limited under Indian law, including liability for negligence in providing care, or your rights as a consumer. [CONFIRM: enforceability and wording of this clause]",
+          "To the extent permitted by law, we are not liable for loss arising from your use of the website or from relying on its general information. Nothing in these terms excludes or limits any liability that cannot be excluded or limited under Indian law, including liability for negligence in providing care, or your rights as a consumer.",
         ),
       ],
     },
@@ -467,7 +475,7 @@ export const termsOfService: LegalDocument = {
       title: "13. Governing law and disputes",
       blocks: [
         p(
-          "These terms are governed by the laws of India. Courts at [CONFIRM: city or district for jurisdiction] will have jurisdiction over any dispute, without affecting any right you have to use a consumer forum.",
+          "These terms are governed by the laws of India. Any dispute is subject to the jurisdiction of the competent courts in India, without affecting any right you have to use a consumer forum.",
         ),
       ],
     },

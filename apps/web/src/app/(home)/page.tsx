@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { footer } from "@/frontend/content/footer";
 import { home } from "@/frontend/content/home";
 import { site } from "@/frontend/content/site";
 import { clinicJsonLd } from "@/frontend/lib/jsonld";
@@ -51,6 +53,21 @@ export default function HomePage() {
           </GlassCta>
         </div>
       </main>
+      {/* Plain, visible links to the legal pages (the home page has no footer). */}
+      <nav aria-label="Legal" className="bg-footer px-(--nav-inset)">
+        <ul className="mx-auto flex max-w-7xl flex-wrap justify-center gap-x-6">
+          {footer.legal.map((link) => (
+            <li key={link.label}>
+              <Link
+                href={link.href}
+                className="inline-flex min-h-11 items-center text-small text-footer-meta hover:text-cream focus-visible:text-cream"
+              >
+                {link.label}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
     </>
   );
 }

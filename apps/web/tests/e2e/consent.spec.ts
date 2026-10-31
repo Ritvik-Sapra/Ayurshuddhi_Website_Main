@@ -522,7 +522,6 @@ test.describe("legal pages", () => {
     test(`${path} shows its version and no draft banner`, async ({ page }) => {
       await page.goto(path);
       await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
-      // The copy has been legally reviewed (LEGAL_REVIEWED).
       await expect(page.getByText("Draft: pending legal review")).toHaveCount(0);
       // The header's "Version" entry (the date can also appear in the body text).
       await expect(page.locator("main dd").filter({ hasText: version }).first()).toHaveText(

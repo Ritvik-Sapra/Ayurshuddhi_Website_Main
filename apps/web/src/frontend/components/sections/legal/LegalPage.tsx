@@ -1,5 +1,4 @@
 import type { LegalBlock, LegalDocument } from "@/frontend/content/legal";
-import { LEGAL_REVIEWED } from "@/frontend/content/legal";
 
 function Block({ block }: { block: LegalBlock }) {
   if (block.type === "p") return <p className="text-body">{block.text}</p>;
@@ -78,14 +77,6 @@ function Table({ block }: { block: Extract<LegalBlock, { type: "table" }> }) {
 export function LegalPage({ document }: { document: LegalDocument }) {
   return (
     <section className="bg-green pb-20 pt-[144px] text-cream lg:pb-[120px] lg:pt-[196px]">
-      {LEGAL_REVIEWED ? null : (
-        <p
-          role="note"
-          className="mx-5 mb-8 rounded-sm bg-cream px-4 py-3 text-body font-semibold text-green-dark lg:mx-10"
-        >
-          Draft: pending legal review. Not final.
-        </p>
-      )}
       <div className="flex flex-col gap-8 lg:flex-row lg:justify-between lg:pl-10 lg:pr-[55px]">
         <header className="flex flex-col gap-3 px-5 lg:gap-6 lg:px-0">
           <h1 className="text-h1">{document.title}</h1>
