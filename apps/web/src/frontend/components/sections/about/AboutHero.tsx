@@ -21,7 +21,9 @@ function Column({ photos, grow }: { photos: GalleryImage[]; grow: number }) {
           label={photo.label}
           src={photo.src}
           sizes="(min-width: 768px) 50vw, 50vw"
-          className="min-h-0 flex-1"
+          objectPosition={photo.focus}
+          className="min-h-0"
+          style={{ flex: `${photo.grow ?? 1} 1 0` }}
         />
       ))}
     </div>
@@ -47,7 +49,7 @@ export function AboutHero({ hero, story }: AboutHeroProps) {
   return (
     <>
       {/* Desktop: pinned collage that splits open. overflow-x: clip, never hidden, so sticky works. */}
-      <section className="relative hidden overflow-x-clip bg-accent md:block motion-reduce:hidden">
+      <section className="relative hidden overflow-x-clip bg-cream motion-safe:md:block">
         <div className="sticky top-0 z-0 h-[1320px]">
           <div className="flex h-full gap-2">
             <m.div className="flex gap-2" style={{ x: groupX, flex: "76.5 1 0" }}>
@@ -64,8 +66,10 @@ export function AboutHero({ hero, story }: AboutHeroProps) {
           <AboutHeroStory
             story={story}
             blocks={hero.story}
+            image={hero.storyImage}
             headingId="about-hero-heading"
-            className="absolute left-[63%] top-0 z-10 h-full w-[28%]"
+            className="absolute left-[63%] top-0 z-10 h-full w-[28%] overflow-clip"
+            imageClassName="-mx-6 -mb-6 min-h-40 flex-1"
           />
         </div>
       </section>
@@ -75,7 +79,7 @@ export function AboutHero({ hero, story }: AboutHeroProps) {
         swipeable row (under a screen tall), so the heading shows on the first screen; from md up
         (reduced motion) a two-column grid.
       */}
-      <section className="bg-accent md:hidden motion-reduce:block">
+      <section className="bg-cream motion-safe:md:hidden">
         <DragScroll
           label="Photo gallery"
           className="flex snap-x snap-mandatory gap-2 overflow-x-auto md:grid md:grid-cols-2 md:overflow-visible"
@@ -95,8 +99,10 @@ export function AboutHero({ hero, story }: AboutHeroProps) {
         <AboutHeroStory
           story={story}
           blocks={hero.story}
+          image={hero.storyImage}
           headingId="about-hero-heading-static"
           className="mt-2 px-5 py-10"
+          imageClassName="-mx-5 -mb-10 mt-2 aspect-[4/3]"
         />
       </section>
     </>

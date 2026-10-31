@@ -678,6 +678,8 @@ html[data-nav-hidden] header:not(:focus-within) > .menu-trigger {
   .marquee {
     overflow-x: auto;
     mask-image: none;
+    /* Without this the scrollable row still widened the whole page on phones. */
+    contain: paint;
   }
   .marquee-track {
     animation: none;

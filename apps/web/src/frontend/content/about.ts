@@ -1,7 +1,14 @@
 export type Testimonial = { name: string; quote: string; rating: number; tag: string };
 
 /** Photo slots for the about and practitioner galleries. `src` is optional until a photo is set. */
-export type GalleryImage = { label: string; src?: string };
+export type GalleryImage = {
+  label: string;
+  src?: string;
+  /** CSS object-position for the crop, e.g. "50% 10%" to keep the top of a tall photo (default centre). */
+  focus?: string;
+  /** Relative height in a collage column (default 1). More than 1 shows more of a tall photo. */
+  grow?: number;
+};
 
 /** A credential line under the practitioner's bio; `icon` picks the line icon. */
 export type PractitionerCredential = { icon: "mountain" | "scroll" | "leaf"; text: string };
@@ -58,9 +65,34 @@ const galleryDesktopOrder = [2, 11, 4, 13, 14, 15, 5, 10, 3, 1, 6, 16];
 const galleryMobileOrder = [16, 3, 2, 5, 11, 14];
 
 /** The ten photos of the scroll-split hero collage: three columns of 3, 4 and 3, top to bottom. */
-const heroLeft = [2, 4, 1];
-const heroCenter = [11, 13, 14, 15];
-const heroRight = [10, 3, 16];
+const HERO_BASE =
+  "https://pub-fe7d6537004a4bd49472a6861a9a1224.r2.dev/images/about-us-images/about-us%20image%20";
+
+/** Hero collage photos, numbered by their place in the collage (left column 1-3, centre 4-7, right 8-10). */
+const heroPhotos: Record<number, GalleryImage> = {
+  1: { label: "A man standing in front of a Radio City sign", src: `${HERO_BASE}1.png` },
+  2: { label: "A woman and a man talking across a table at an event", src: `${HERO_BASE}2.png` },
+  3: { label: "Two people in a Red FM radio studio", src: `${HERO_BASE}3.png` },
+  4: { label: "A crowd doing a group exercise session on a lawn", src: `${HERO_BASE}4.png` },
+  5: galleryPhotos[14],
+  6: {
+    label: "Two men holding a book at an event, one wearing a marigold garland",
+    src: `${HERO_BASE}6.png`,
+    // A tall photo in a wide slot: keep the faces at the top and give the slot more height.
+    focus: "50% 8%",
+    grow: 1.5,
+  },
+  7: galleryPhotos[15],
+  8: { label: "Two men at the mixing desk of a radio studio", src: `${HERO_BASE}8.png` },
+  9: {
+    label: "Three men at an event, the one in the middle holding a garland and a gift",
+    src: `${HERO_BASE}9.png`,
+  },
+  10: galleryPhotos[16],
+};
+const heroLeft = [1, 2, 3];
+const heroCenter = [4, 5, 6, 7];
+const heroRight = [8, 9, 10];
 
 /** The portraits that fly apart in the "Meet our guides" section. */
 const guidePhotos: GalleryImage[] = [
@@ -104,9 +136,14 @@ export const about = {
     ],
   },
   hero: {
-    left: heroLeft.map((n) => galleryPhotos[n]),
-    center: heroCenter.map((n) => galleryPhotos[n]),
-    right: heroRight.map((n) => galleryPhotos[n]),
+    left: heroLeft.map((n) => heroPhotos[n]),
+    center: heroCenter.map((n) => heroPhotos[n]),
+    right: heroRight.map((n) => heroPhotos[n]),
+    /** Fills the bottom of the green story card (R2: images/about-us-images/about-us image 11.png). */
+    storyImage: {
+      label: "Two men in conversation in a hotel lounge, one holding a notebook",
+      src: `${HERO_BASE}11.png`,
+    },
     // TODO(copy): draft wording for the three story blocks. Replace with the clinic's own.
     story: [
       {

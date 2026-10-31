@@ -1,16 +1,27 @@
 import type { About } from "@/frontend/content/about";
+import { MediaPlaceholder } from "@/frontend/components/ui/MediaPlaceholder";
 import { cn } from "@/frontend/lib/cn";
 
 type AboutHeroStoryProps = {
   story: About["story"];
   blocks: About["hero"]["story"];
+  image: About["hero"]["storyImage"];
   /** Unique per instance: the section is rendered once for desktop and once for mobile. */
   headingId: string;
   className?: string;
+  /** Sizing for the photo under the text: it flexes to fill the card on desktop, a fixed ratio on mobile. */
+  imageClassName?: string;
 };
 
 /** The green story card: the intro copy, then Our Beginning, Our Vision and Our Mission. */
-export function AboutHeroStory({ story, blocks, headingId, className }: AboutHeroStoryProps) {
+export function AboutHeroStory({
+  story,
+  blocks,
+  image,
+  headingId,
+  className,
+  imageClassName,
+}: AboutHeroStoryProps) {
   return (
     <article
       aria-labelledby={headingId}
@@ -30,6 +41,12 @@ export function AboutHeroStory({ story, blocks, headingId, className }: AboutHer
           <p className="text-body">{block.text}</p>
         </div>
       ))}
+      <MediaPlaceholder
+        label={image.label}
+        src={image.src}
+        sizes="(min-width: 768px) 30vw, 100vw"
+        className={imageClassName}
+      />
     </article>
   );
 }
