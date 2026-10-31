@@ -62,9 +62,9 @@ export function AboutPractitioner({ practitioner }: { practitioner: About["pract
         />
         <Reveal className="flex min-w-0 flex-1 flex-col gap-5 self-stretch lg:justify-center">
           <p className="text-body-l">{practitioner.eyebrow}</p>
-          <h2 id="practitioner-heading" className="text-h4 lg:text-name">
+          <h1 id="practitioner-heading" className="text-h4 lg:text-name">
             {practitioner.name}
-          </h2>
+          </h1>
           <p className="text-h6">{practitioner.title}</p>
           <p className="text-body-l">{practitioner.bio}</p>
           <StaggerGroup as="ul" className="flex flex-col pt-4">

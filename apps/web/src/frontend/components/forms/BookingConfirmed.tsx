@@ -53,7 +53,7 @@ export function BookingConfirmed({ booking, content, onAnother }: BookingConfirm
 
   return (
     <div role="status" className="flex flex-col gap-6 text-cream">
-      <p className="text-h5">{confirmation.title}</p>
+      <p className="font-heading text-h5 font-medium">{confirmation.title}</p>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <p className="text-body-l">
           {confirmation.referenceLabel}:{" "}

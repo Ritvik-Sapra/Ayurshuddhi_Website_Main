@@ -35,7 +35,7 @@ export function Accordion({ items, className }: AccordionProps) {
               open ? "bg-green p-4 text-cream" : "p-0 text-green",
             )}
           >
-            <h3>
+            <h3 className="font-sans font-normal">
               <button
                 id={buttonId}
                 type="button"

@@ -15,7 +15,7 @@ function ConsentNotice({ id }: { id: string }) {
       aria-labelledby={`${id}-notice`}
       className="flex flex-col gap-2 rounded-sm bg-glass-strong px-4 py-4 text-small text-cream"
     >
-      <h2 id={`${id}-notice`} className="text-body font-semibold">
+      <h2 id={`${id}-notice`} className="font-sans text-body font-semibold">
         {CONSENT_NOTICE.title}
       </h2>
       <ul className="flex list-disc flex-col gap-1.5 pl-5">

@@ -743,17 +743,11 @@ html[data-nav-hidden] header:not(:focus-within) > .menu-trigger {
   top: 50%;
   translate: -50% -50%;
   transform-origin: left center;
-  /* Playfair is applied only once HomeIntro has hydrated (data-fonts): text that uses a web font
-   * makes the browser fetch it at first layout, even while it is clipped, and the page's first
-   * paint should not wait for or share bandwidth with the intro's two font files. */
-  font-family: serif;
+  font-family: var(--font-heading);
   /* 8.4vw keeps the single line inside a 390px screen. */
   font-size: min(clamp(2.75rem, 7vw, 5rem), 8.4vw);
   line-height: 1.1;
   white-space: nowrap;
-}
-.home-intro[data-fonts] .hi-mark {
-  font-family: var(--font-playfair), serif;
 }
 /* The mask: padded so descenders and the italic overhang are not clipped. */
 .hi-curtain {
@@ -769,11 +763,12 @@ html[data-nav-hidden] header:not(:focus-within) > .menu-trigger {
   display: inline-block;
 }
 .hi-name {
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: -0.02em;
   color: var(--color-wordmark-name);
 }
 .hi-sub {
+  font-family: var(--font-newsreader-italic), var(--font-heading);
   margin-left: 0.25em;
   font-weight: 400;
   font-style: italic;

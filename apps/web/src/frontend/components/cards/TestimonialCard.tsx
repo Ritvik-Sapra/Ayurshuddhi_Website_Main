@@ -30,7 +30,7 @@ export function TestimonialCard({
       <figcaption className="flex items-center gap-4 border-t border-cream/30 pt-6">
         <span
           aria-hidden="true"
-          className="flex size-14 shrink-0 items-center justify-center rounded-full bg-accent-soft font-serif text-h6 text-green-dark"
+          className="flex size-14 shrink-0 items-center justify-center rounded-full bg-accent-soft font-heading text-h6 text-green-dark"
         >
           {initials(testimonial.name)}
         </span>

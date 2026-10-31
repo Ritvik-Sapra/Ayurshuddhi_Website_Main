@@ -66,7 +66,7 @@ export function ContactForm({ className }: { className?: string }) {
   if (status === "sent") {
     return (
       <div role="status" className={cn("flex flex-col gap-4 text-cream", className)}>
-        <p className="text-h5">Thank you. Your message is on its way.</p>
+        <p className="font-heading text-h5 font-medium">Thank you. Your message is on its way.</p>
         <p className="text-body">We&rsquo;ll get back to you as soon as we can.</p>
         <button
           type="button"

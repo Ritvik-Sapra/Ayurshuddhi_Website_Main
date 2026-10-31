@@ -7,7 +7,6 @@ import { JsonLd } from "@/frontend/components/ui/JsonLd";
 import { GlassCta } from "@/frontend/components/ui/GlassCta";
 import { HeroPoster } from "@/frontend/components/ui/HeroPoster";
 import { BackgroundVideo } from "@/frontend/components/ui/BackgroundVideo";
-import { cormorant, inter } from "@/frontend/lib/fonts";
 import { HomeIntro } from "@/frontend/components/layout/HomeIntro";
 
 export const metadata: Metadata = pageMetadata({
@@ -27,7 +26,7 @@ export default function HomePage() {
         id="main"
         // Phones: exactly one screen tall, so the headline and Book Now are in the first view (the
         // 844px floor is for md up). Short landscape: headline and CTA side by side, smaller type.
-        className={`${cormorant.variable} ${inter.variable} relative isolate flex min-h-svh flex-col justify-end gap-8 overflow-hidden bg-placeholder-dark px-[var(--nav-inset)] pb-8 md:min-h-[max(844px,100svh)] lg:block lg:min-h-[max(900px,100svh)] lg:p-0 short:flex short:min-h-svh short:flex-row short:items-end short:justify-between short:gap-6 short:px-[var(--nav-inset)] short:pt-20 short:pb-6`}
+        className={`relative isolate flex min-h-svh flex-col justify-end gap-8 overflow-hidden bg-placeholder-dark px-[var(--nav-inset)] pb-8 md:min-h-[max(844px,100svh)] lg:block lg:min-h-[max(900px,100svh)] lg:p-0 short:flex short:min-h-svh short:flex-row short:items-end short:justify-between short:gap-6 short:px-[var(--nav-inset)] short:pt-20 short:pb-6`}
       >
         {/* Background: poster (LCP) with the video fading in over it. Flat placeholder until media is added. */}
         <div aria-hidden={hero.posterSrc ? undefined : true} className="absolute inset-0 -z-10">

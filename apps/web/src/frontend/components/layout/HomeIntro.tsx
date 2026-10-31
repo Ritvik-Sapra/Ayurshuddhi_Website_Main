@@ -3,7 +3,7 @@
 import type { AnimationSequence } from "framer-motion";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { site } from "@/frontend/content/site";
-import { playfair } from "@/frontend/lib/fonts";
+import { newsreader, newsreaderItalic } from "@/frontend/lib/fonts";
 import { EASE_OUT_EXPO, EASE_WIPE, WIPE_DURATION } from "@/frontend/lib/motion";
 
 /** sessionStorage flag: the intro has played this session, so refreshes and navigation skip it. */
@@ -101,15 +101,13 @@ export function HomeIntro() {
 
     async function play() {
       if (!tile || !emblem) return;
-      // From here the wordmark may use Playfair (motion.css): this is what starts fetching it.
-      root!.setAttribute("data-fonts", "");
       // Split out of the first-load bundle: framer-motion's animate() is only needed while the intro plays.
       const motion = import("framer-motion");
       // Measure once, after the wordmark font has loaded and layout has settled.
       await Promise.race([
         Promise.all([
-          document.fonts.load(`700 1em ${playfair.style.fontFamily}`),
-          document.fonts.load(`italic 400 1em ${playfair.style.fontFamily}`),
+          document.fonts.load(`600 1em ${newsreader.style.fontFamily}`),
+          document.fonts.load(`italic 400 1em ${newsreaderItalic.style.fontFamily}`),
         ]).then(() => document.fonts.ready),
         new Promise((resolve) => setTimeout(resolve, FONT_WAIT_MS)),
       ]);
@@ -190,7 +188,7 @@ export function HomeIntro() {
         <div
           ref={ref}
           aria-hidden="true"
-          className={`home-intro ${playfair.variable}`}
+          className={`home-intro ${newsreaderItalic.variable}`}
           suppressHydrationWarning
         >
           <div data-part="veil" className="hi-veil" />
