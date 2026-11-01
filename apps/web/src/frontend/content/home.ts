@@ -22,10 +22,13 @@ export const home = {
     videoSources: [
       "https://pub-fe7d6537004a4bd49472a6861a9a1224.r2.dev/videos/landing-page-videos/landing-video-2.mp4",
     ] as readonly string[],
-    /** A still frame shown until the clip plays, so the fade-in starts from it. Frame 0 of landing-video-2. */
-    posterSrc: "/media/home/hero-poster.jpg" as string | undefined,
-    /** The same frame cropped to what an upright phone shows (300x534, from hero-poster.jpg), so phones skip the wide image. */
-    posterMobileSrc: "/media/home/hero-poster-mobile.jpg",
+    /**
+     * A still frame shown until the clip plays, so the fade-in starts from it. Frame 0 of landing-video-2.
+     * /media files are cached for a year (next.config.ts), so give a replacement a new name (-v3): the same name keeps showing the old image.
+     */
+    posterSrc: "/media/home/hero-poster-v2.jpg" as string | undefined,
+    /** The same frame cropped to what an upright phone shows (300x534, from hero-poster-v2.jpg), so phones skip the wide image. */
+    posterMobileSrc: "/media/home/hero-poster-mobile-v2.jpg",
     posterAlt: "Blurred silhouette of a person in an autumn forest",
   },
 };
