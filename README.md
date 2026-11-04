@@ -47,7 +47,7 @@ The profile reads the member's own rows from `booking_requests`: open and confir
 
 ## How the code is organised
 
-An npm-workspaces monorepo: one Next.js app and two internal packages, split by responsibility:
+An npm-workspaces monorepo: three Next.js apps, a Sanity Studio and two internal packages, split by responsibility:
 
 ```
 apps/web/            @ayurshuddhi/web, the Next.js site
@@ -61,6 +61,11 @@ apps/web/            @ayurshuddhi/web, the Next.js site
                 bookings, email, spam), db/client.ts (the app's Drizzle client), supabase (auth client), env.ts
     shared/     publicEnv.ts (public configuration read by both sides)
   public/  tests/  scripts/
+apps/admin/          @ayurshuddhi/admin, staff panel (own hostname, port 3001; same app/backend/frontend split)
+apps/blogs/          @ayurshuddhi/blogs, public blog (port 3002) reading Sanity; backend/sanity (client, GROQ queries),
+                     api/revalidate (Sanity webhook), RSS, sitemap
+apps/studio/         @ayurshuddhi/studio, Sanity Studio: schemaTypes (post, author, category, blockContent, seo),
+                     workspaces "production" and "development"
 packages/
   db/                @ayurshuddhi/db: Drizzle schema, createDb(url), DB error helpers, drizzle.config.ts
   shared/            @ayurshuddhi/shared: Zod schemas, constants and types used by both the forms and the API
