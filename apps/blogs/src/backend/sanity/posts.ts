@@ -4,7 +4,7 @@ import type { Post, PostSummary } from "@/shared/post";
 import { client } from "./client";
 import { POST_QUERY, POST_SLUGS_QUERY, POSTS_QUERY } from "./queries";
 
-/** Tags the Sanity webhook revalidates (see api/revalidate): "post" for lists, "post:<slug>" per page. */
+/** Cache tags (see api/revalidate): "post" on every fetch, plus "post:<slug>" on a post page. */
 export const postTag = (slug: string) => `post:${slug}`;
 
 export async function getPosts(): Promise<PostSummary[]> {
@@ -17,5 +17,5 @@ export async function getPostSlugs(): Promise<{ slug: string; updatedAt: string 
 
 /** `cache` shares one fetch between generateMetadata and the page. */
 export const getPost = cache(async (slug: string): Promise<Post | null> => {
-  return client.fetch<Post | null>(POST_QUERY, { slug }, { next: { tags: [postTag(slug)] } });
+  return client.fetch<Post | null>(POST_QUERY, { slug }, { next: { tags: ["post", postTag(slug)] } });
 });
