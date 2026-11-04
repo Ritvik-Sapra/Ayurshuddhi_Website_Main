@@ -17,6 +17,10 @@
     "format": "prettier --write .",
     "check:legal": "npm run check:legal -w @ayurshuddhi/web"
   },
+  "overrides": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
   "devDependencies": {
     "prettier": "^3.9.9",
     "turbo": "^2.11.9",
