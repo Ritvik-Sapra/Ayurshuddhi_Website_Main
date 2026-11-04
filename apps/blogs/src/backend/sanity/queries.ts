@@ -16,7 +16,8 @@ const summary = `
   excerpt,
   publishedAt,
   "coverImage": ${image("coverImage")},
-  "category": categories[0]->title
+  "category": categories[0]->title,
+  "wordCount": count(string::split(coalesce(pt::text(body), ""), " "))
 `;
 
 const postFilter = `_type == "post" && defined(slug.current) && defined(coverImage.asset)`;
@@ -40,6 +41,7 @@ export const POST_QUERY = `*[${postFilter} && slug.current == $slug][0] {
     "image": ${image("image")}
   },
   "categories": categories[]->{ title, "slug": slug.current },
+  "categoryIds": categories[]._ref,
   reviewedBy,
   "seo": {
     "metaTitle": seo.metaTitle,
@@ -47,3 +49,7 @@ export const POST_QUERY = `*[${postFilter} && slug.current == $slug][0] {
     "ogImage": seo.ogImage.asset->url
   }
 }`;
+
+/** Up to three other posts sharing a category with the current one. */
+export const RELATED_POSTS_QUERY = `*[${postFilter} && _id != $id && count(categories[]._ref[@ in $categoryIds]) > 0]
+  | order(publishedAt desc) [0...3] {${summary}}`;

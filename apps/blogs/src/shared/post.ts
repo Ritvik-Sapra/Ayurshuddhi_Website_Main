@@ -20,6 +20,8 @@ export type PostSummary = {
   publishedAt: string;
   coverImage: SanityImageData;
   category?: string;
+  /** Words in the Portable Text body, for the reading time. */
+  wordCount: number;
 };
 
 export type PostAuthor = {
@@ -58,6 +60,7 @@ export type Post = PostSummary & {
   body: PostBody;
   author: PostAuthor;
   categories: PostCategory[];
+  categoryIds: string[];
   reviewedBy?: string;
   seo: { metaTitle?: string; metaDescription?: string; ogImage?: string };
 };

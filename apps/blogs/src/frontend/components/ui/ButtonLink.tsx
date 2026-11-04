@@ -19,7 +19,7 @@ export function ButtonLink({ href, variant = "solid", children, className = "" }
   return (
     <a
       href={href}
-      className={`inline-flex min-h-11 items-center justify-center rounded-full px-6 text-body font-semibold transition-colors duration-(--duration-base) ${styles[variant]} ${className}`}
+      className={`inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-full px-6 text-body font-semibold motion-safe:transition-colors motion-safe:duration-(--duration-base) ${styles[variant]} ${className}`}
     >
       {children}
     </a>

@@ -1,21 +1,20 @@
 import { blogCopy } from "@/frontend/content/blog";
 import { SanityImage } from "@/frontend/components/ui/SanityImage";
 import { formatDate } from "@/frontend/lib/format";
+import { readingMinutes } from "@/frontend/lib/readingTime";
 import type { Post } from "@/shared/post";
 
 export function PostHeader({ post }: { post: Post }) {
   const { post: copy } = blogCopy;
   const showUpdated = post.updatedAt.slice(0, 10) !== post.publishedAt.slice(0, 10);
+  const label = [...post.categories.map((category) => category.title), blogCopy.readTime(readingMinutes(post.wordCount))].join(" · ");
   return (
     <header>
-      {post.categories.length > 0 && (
-        <p className="text-eyebrow font-semibold uppercase tracking-(--tracking-label)">
-          {post.categories.map((category) => category.title).join(" · ")}
-        </p>
-      )}
+      <p className="text-small font-semibold uppercase tracking-(--tracking-label) text-green">{label}</p>
       <h1 className="mt-3 text-h4 text-green-dark md:text-h2">{post.title}</h1>
       <p className="mt-4 text-body-l text-ink">{post.excerpt}</p>
-      <dl className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-small text-green">
+      {/* 14px text; stacks one item per line on phones, runs on one row from 480px. */}
+      <dl className="mt-6 flex flex-col gap-1 text-small text-green sm:flex-row sm:flex-wrap sm:gap-x-6 sm:gap-y-2">
         <div className="flex gap-1">
           <dt>{copy.by}</dt>
           <dd className="font-semibold">{post.author.name}</dd>

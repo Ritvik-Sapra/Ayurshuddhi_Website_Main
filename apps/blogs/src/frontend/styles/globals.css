@@ -58,6 +58,7 @@
   --duration-slow: 400ms;
 
   --breakpoint-sm: 480px;
+  --breakpoint-nav: 640px;
   --breakpoint-md: 768px;
   --breakpoint-lg: 1024px;
   --breakpoint-xl: 1280px;
@@ -114,10 +115,14 @@ body {
   color: var(--color-ink);
 }
 
-:where(a, button, summary, input, select, textarea, [tabindex]):focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 3px;
-  border-radius: var(--radius-sm);
+/*
+ * Focus ring readable on light and dark backgrounds (3:1 or more on both): a dark green outline
+ * (9:1 on white) with a white ring inside it (16:1 on the dark footer).
+ */
+:focus-visible {
+  outline: 2px solid var(--color-green-dark);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--color-white);
 }
 
 .skip-link {
@@ -128,9 +133,12 @@ body {
   padding: 12px 20px;
   background: var(--color-cream);
   color: var(--color-green-dark);
-  border-radius: var(--radius-sm);
   transform: translateY(-200%);
-  transition: transform var(--duration-fast) var(--ease-out-expo);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .skip-link {
+    transition: transform var(--duration-fast) var(--ease-out-expo);
+  }
 }
 .skip-link:focus-visible {
   transform: translateY(0);

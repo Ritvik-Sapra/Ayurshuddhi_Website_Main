@@ -8,26 +8,29 @@ import { ButtonLink } from "@/frontend/components/ui/ButtonLink";
 export function SiteHeader() {
   return (
     <header className="border-b border-green/15 bg-white">
-      <div className="mx-auto flex w-full py-3 max-w-6xl items-center justify-between gap-4 px-(--gutter)">
-        <Link href="/" aria-label={navCopy.homeLabel} className="shrink-0">
+      <div className="mx-auto flex w-full max-w-6xl py-3 items-center justify-between gap-4 px-(--gutter)">
+        <Link href="/" className="shrink-0">
           <Image
             src="/brand/ayurshuddhi-logo-horizontal-green.svg"
-            alt={site.mainSiteName}
-            width={252}
-            height={84}
+            alt={navCopy.logoAlt}
+            width={192}
+            height={64}
             unoptimized
             priority
-            className="h-21 w-auto md:h-30"
+            className="h-16 w-auto md:h-24"
           />
         </Link>
-        <nav aria-label="Main site" className="flex items-center gap-4">
+        <nav aria-label="Main site" className="flex items-center gap-3 md:gap-4">
           <a
             href={site.mainUrl}
-            className="hidden min-h-11 items-center text-body font-semibold text-green hover:text-green-dark sm:inline-flex"
+            className="hidden min-h-11 items-center whitespace-nowrap text-body font-semibold text-green hover:text-green-dark nav:inline-flex"
           >
             {navCopy.mainSite}
           </a>
-          <ButtonLink href={mainSitePath("/book")}>{navCopy.book}</ButtonLink>
+          <ButtonLink href={mainSitePath("/book")}>
+            <span className="nav:hidden">{navCopy.bookShort}</span>
+            <span className="hidden nav:inline">{navCopy.book}</span>
+          </ButtonLink>
         </nav>
       </div>
     </header>

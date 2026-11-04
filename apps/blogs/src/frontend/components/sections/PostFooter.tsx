@@ -15,7 +15,7 @@ export function PostFooter({ author }: { author: PostAuthor }) {
         {author.image && (
           <SanityImage
             image={author.image}
-            alt={author.name}
+            alt=""
             sizes="80px"
             className="size-20 shrink-0 rounded-full object-cover"
           />
