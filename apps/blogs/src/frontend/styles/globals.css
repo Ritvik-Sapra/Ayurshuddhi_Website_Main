@@ -1,0 +1,147 @@
+@import "tailwindcss";
+
+/*
+ * Design tokens copied from the main site (apps/web) so the blog matches it. Only what the blog
+ * uses is kept: colours, radii, fonts, the type scale, motion timings and breakpoints.
+ */
+@theme {
+  --color-green: #456a4b;
+  --color-green-dark: #2f4a34;
+  --color-cream: #fffbe7;
+  --color-accent: #eab279;
+  --color-accent-soft: #f8dec2;
+  --color-ink: #1b1f1b;
+  --color-white: #ffffff;
+  --color-footer: #1f211c;
+  --color-footer-heading: #8f968f;
+  --color-footer-meta: #a9aea8;
+
+  --radius-sm: 4px;
+  --radius-md: 10px;
+  --radius-card: 8px;
+  --radius-full: 100px;
+
+  --font-sans: var(--font-open-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-newsreader), ui-serif, Georgia, serif;
+
+  --text-h1: clamp(3rem, 2.443rem + 2.2857vw, 4.5rem);
+  --text-h1--line-height: 1.17;
+  --text-h1--letter-spacing: -0.02em;
+  --text-h2: 3rem;
+  --text-h2--line-height: 1.17;
+  --text-h2--letter-spacing: -0.02em;
+  --text-h3: 2.75rem;
+  --text-h3--line-height: 1.17;
+  --text-h4: 2.25rem;
+  --text-h4--line-height: 1.11;
+  --text-h5: 1.875rem;
+  --text-h5--line-height: 1.2;
+  --text-h6: 1.5rem;
+  --text-h6--line-height: 1.29;
+  --text-card: 1.25rem;
+  --text-card--line-height: 1.4;
+  --text-body-l: 1.125rem;
+  --text-body-l--line-height: 1.6;
+  --text-body: 1rem;
+  --text-body--line-height: 1.5;
+  --text-small: 0.875rem;
+  --text-small--line-height: 1.43;
+  --text-eyebrow: 0.75rem;
+  --text-eyebrow--line-height: 1.33;
+  --text-eyebrow--letter-spacing: 0.04em;
+  --tracking-label: 0.16em;
+
+  --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
+  --shadow-lift: 0 12px 40px -12px rgb(0 0 0 / 0.35);
+  --duration-fast: 150ms;
+  --duration-base: 250ms;
+  --duration-slow: 400ms;
+
+  --breakpoint-sm: 480px;
+  --breakpoint-md: 768px;
+  --breakpoint-lg: 1024px;
+  --breakpoint-xl: 1280px;
+  --breakpoint-2xl: 1536px;
+}
+
+:root {
+  --gutter: 20px;
+  color-scheme: light;
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --gutter: 40px;
+  }
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+body {
+  background: var(--color-white);
+  color: var(--color-green);
+  font-family: var(--font-sans);
+  font-size: var(--text-body);
+  line-height: var(--text-body--line-height);
+  font-variation-settings: "wdth" 100;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  overflow-x: clip;
+}
+
+@layer base {
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-heading);
+    font-weight: 500;
+    font-optical-sizing: auto;
+    font-variation-settings: normal;
+  }
+}
+
+::selection {
+  background: var(--color-accent);
+  color: var(--color-ink);
+}
+
+:where(a, button, summary, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+  border-radius: var(--radius-sm);
+}
+
+.skip-link {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  z-index: 100;
+  padding: 12px 20px;
+  background: var(--color-cream);
+  color: var(--color-green-dark);
+  border-radius: var(--radius-sm);
+  transform: translateY(-200%);
+  transition: transform var(--duration-fast) var(--ease-out-expo);
+}
+.skip-link:focus-visible {
+  transform: translateY(0);
+}
+
+/* Post cards: a gentle lift on hover, transform only, and none under reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .post-card {
+    transition: transform var(--duration-base) var(--ease-out-expo);
+  }
+  .post-card:hover {
+    transform: translateY(-4px);
+  }
+}
