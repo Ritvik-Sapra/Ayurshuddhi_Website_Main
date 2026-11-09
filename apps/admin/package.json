@@ -13,15 +13,15 @@
   "dependencies": {
     "@ayurshuddhi/db": "*",
     "@ayurshuddhi/shared": "*",
-    "@supabase/ssr": "^0.12.7",
-    "@supabase/supabase-js": "^2.117.3",
-    "drizzle-orm": "^0.45.4",
+    "@supabase/ssr": "0.12.7",
+    "@supabase/supabase-js": "2.119.0",
+    "drizzle-orm": "0.45.4",
     "geist": "^1.5.1",
     "next": "16.4.2",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "server-only": "^0.0.1",
-    "zod": "^4.6.7"
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
