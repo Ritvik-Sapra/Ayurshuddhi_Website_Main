@@ -41,3 +41,26 @@ test("a logged-out staff session cannot authenticate further requests", async ({
     200,
   );
 });
+
+for (const failure of ["server", "network"] as const) {
+  test(`failed ${failure} staff logout clears this device and warns about other sessions`, async ({
+    page, context, browser, baseURL,
+  }) => {
+    const user = newTestUser({ aal: "aal2" });
+    user.email = `logout-${failure}-fail-${user.email}`;
+    await seedMember(user);
+    await setRole(user.id, "admin");
+    const other = await browser.newContext();
+    await signIn(other, baseURL!, user);
+    expect((await (await other.request.get(`${baseURL}/api/me`)).json()).email).toBe(user.email);
+    await signIn(context, ADMIN_URL, user);
+    await page.goto(`${ADMIN_URL}/bookings`);
+    await page.getByRole("button", { name: /^Account menu:/ }).click();
+    await page.getByRole("button", { name: "Sign out", exact: true }).click();
+    await expect(page).toHaveURL(`${ADMIN_URL}/login?signout=local`);
+    await expect(page.getByRole("status")).toContainText("Your other sessions may still be active");
+    expect((await context.cookies()).some((cookie) => cookie.name.includes("-auth-token"))).toBe(false);
+    expect((await (await other.request.get(`${baseURL}/api/me`)).json()).email).toBe(user.email);
+    await other.close();
+  });
+}

@@ -1,6 +1,7 @@
 export const login = {
   title: "Sign in",
   intro: "For clinic staff only.",
+  localSignOut: "You have signed out on this device. Your other sessions may still be active.",
   google: "Continue with Google",
   or: "or sign in with email",
   emailLabel: "Email",

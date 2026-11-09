@@ -539,6 +539,12 @@ const server = createServer(async (request, response) => {
 
   if (path === "/auth/v1/logout") {
     if (!authenticated) return send(401, { msg: "invalid JWT" });
+    if (authenticated.email?.startsWith("logout-server-fail-"))
+      return send(503, { msg: "logout unavailable" });
+    if (authenticated.email?.startsWith("logout-network-fail-")) {
+      request.socket.destroy();
+      return;
+    }
     const scope = url.searchParams.get("scope") ?? "global";
     if (scope === "global")
       await sql`delete from auth.sessions where user_id = ${authenticated.id}`;

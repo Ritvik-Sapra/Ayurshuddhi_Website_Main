@@ -2,6 +2,7 @@ export const signInPage = {
   eyebrow: "User Portal",
   title: "Welcome back",
   intro: "Log in to see your upcoming consultations and manage your bookings.",
+  localSignOut: "You have signed out on this device. Your other sessions may still be active.",
   form: {
     emailLabel: "Email",
     emailPlaceholder: "you@example.com",
