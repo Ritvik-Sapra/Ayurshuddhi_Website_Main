@@ -49,5 +49,8 @@
     "postgres": "^3.4.9",
     "schema-dts": "^2.1.0",
     "tailwindcss": "^4"
+  },
+  "engines": {
+    "node": "26.13.0"
   }
 }

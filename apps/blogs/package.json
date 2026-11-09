@@ -28,5 +28,8 @@
     "eslint-config-next": "16.4.2",
     "schema-dts": "^2.1.0",
     "tailwindcss": "^4"
+  },
+  "engines": {
+    "node": "26.13.0"
   }
 }

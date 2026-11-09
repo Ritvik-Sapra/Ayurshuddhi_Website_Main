@@ -31,5 +31,8 @@
     "eslint": "^9",
     "eslint-config-next": "16.4.2",
     "tailwindcss": "^4"
+  },
+  "engines": {
+    "node": "26.13.0"
   }
 }
