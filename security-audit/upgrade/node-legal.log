@@ -1,0 +1,9 @@
+
+> ayurshuddhi-wellness@0.1.0 check:legal
+> npm run check:legal -w @ayurshuddhi/web
+
+
+> @ayurshuddhi/web@0.1.0 check:legal
+> node scripts/check-legal.mjs
+
+Legal copy complete: no placeholder markers, required passages present.

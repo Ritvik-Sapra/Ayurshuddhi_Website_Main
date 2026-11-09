@@ -1,0 +1,30 @@
+
+> ayurshuddhi-wellness@0.1.0 lint
+> turbo run lint
+
+
+   • turbo 2.11.10
+   • Packages in scope: @ayurshuddhi/admin, @ayurshuddhi/blogs, @ayurshuddhi/db, @ayurshuddhi/shared, @ayurshuddhi/studio, @ayurshuddhi/web
+   • Running lint in 6 packages
+   • Remote caching disabled
+
+@ayurshuddhi/blogs:lint: cache miss, executing 7e21308c02f52a47
+@ayurshuddhi/admin:lint: cache hit, replaying logs 3e692d20c42eb6c7
+@ayurshuddhi/web:lint: cache hit, replaying logs 44eab297418cfedc
+@ayurshuddhi/admin:lint: 
+@ayurshuddhi/admin:lint: > @ayurshuddhi/admin@0.1.0 lint
+@ayurshuddhi/admin:lint: > eslint
+@ayurshuddhi/admin:lint: 
+@ayurshuddhi/web:lint: 
+@ayurshuddhi/web:lint: > @ayurshuddhi/web@0.1.0 lint
+@ayurshuddhi/web:lint: > eslint
+@ayurshuddhi/web:lint: 
+@ayurshuddhi/blogs:lint: 
+@ayurshuddhi/blogs:lint: > @ayurshuddhi/blogs@0.1.0 lint
+@ayurshuddhi/blogs:lint: > eslint
+@ayurshuddhi/blogs:lint: 
+
+ Tasks:    3 successful, 3 total
+Cached:    2 cached, 3 total
+  Time:    1.543s 
+

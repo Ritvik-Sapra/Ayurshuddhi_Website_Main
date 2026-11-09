@@ -100,6 +100,7 @@ test.describe("the database client", () => {
       expect(sql.options.user).toBe("postgres.ref");
       expect(sql.options.pass).toBe("p@ss:w/rd%");
       expect(sql.options.prepare).toBe(false);
+      expect(sql.options.max_pipeline).toBe(1);
       expect(sql.options.max).toBe(4);
     } finally {
       void sql.end({ timeout: 0 });
@@ -121,7 +122,7 @@ test.describe("the database client", () => {
       max_lifetime: 300,
     });
     const web = clientOptions();
-    expect(web).toMatchObject({ prepare: false, max: 1 });
+    expect(web).toMatchObject({ prepare: false, max: 1, max_pipeline: 1 });
     expect(web).not.toHaveProperty("connect_timeout");
     expect(web).not.toHaveProperty("idle_timeout");
     expect(web).not.toHaveProperty("max_lifetime");

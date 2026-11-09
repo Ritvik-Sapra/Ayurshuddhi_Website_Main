@@ -15,23 +15,26 @@
     "sanity"
   ],
   "dependencies": {
-    "@sanity/vision": "^6.22.0",
+    "@sanity/vision": "6.22.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "sanity": "^6.22.0",
-    "styled-components": "^6.1.18"
+    "sanity": "6.22.0",
+    "styled-components": "6.6.0"
   },
   "devDependencies": {
-    "@sanity/eslint-config-studio": "^7",
-    "@types/react": "^19.2.14",
-    "eslint": "^10.8.1",
-    "prettier": "^3.5",
-    "typescript": "~6.0"
+    "@sanity/eslint-config-studio": "7.0.0",
+    "@types/react": "19.3.0",
+    "eslint": "10.14.0",
+    "prettier": "3.9.10",
+    "typescript": "6.0.3"
   },
   "prettier": {
     "bracketSpacing": false,
     "printWidth": 100,
     "semi": false,
     "singleQuote": true
+  },
+  "engines": {
+    "node": "26.13.0"
   }
 }

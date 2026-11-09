@@ -1,0 +1,61 @@
+
+> ayurshuddhi-wellness@0.1.0 typecheck
+> turbo run typecheck
+
+
+   • turbo 2.11.10
+   • Packages in scope: @ayurshuddhi/admin, @ayurshuddhi/blogs, @ayurshuddhi/db, @ayurshuddhi/shared, @ayurshuddhi/studio, @ayurshuddhi/web
+   • Running typecheck in 6 packages
+   • Remote caching disabled
+
+@ayurshuddhi/web:typegen: cache miss, executing ca1633a86676332e
+@ayurshuddhi/blogs:typegen: cache miss, executing 77efcf06f9876e8b
+@ayurshuddhi/admin:typegen: cache miss, executing 9274b517bccce6b5
+@ayurshuddhi/db:typecheck: cache miss, executing 38e05ce4d11b5406
+@ayurshuddhi/shared:typecheck: cache hit, replaying logs 4ee68f6fdc9e7136
+@ayurshuddhi/shared:typecheck: 
+@ayurshuddhi/shared:typecheck: > @ayurshuddhi/shared@0.0.0 typecheck
+@ayurshuddhi/shared:typecheck: > tsc --noEmit
+@ayurshuddhi/shared:typecheck: 
+@ayurshuddhi/blogs:typegen: 
+@ayurshuddhi/blogs:typegen: > @ayurshuddhi/blogs@0.1.0 typegen
+@ayurshuddhi/blogs:typegen: > next typegen
+@ayurshuddhi/blogs:typegen: 
+@ayurshuddhi/admin:typegen: 
+@ayurshuddhi/admin:typegen: > @ayurshuddhi/admin@0.1.0 typegen
+@ayurshuddhi/admin:typegen: > next typegen
+@ayurshuddhi/admin:typegen: 
+@ayurshuddhi/web:typegen: 
+@ayurshuddhi/web:typegen: > @ayurshuddhi/web@0.1.0 typegen
+@ayurshuddhi/web:typegen: > next typegen
+@ayurshuddhi/web:typegen: 
+@ayurshuddhi/db:typecheck: 
+@ayurshuddhi/db:typecheck: > @ayurshuddhi/db@0.0.0 typecheck
+@ayurshuddhi/db:typecheck: > tsc --noEmit
+@ayurshuddhi/db:typecheck: 
+@ayurshuddhi/admin:typegen: Generating route types...
+@ayurshuddhi/blogs:typegen: Generating route types...
+@ayurshuddhi/blogs:typegen: ✓ Types generated successfully
+@ayurshuddhi/web:typegen: Generating route types...
+@ayurshuddhi/admin:typegen: ✓ Types generated successfully
+@ayurshuddhi/blogs:typecheck: cache miss, executing 9f61533dc2d3ccbe
+@ayurshuddhi/admin:typecheck: cache miss, executing 94e3ad18e8d5c60c
+@ayurshuddhi/web:typegen: ✓ Types generated successfully
+@ayurshuddhi/web:typecheck: cache miss, executing c7e778d2e0530eea
+@ayurshuddhi/blogs:typecheck: 
+@ayurshuddhi/blogs:typecheck: > @ayurshuddhi/blogs@0.1.0 typecheck
+@ayurshuddhi/blogs:typecheck: > tsc --noEmit
+@ayurshuddhi/blogs:typecheck: 
+@ayurshuddhi/admin:typecheck: 
+@ayurshuddhi/admin:typecheck: > @ayurshuddhi/admin@0.1.0 typecheck
+@ayurshuddhi/admin:typecheck: > tsc --noEmit
+@ayurshuddhi/admin:typecheck: 
+@ayurshuddhi/web:typecheck: 
+@ayurshuddhi/web:typecheck: > @ayurshuddhi/web@0.1.0 typecheck
+@ayurshuddhi/web:typecheck: > tsc --noEmit
+@ayurshuddhi/web:typecheck: 
+
+ Tasks:    8 successful, 8 total
+Cached:    1 cached, 8 total
+  Time:    2.359s 
+

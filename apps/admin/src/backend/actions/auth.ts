@@ -88,7 +88,17 @@ export async function signInWithGoogleAction(): Promise<void> {
 /** Revokes all sessions in Supabase and clears this browser’s cookies. */
 export async function signOutAction(): Promise<void> {
   const supabase = await createSupabaseServerClient();
-  const { error } = await supabase.auth.signOut({ scope: "global" });
-  if (error) throw new Error("Sign-out failed. Please try again.");
+  let globalFailed = false;
+  try {
+    const { error } = await supabase.auth.signOut({ scope: "global" });
+    globalFailed = Boolean(error);
+  } catch {
+    globalFailed = true;
+  }
+  if (globalFailed) {
+    // Local sign-out clears the session before reporting any revocation error.
+    await supabase.auth.signOut({ scope: "local" });
+    redirect("/login?signout=local");
+  }
   redirect("/login");
 }

@@ -61,6 +61,7 @@ export default async function LoginPage({
   return (
     <CenteredCard title={login.title}>
       <p className="text-ink-muted">{login.intro}</p>
+      {params.signout === "local" ? <p role="status">{login.localSignOut}</p> : null}
       <LoginForm
         passwordAction={signInWithPasswordAction}
         googleAction={signInWithGoogleAction}

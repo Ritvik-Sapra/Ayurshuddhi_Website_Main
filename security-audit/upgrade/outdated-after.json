@@ -1,0 +1,16 @@
+{
+  "embedded-postgres": {
+    "current": "17.10.0-beta.17",
+    "wanted": "17.10.0-beta.17",
+    "latest": "18.6.0-beta.19",
+    "dependent": "web",
+    "location": "/Users/Naman/Desktop/Ayurshuddhi_Website_Main/node_modules/embedded-postgres"
+  },
+  "typescript": {
+    "current": "6.0.3",
+    "wanted": "6.0.3",
+    "latest": "7.0.2",
+    "dependent": "studio",
+    "location": "/Users/Naman/Desktop/Ayurshuddhi_Website_Main/node_modules/typescript"
+  }
+}

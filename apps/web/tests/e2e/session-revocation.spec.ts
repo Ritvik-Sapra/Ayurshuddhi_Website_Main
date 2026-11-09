@@ -36,3 +36,24 @@ test("a logged-out session cannot authenticate further requests", async ({
   await signIn(context, baseURL!, user);
   expect((await (await context.request.get("/api/me")).json()).email).toBe(user.email);
 });
+
+for (const failure of ["server", "network"] as const) {
+  test(`failed ${failure} logout clears this device and warns about other sessions`, async ({
+    page, context, browser, baseURL,
+  }) => {
+    const user = newTestUser();
+    user.email = `logout-${failure}-fail-${user.email}`;
+    await seedMember(user);
+    const other = await browser.newContext();
+    await signIn(other, baseURL!, user);
+    expect((await (await other.request.get(`${baseURL}/api/me`)).json()).email).toBe(user.email);
+    await signIn(context, baseURL!, user);
+    await page.goto("/profile");
+    await page.getByRole("button", { name: "Log out", exact: true }).first().click();
+    await expect(page).toHaveURL(/\/login\?signout=local$/);
+    await expect(page.getByRole("status")).toContainText("Your other sessions may still be active");
+    expect((await context.cookies()).some((cookie) => cookie.name.includes("-auth-token"))).toBe(false);
+    expect((await (await other.request.get(`${baseURL}/api/me`)).json()).email).toBe(user.email);
+    await other.close();
+  });
+}

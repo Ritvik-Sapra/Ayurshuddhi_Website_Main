@@ -1,0 +1,12 @@
+{
+  "ok": true,
+  "cookies": [
+    {
+      "name": "sb-localhost-auth-token",
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "Lax",
+      "domain": "localhost"
+    }
+  ]
+}

@@ -1,0 +1,61 @@
+
+> ayurshuddhi-wellness@0.1.0 typecheck
+> turbo run typecheck
+
+
+   • turbo 2.11.10
+   • Packages in scope: @ayurshuddhi/admin, @ayurshuddhi/blogs, @ayurshuddhi/db, @ayurshuddhi/shared, @ayurshuddhi/studio, @ayurshuddhi/web
+   • Running typecheck in 6 packages
+   • Remote caching disabled
+
+@ayurshuddhi/admin:typegen: cache miss, executing 19e1eab4937a8d65
+@ayurshuddhi/web:typegen: cache miss, executing 075b8fdf1ca322f6
+@ayurshuddhi/shared:typecheck: cache miss, executing 2ef03c203990ba80
+@ayurshuddhi/db:typecheck: cache miss, executing 452a1260e189bac2
+@ayurshuddhi/blogs:typegen: cache hit, replaying logs 9be808a81dcf3c9a
+@ayurshuddhi/blogs:typegen: 
+@ayurshuddhi/blogs:typegen: > @ayurshuddhi/blogs@0.1.0 typegen
+@ayurshuddhi/blogs:typegen: > next typegen
+@ayurshuddhi/blogs:typegen: 
+@ayurshuddhi/blogs:typegen: Generating route types...
+@ayurshuddhi/blogs:typegen: ✓ Types generated successfully
+@ayurshuddhi/blogs:typecheck: cache hit, replaying logs f663434a78ebeea9
+@ayurshuddhi/blogs:typecheck: 
+@ayurshuddhi/blogs:typecheck: > @ayurshuddhi/blogs@0.1.0 typecheck
+@ayurshuddhi/blogs:typecheck: > tsc --noEmit
+@ayurshuddhi/blogs:typecheck: 
+@ayurshuddhi/admin:typegen: 
+@ayurshuddhi/admin:typegen: > @ayurshuddhi/admin@0.1.0 typegen
+@ayurshuddhi/admin:typegen: > next typegen
+@ayurshuddhi/admin:typegen: 
+@ayurshuddhi/shared:typecheck: 
+@ayurshuddhi/shared:typecheck: > @ayurshuddhi/shared@0.0.0 typecheck
+@ayurshuddhi/shared:typecheck: > tsc --noEmit
+@ayurshuddhi/shared:typecheck: 
+@ayurshuddhi/web:typegen: 
+@ayurshuddhi/web:typegen: > @ayurshuddhi/web@0.1.0 typegen
+@ayurshuddhi/web:typegen: > next typegen
+@ayurshuddhi/web:typegen: 
+@ayurshuddhi/db:typecheck: 
+@ayurshuddhi/db:typecheck: > @ayurshuddhi/db@0.0.0 typecheck
+@ayurshuddhi/db:typecheck: > tsc --noEmit
+@ayurshuddhi/db:typecheck: 
+@ayurshuddhi/admin:typegen: Generating route types...
+@ayurshuddhi/admin:typegen: ✓ Types generated successfully
+@ayurshuddhi/admin:typecheck: cache miss, executing 6b4a3cce6fa3d412
+@ayurshuddhi/web:typegen: Generating route types...
+@ayurshuddhi/web:typegen: ✓ Types generated successfully
+@ayurshuddhi/web:typecheck: cache miss, executing df897480d5c02dfc
+@ayurshuddhi/admin:typecheck: 
+@ayurshuddhi/admin:typecheck: > @ayurshuddhi/admin@0.1.0 typecheck
+@ayurshuddhi/admin:typecheck: > tsc --noEmit
+@ayurshuddhi/admin:typecheck: 
+@ayurshuddhi/web:typecheck: 
+@ayurshuddhi/web:typecheck: > @ayurshuddhi/web@0.1.0 typecheck
+@ayurshuddhi/web:typecheck: > tsc --noEmit
+@ayurshuddhi/web:typecheck: 
+
+ Tasks:    8 successful, 8 total
+Cached:    2 cached, 8 total
+  Time:    2.873s 
+

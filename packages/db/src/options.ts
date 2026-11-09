@@ -23,6 +23,8 @@ export function clientOptions({
 }: DbOptions = {}) {
   return {
     prepare: false,
+    // Older transaction poolers cannot safely pipeline parameterized queries.
+    max_pipeline: 1,
     max,
     // Reconnect quickly after a failed connect. The default backoff grows to 20s, and with a single
     // connection every later request on this instance would wait behind it.

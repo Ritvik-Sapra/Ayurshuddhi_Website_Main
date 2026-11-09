@@ -1,0 +1,66 @@
+
+> @ayurshuddhi/web@0.1.0 build
+> next build
+
+▲ Next.js 16.4.5 (Turbopack)
+- Environments: .env.local
+✓ Running next.config.ts took 15ms
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 640ms
+  Running TypeScript ...
+  Finished TypeScript in 2.9s ...
+  Collecting page data using 9 workers ...
+  Generating static pages using 9 workers (0/41) ...
+  Generating static pages using 9 workers (10/41) 
+  Generating static pages using 9 workers (20/41) 
+  Generating static pages using 9 workers (30/41) 
+✓ Generating static pages using 9 workers (41/41) in 228ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+├   /[service]
+│ ├ ● /ayurveda
+│ ├ ● /naturopathy
+│ ├ ● /panchakarma
+│ └ ● [+6 more paths]
+├ ○ /about
+├ ƒ /api/availability
+├ ƒ /api/availability/days
+├ ƒ /api/book
+├ ƒ /api/contact
+├ ƒ /api/me
+├ ƒ /api/practitioners
+├ ƒ /api/services
+├ ○ /apple-icon
+├ ƒ /auth/callback
+├ ƒ /auth/confirm
+├ ○ /blogs
+├   /blogs/[slug]
+│ └ ● /blogs/dinacharya-daily-routine
+├ ƒ /book
+├ ○ /contact
+├ ƒ /forgot-password
+├ ○ /icon.svg
+├ ƒ /login
+├ ○ /maintenance
+├ ○ /manifest.webmanifest
+├ ○ /opengraph-image
+├ ○ /privacy-policy
+├ ƒ /profile
+├ ƒ /reset-password
+├ ○ /robots.txt
+├ ○ /services
+├ ƒ /signup
+├ ○ /sitemap.xml
+└ ○ /terms
+
+
+ƒ Proxy (Middleware)
+
+○  (Static)   prerendered as static content
+●  (SSG)      prerendered as static HTML (uses generateStaticParams)
+ƒ  (Dynamic)  server-rendered on demand
+

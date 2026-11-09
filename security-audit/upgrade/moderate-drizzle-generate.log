@@ -1,0 +1,26 @@
+Reading config file '/tmp/ayur-upgrade-drizzle.CBv0Ai/drizzle.config.cjs'
+22 tables
+audit_logs 7 columns 2 indexes 0 fks
+availability_exceptions 5 columns 1 indexes 1 fks
+availability_rules 5 columns 1 indexes 1 fks
+booking_requests 15 columns 3 indexes 1 fks
+bookings 25 columns 6 indexes 5 fks
+consent_logs 7 columns 1 indexes 1 fks
+consultation_records 8 columns 1 indexes 2 fks
+contact_messages 8 columns 1 indexes 0 fks
+documents 10 columns 2 indexes 3 fks
+newsletter_subscribers 4 columns 0 indexes 0 fks
+notification_log 9 columns 1 indexes 2 fks
+payment_events 3 columns 0 indexes 0 fks
+payments 12 columns 1 indexes 1 fks
+posts 11 columns 1 indexes 1 fks
+practitioner_services 2 columns 1 indexes 2 fks
+practitioners 8 columns 0 indexes 1 fks
+profiles 12 columns 0 indexes 0 fks
+rate_limits 3 columns 1 indexes 0 fks
+password_recovery_grants 3 columns 0 indexes 0 fks
+services 13 columns 0 indexes 0 fks
+survey_responses 6 columns 2 indexes 3 fks
+surveys 7 columns 0 indexes 0 fks
+
+[✓] Your SQL migration file ➜ /tmp/ayur-upgrade-drizzle.CBv0Ai/out/0000_clever_power_man.sql 🚀
