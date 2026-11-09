@@ -69,9 +69,10 @@ export async function signInWithGoogleAction(): Promise<void> {
   redirect(data.url);
 }
 
-/** Ends the session (clears the Supabase cookies) and returns to the log-in page. */
+/** Revokes all sessions in Supabase and clears this browser’s cookies. */
 export async function signOutAction(): Promise<void> {
   const supabase = await createSupabaseServerClient();
-  await supabase.auth.signOut();
+  const { error } = await supabase.auth.signOut({ scope: "global" });
+  if (error) throw new Error("Sign-out failed. Please try again.");
   redirect("/login");
 }

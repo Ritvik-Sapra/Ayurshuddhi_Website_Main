@@ -3,6 +3,7 @@ import { cache } from "react";
 import type { User } from "@supabase/supabase-js";
 import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@/backend/db/client";
+import { hasAuthSession } from "@ayurshuddhi/db/authSession";
 import { profiles } from "@ayurshuddhi/db/schema";
 import { hasActiveConsent } from "@/backend/services/consent";
 import { createSupabaseServerClient } from "@/backend/supabase/server";
@@ -82,7 +83,10 @@ export const getVerifiedMemberUser = cache(async () => {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  return user?.email_confirmed_at && !(await isDeletedProfile(user.id)) ? user : null;
+  if (!user?.email_confirmed_at) return null;
+  const { data, error } = await supabase.auth.getClaims();
+  if (error || !(await hasAuthSession(db, data?.claims, user.id))) return null;
+  return !(await isDeletedProfile(user.id)) ? user : null;
 });
 
 function metadataString(metadata: Record<string, unknown>, key: string): string | null {

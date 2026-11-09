@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 
 /** A stable uuid for an email address, so tests can find the account a mocked sign-up created. */
 export function idForEmail(email) {
@@ -18,12 +18,14 @@ export function fakeAccessToken({
   emailConfirmed = true,
   aal,
   expired = false,
+  sessionId = randomUUID(),
 }) {
   const b64 = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
   return [
     b64({ alg: "HS256", typ: "JWT" }),
     b64({
       sub: id,
+      session_id: sessionId,
       email,
       user_metadata: userMetadata ?? (fullName ? { full_name: fullName } : {}),
       provider,

@@ -43,6 +43,8 @@ const sql = postgres(`postgres://postgres:postgres@127.0.0.1:${PORT}/postgres`, 
   onnotice: () => {},
 });
 await sql.unsafe(`
+  create schema auth;
+  create table auth.sessions (id uuid primary key, user_id uuid not null);
   create schema faultschema;
   create table faultschema.profiles (
     id uuid primary key, email text, full_name text, role text, deleted_at timestamptz
