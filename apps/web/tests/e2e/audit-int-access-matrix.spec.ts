@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./support/browser";
 import { randomUUID } from "node:crypto";
 import {
   ADMIN,
@@ -56,7 +56,7 @@ const WEB_PAGES: [string, string | string[]][] = [
   ["/nope-not-a-route", "404"],
   // complete-profile mode: signed out -> login; unusable members stay; usable members -> next
   ["/signup?complete=1", [LOGIN_PROFILE, LOGIN_PROFILE, "200", "200", PROFILE, PROFILE]],
-  ["/reset-password", ["307 -> /forgot-password?error=expired", "200", "200", "200", "200", "200"]],
+  ["/reset-password", Array(6).fill("307 -> /forgot-password?error=expired")],
   [
     "/book",
     [
@@ -78,7 +78,7 @@ const WEB_PAGES: [string, string | string[]][] = [
   ["/api/availability", "400"],
   ["/api/availability/days", "400"],
   ["/auth/callback", "307 -> /login?error=auth"],
-  ["/auth/confirm", "307 -> /login?error=confirmation_failed"],
+  ["/auth/confirm", "303 -> /login?error=confirmation_failed"],
 ];
 
 // Needs the users and bookings that `npm run test:audit` seeds (tests/audit-support); skipped otherwise.

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { resetPasswordAction } from "@/backend/actions/password";
-import { createSupabaseServerClient } from "@/backend/supabase/server";
+import { hasRecoveryGrant } from "@/backend/services/recoveryGrant";
 import { ResetPasswordForm } from "@/frontend/components/forms/ResetPasswordForm";
 import { AccountShell } from "@/frontend/components/layout/AccountShell";
 import { GlassCard } from "@/frontend/components/ui/GlassCard";
@@ -20,14 +20,8 @@ export const metadata: Metadata = {
  * /forgot-password, which says so and offers a new link.
  */
 export default async function ResetPasswordPage() {
-  const [page, supabase] = await Promise.all([
-    getResetPasswordPage(),
-    createSupabaseServerClient(),
-  ]);
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/forgot-password?error=expired");
+  if (!(await hasRecoveryGrant().catch(() => false))) redirect("/forgot-password?error=expired");
+  const page = await getResetPasswordPage();
 
   return (
     <AccountShell className="items-center px-6 py-16 lg:py-40">

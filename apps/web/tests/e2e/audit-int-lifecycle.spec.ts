@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./support/browser";
 import { randomUUID } from "node:crypto";
 import { idForEmail } from "../e2e/support/ids.mjs";
 import {
@@ -104,8 +104,9 @@ test.describe("member lifecycle", () => {
     const r = await req(
       WEB,
       `/auth/confirm?${new URLSearchParams({ token_hash: `valid:${id}:${email}`, type: "signup", next: "/book" })}`,
+      { method: "POST", headers: { origin: WEB } },
     );
-    expect(r.status).toBe(307);
+    expect(r.status).toBe(303);
     jar.absorb(r);
     expect(r.location).toBe("/book");
     const [p] = await sql`select full_name, phone, role from profiles where id = ${id}`;
@@ -254,8 +255,9 @@ test.describe("member lifecycle", () => {
     const same = await req(WEB, "/api/book", {
       who: jar.auth,
       method: "POST",
-      json: bookBody({ starts_at: first.start }, first.date, { idempotencyKey: key }),
+      json: bookBody({ starts_at: first.start }, first.date, { idempotencyKey: key, notes: "lifecycle note" }),
     });
+    expect(same.status).toBe(200);
     expect(JSON.parse(same.body).booking.reference).toBe(reference);
     const other = await req(WEB, "/api/book", {
       who: jar.auth,
@@ -374,7 +376,7 @@ test.describe("member lifecycle", () => {
       body: "not json",
       headers: { "content-type": "text/plain" },
     });
-    expect([hp.status, noConsent.status, text.status]).toEqual([200, 400, 400]);
+    expect([hp.status, noConsent.status, text.status]).toEqual([200, 400, 415]);
     expect(await sql`select 1 from bookings where patient_id = ${m.id}`).toHaveLength(0);
   });
 });

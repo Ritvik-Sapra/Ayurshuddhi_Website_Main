@@ -225,10 +225,6 @@ export async function bookingById(id: string) {
  * fails fast. For tests of what the admin app does when a query fails.
  */
 export async function seedFaultAdmin(user: { id: string; email: string }) {
-  await sql`create schema if not exists faultschema`;
-  await sql`
-    create table if not exists faultschema.profiles (
-      id uuid primary key, email text, full_name text, role text, deleted_at timestamptz)`;
   await sql`
     insert into faultschema.profiles (id, email, full_name, role)
     values (${user.id}, ${user.email}, 'Fault Admin', 'admin')

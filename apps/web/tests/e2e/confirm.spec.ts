@@ -1,6 +1,8 @@
-import { expect, test, type Page } from "@playwright/test";
+import { confirmEmailLink } from "./support/confirm";
+import { expect, test, type Page } from "./support/browser";
 import { randomUUID } from "node:crypto";
 import { notificationRows, seedMember, seedNotification } from "./support/db";
+import { TEST_SITE_URL } from "./support/site";
 import { emailsTo } from "./support/emails";
 import { newTestUser } from "./support/session";
 
@@ -32,14 +34,14 @@ test.describe("/auth/confirm", () => {
 
   test("a valid link signs a usable member in and goes to the profile", async ({ page }) => {
     const { params } = await usableHash();
-    await page.goto(confirmUrl(params));
+    await confirmEmailLink(page, confirmUrl(params));
     await expect(page).toHaveURL(/\/profile$/);
     // The session cookie was set by the route: the member is signed in.
     expect((await page.request.get("/api/me")).status()).toBe(200);
   });
 
   test("a member with no consent yet is sent to the consent step first", async ({ page }) => {
-    await page.goto(confirmUrl({ token_hash: validHash(), type: "email" }));
+    await confirmEmailLink(page, confirmUrl({ token_hash: validHash(), type: "email" }));
     await expect(page).toHaveURL(/\/signup\?complete=1&next=%2Fprofile$/);
     expect((await page.request.get("/api/me")).status()).toBe(200);
   });
@@ -47,33 +49,33 @@ test.describe("/auth/confirm", () => {
   for (const type of ["email", "signup", "invite", "magiclink", "email_change"]) {
     test(`accepts type=${type}`, async ({ page }) => {
       const { params } = await usableHash(type);
-      await page.goto(confirmUrl(params));
+      await confirmEmailLink(page, confirmUrl(params));
       await expect(page).toHaveURL(/\/profile$/);
     });
   }
 
   test("a recovery link goes to the new-password page", async ({ page }) => {
-    await page.goto(confirmUrl({ token_hash: validHash(), type: "recovery" }));
+    await confirmEmailLink(page, confirmUrl({ token_hash: validHash(), type: "recovery" }));
     await expect(page).toHaveURL(/\/reset-password$/);
     await expect(page.getByRole("heading", { name: "Choose a new password" })).toBeVisible();
   });
 
   test("follows a safe `next` path", async ({ page }) => {
     const { params } = await usableHash();
-    await page.goto(confirmUrl({ ...params, next: "/terms" }));
+    await confirmEmailLink(page, confirmUrl({ ...params, next: "/terms" }));
     await expect(page).toHaveURL(/\/terms$/);
   });
 
   for (const next of ["//evil.com", "/\\evil.com", "https://evil.com", "javascript:alert(1)"]) {
     test(`ignores an unsafe next (${next})`, async ({ page }) => {
       const { params } = await usableHash();
-      await page.goto(confirmUrl({ ...params, next }));
+      await confirmEmailLink(page, confirmUrl({ ...params, next }));
       await expect(page).toHaveURL(/localhost:\d+\/profile$/);
     });
   }
 
   test("an expired or already-used token fails", async ({ page }) => {
-    await page.goto(confirmUrl({ token_hash: "used-token", type: "email" }));
+    await confirmEmailLink(page, confirmUrl({ token_hash: "used-token", type: "email" }));
     await expectFailure(page);
     expect(await (await page.request.get("/api/me")).json()).toEqual({ user: null });
   });
@@ -85,7 +87,7 @@ test.describe("/auth/confirm", () => {
     ["an empty token_hash", { token_hash: "", type: "email" }],
   ] as const) {
     test(`fails with ${label}`, async ({ page }) => {
-      await page.goto(confirmUrl({ ...params }));
+      await confirmEmailLink(page, confirmUrl({ ...params }));
       await expectFailure(page);
     });
   }
@@ -96,21 +98,22 @@ test.describe("/auth/confirm", () => {
     const response = await request.get(confirmUrl({ token_hash: "used-token", type: "email" }), {
       maxRedirects: 0,
     });
-    expect(response.status()).toBe(307);
-    expect(response.headers().location).toContain("/login?error=confirmation_failed");
+    expect(response.status()).toBe(200);
+    expect(response.headers()["set-cookie"]).toBeUndefined();
   });
 });
 
 test.describe("welcome email after a confirmed sign-up", () => {
   async function confirm(page: Page, type: string, email?: string) {
+    await page.context().clearCookies();
     const user = newTestUser(email ? { email } : {});
     await seedMember(user);
-    await page.goto(confirmUrl({ token_hash: `valid:${user.id}:${user.email}`, type }));
+    await confirmEmailLink(page, confirmUrl({ token_hash: `valid:${user.id}:${user.email}`, type }));
     return user;
   }
 
   for (const type of ["signup", "email"]) {
-    test(`type=${type} sends one welcome email and logs it`, async ({ page, baseURL }) => {
+    test(`type=${type} sends one welcome email and logs it`, async ({ page }) => {
       const user = await confirm(page, type);
       await expect(page).toHaveURL(/\/profile$/);
 
@@ -120,9 +123,9 @@ test.describe("welcome email after a confirmed sign-up", () => {
       expect(email.from).toBe("AyurShuddhi Wellness <no-reply@ayurshuddhiwellness.com>");
       expect(email.subject).toBe("Welcome to AyurShuddhi Wellness");
 
-      // The button points at the real booking page on the origin the link was opened on.
-      expect(email.html).toContain(`href="${baseURL}/book"`);
-      expect(email.text).toContain(`Request a consultation: ${baseURL}/book`);
+      // Email links use the configured canonical origin.
+      expect(email.html).toContain(`href="${TEST_SITE_URL}/book"`);
+      expect(email.text).toContain(`Request a consultation: ${TEST_SITE_URL}/book`);
 
       for (const body of [email.html, email.text]) {
         expect(body).toContain("Your account is ready");
@@ -180,7 +183,7 @@ test.describe("welcome email after a confirmed sign-up", () => {
     const user = newTestUser();
     await seedMember(user);
     await seedNotification(user.id, "sent");
-    await page.goto(confirmUrl({ token_hash: `valid:${user.id}:${user.email}`, type: "signup" }));
+    await confirmEmailLink(page, confirmUrl({ token_hash: `valid:${user.id}:${user.email}`, type: "signup" }));
     await expect(page).toHaveURL(/\/profile$/);
 
     // Control: a second member's email proves the first one's had its chance to go out.
@@ -195,7 +198,7 @@ test.describe("welcome email after a confirmed sign-up", () => {
     const user = newTestUser();
     await seedMember(user);
     await seedNotification(user.id, "failed");
-    await page.goto(confirmUrl({ token_hash: `valid:${user.id}:${user.email}`, type: "signup" }));
+    await confirmEmailLink(page, confirmUrl({ token_hash: `valid:${user.id}:${user.email}`, type: "signup" }));
 
     await expect.poll(async () => (await emailsTo(user.email)).length).toBe(1);
     await expect

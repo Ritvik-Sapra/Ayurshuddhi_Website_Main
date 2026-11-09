@@ -1,5 +1,6 @@
 import "server-only";
 import { z } from "zod";
+import { supabasePublicKey } from "@ayurshuddhi/shared/schemas/supabasePublicKey";
 import { parseMfaRequired } from "@/backend/auth/mfaFlag";
 
 /**
@@ -9,7 +10,7 @@ import { parseMfaRequired } from "@/backend/auth/mfaFlag";
 const envSchema = z.object({
   DATABASE_URL: z.string().min(1),
   NEXT_PUBLIC_SUPABASE_URL: z.url(),
-  NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().min(1),
+  NEXT_PUBLIC_SUPABASE_ANON_KEY: supabasePublicKey,
   /** Cloudflare Turnstile site key (public by design): the bot check on the sign-in form. */
   NEXT_PUBLIC_TURNSTILE_SITE_KEY: z.string().min(1),
   /** Cloudflare Turnstile secret (server-only): the sign-in action verifies the token with Cloudflare. */
@@ -86,3 +87,9 @@ export const dbPoolMax = (() => {
   const value = Number.parseInt(env.DB_POOL_MAX ?? "", 10);
   return Number.isFinite(value) ? Math.min(10, Math.max(1, value)) : 4;
 })();
+
+export const authCookieOptions = {
+  httpOnly: true,
+  secure: process.env.NODE_ENV === "production",
+  sameSite: "lax" as const,
+};

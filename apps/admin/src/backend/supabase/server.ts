@@ -1,7 +1,7 @@
 import "server-only";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
-import { env } from "@/backend/env";
+import { authCookieOptions, env } from "@/backend/env";
 
 /**
  * Supabase client bound to the request's cookies, for Server Components, Server Actions and
@@ -11,6 +11,7 @@ import { env } from "@/backend/env";
 export async function createSupabaseServerClient() {
   const cookieStore = await cookies();
   return createServerClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_ANON_KEY, {
+    cookieOptions: authCookieOptions,
     cookies: {
       getAll: () => cookieStore.getAll(),
       setAll: (cookiesToSet) => {

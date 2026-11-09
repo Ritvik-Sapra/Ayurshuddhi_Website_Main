@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import { TEST_SITE_URL } from "./support/site";
+import { expect, test, type Page } from "./support/browser";
 import { safeNextPath } from "@ayurshuddhi/shared/safeNextPath";
 import { TURNSTILE_TOKEN } from "./support/turnstile";
 
@@ -56,12 +57,11 @@ test.describe("auth routes", () => {
 
   test("Continue with Google starts the OAuth redirect to our callback", async ({ page }) => {
     await page.goto("/login");
-    const origin = new URL(page.url()).origin;
     const authorize = page.waitForRequest(/\/auth\/v1\/authorize/);
     await page.getByRole("button", { name: "Continue with Google" }).click();
     const url = new URL((await authorize).url());
     expect(url.searchParams.get("provider")).toBe("google");
-    expect(url.searchParams.get("redirect_to")).toBe(`${origin}/auth/callback?next=%2Fprofile`);
+    expect(url.searchParams.get("redirect_to")).toBe(`${TEST_SITE_URL}/auth/callback?next=%2Fprofile`);
   });
 
   test("a rejected password shows an error and stays on the page", async ({ page }) => {

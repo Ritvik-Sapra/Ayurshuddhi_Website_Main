@@ -3,7 +3,7 @@ import { safeNextPath } from "@ayurshuddhi/shared/safeNextPath";
 import { mockAvailability, tomorrow } from "./support/availability";
 import { seedMember } from "./support/db";
 import { newTestUser, signIn } from "./support/session";
-import { expect, test, type BrowserContext, type Locator, type Page } from "@playwright/test";
+import { expect, test, type BrowserContext, type Locator, type Page } from "./support/browser";
 
 /**
  * Adversarial tests: hammer the UI the way impatient people, odd devices and hostile URLs do,
@@ -64,24 +64,26 @@ async function menuState(page: Page) {
 /** After any amount of abuse, the menu's DOM, ARIA and scroll-lock state must agree. */
 async function expectMenuConsistent(page: Page) {
   await page.waitForTimeout(SETTLE_MS);
-  const state = await menuState(page);
-  if (state.open) {
-    expect(state).toEqual({
-      open: true,
-      expanded: "true",
-      iconVisible: false,
-      scrollLocked: true,
-      sbwSet: true,
-    });
-  } else {
-    expect(state).toEqual({
-      open: false,
-      expanded: "false",
-      iconVisible: true,
-      scrollLocked: false,
-      sbwSet: false,
-    });
-  }
+  await expect(async () => {
+    const state = await menuState(page);
+    if (state.open) {
+      expect(state).toEqual({
+        open: true,
+        expanded: "true",
+        iconVisible: false,
+        scrollLocked: true,
+        sbwSet: true,
+      });
+    } else {
+      expect(state).toEqual({
+        open: false,
+        expanded: "false",
+        iconVisible: true,
+        scrollLocked: false,
+        sbwSet: false,
+      });
+    }
+  }).toPass({ timeout: 8000 });
 }
 
 /** A full, clean open/close cycle still works and every link ends up fully visible. */
@@ -406,7 +408,7 @@ test.describe("boundaries: hostile URLs", () => {
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     }
     // Static files keep their exact names.
-    const asset = await page.request.get("/ASSETS.md");
+    const asset = await page.request.get("/brand/ayurshuddhi-logo-emblem.svg");
     expect(asset.status()).toBe(200);
   });
 

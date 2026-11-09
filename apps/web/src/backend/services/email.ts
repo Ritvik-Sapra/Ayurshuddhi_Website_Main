@@ -190,9 +190,11 @@ export async function sendEmail({
 export async function sendWelcomeEmail({
   to,
   siteUrl,
+  idempotencyKey,
 }: {
   to: string;
   siteUrl: string;
+  idempotencyKey?: string;
 }): Promise<EmailResult> {
   let bookUrl: string;
   try {
@@ -202,13 +204,16 @@ export async function sendWelcomeEmail({
   }
 
   try {
-    const { data, error } = await resend.emails.send({
-      from: WELCOME_FROM,
-      to,
-      subject: WELCOME_SUBJECT,
-      html: welcomeHtml(bookUrl),
-      text: welcomeText(bookUrl),
-    });
+    const { data, error } = await resend.emails.send(
+      {
+        from: WELCOME_FROM,
+        to,
+        subject: WELCOME_SUBJECT,
+        html: welcomeHtml(bookUrl),
+        text: welcomeText(bookUrl),
+      },
+      idempotencyKey ? { idempotencyKey } : undefined,
+    );
     if (error || !data) return { ok: false, error: error?.name ?? "send_failed" };
     return { ok: true, id: data.id };
   } catch {

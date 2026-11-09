@@ -1,4 +1,4 @@
-import { expect, test, type BrowserContext } from "@playwright/test";
+import { expect, test, type BrowserContext } from "./support/browser";
 import { addDays, clinicToday } from "@ayurshuddhi/shared/dates";
 import {
   auditRows,

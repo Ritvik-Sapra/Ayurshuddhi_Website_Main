@@ -1,4 +1,4 @@
-import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { expect, test, type BrowserContext, type Page } from "./support/browser";
 import {
   auditRows,
   bookingById,
@@ -243,4 +243,21 @@ test.describe("messages", () => {
     await expect(second.getByRole("status")).toContainText("already marked");
     expect(await auditRows(message.id)).toHaveLength(1);
   });
+});
+
+test("AUTHZ-02 an existing authenticator blocks confirmation of a pending factor", async ({
+  page, context,
+}) => {
+  const admin = await adminSession(context, "aal1");
+  await page.goto(`${ADMIN_URL}/mfa`);
+  await page.getByRole("button", { name: "Set up authenticator app" }).click();
+  await expect(page.getByRole("img", { name: "QR code for your authenticator app" })).toBeVisible();
+  const [pending] = await factorsOf(admin.id);
+  await seedFactor(admin.id, "verified");
+  await page.getByLabel("6-digit code").fill(GOOD_CODE);
+  await page.getByRole("button", { name: "Verify" }).click();
+  await expect(page.locator("p[role=alert]")).toBeVisible();
+  expect((await factorsOf(admin.id)).find(({ id }) => id === pending.id)?.status).toBe("unverified");
+  await page.goto(`${ADMIN_URL}/bookings`);
+  await expect(page).toHaveURL(`${ADMIN_URL}/mfa`);
 });

@@ -7,6 +7,7 @@ type TurnstileApi = {
     container: HTMLElement,
     options: {
       sitekey: string;
+      action: string;
       size: "flexible";
       callback: (token: string) => void;
       "expired-callback": () => void;
@@ -81,6 +82,7 @@ export function TurnstileField({ siteKey, onToken, ref }: TurnstileFieldProps) {
         if (cancelled || !container.current) return;
         widgetId.current = turnstile.render(container.current, {
           sitekey: siteKey,
+          action: "staff-sign-in",
           size: "flexible",
           callback: onToken,
           "expired-callback": () => onToken(""),

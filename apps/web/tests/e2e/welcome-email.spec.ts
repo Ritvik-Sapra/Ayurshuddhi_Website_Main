@@ -1,4 +1,5 @@
-import { expect, test, type Browser, type BrowserContext } from "@playwright/test";
+import { TEST_SITE_URL } from "./support/site";
+import { expect, test, type Browser, type BrowserContext } from "./support/browser";
 import { notificationRows, seedMember, seedNotification } from "./support/db";
 import { emailsTo } from "./support/emails";
 import { MOCK_SUPABASE_URL, newTestUser, type TestUser } from "./support/session";
@@ -65,7 +66,7 @@ test.describe("welcome email for Google sign-ups", () => {
     await expect.poll(async () => (await emailsTo(user.email)).length).toBe(1);
     const [email] = await emailsTo(user.email);
     expect(email.subject).toBe("Welcome to AyurShuddhi Wellness");
-    expect(email.html).toContain(`href="${baseURL}/book"`);
+    expect(email.html).toContain(`href="${TEST_SITE_URL}/book"`);
 
     await expect
       .poll(async () => (await notificationRows(user.id)).map((row) => row.status))
@@ -111,11 +112,11 @@ test.describe("welcome email for Google sign-ups", () => {
     baseURL,
   }) => {
     const user = await newGoogleMember({ provider: "email" });
-    const response = await context.request.get(
+    const response = await context.request.post(
       `/auth/confirm?${new URLSearchParams({ token_hash: `valid:${user.id}:${user.email}`, type: "signup" })}`,
-      { maxRedirects: 0 },
+      { maxRedirects: 0, headers: { origin: baseURL! } },
     );
-    expect(response.status()).toBe(307);
+    expect(response.status()).toBe(303);
     await expect.poll(async () => (await emailsTo(user.email)).length).toBe(1);
     await expect
       .poll(async () => (await notificationRows(user.id)).map((row) => row.status))
@@ -136,11 +137,11 @@ test.describe("welcome email for Google sign-ups", () => {
   }) => {
     const user = await newGoogleMember();
     await seedNotification(user.id, "sent");
-    const response = await context.request.get(
+    const response = await context.request.post(
       `/auth/confirm?${new URLSearchParams({ token_hash: `valid:${user.id}:${user.email}`, type: "email" })}`,
-      { maxRedirects: 0 },
+      { maxRedirects: 0, headers: { origin: baseURL! } },
     );
-    expect(response.status()).toBe(307);
+    expect(response.status()).toBe(303);
 
     await settle(browser, baseURL!);
     expect(await emailsTo(user.email)).toHaveLength(0);

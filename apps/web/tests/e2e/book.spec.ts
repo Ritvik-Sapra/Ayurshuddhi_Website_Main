@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { expect, test, type BrowserContext, type Page, type Request } from "@playwright/test";
+import { expect, test, type BrowserContext, type Page, type Request } from "./support/browser";
 import {
   addDays,
   clinicToday,

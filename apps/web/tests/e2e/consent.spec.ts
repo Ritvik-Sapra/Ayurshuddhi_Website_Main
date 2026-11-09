@@ -1,4 +1,5 @@
-import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { confirmEmailLink, openFixtureRecovery } from "./support/confirm";
+import { expect, test, type BrowserContext, type Page } from "./support/browser";
 import { completeProfileSchema } from "@ayurshuddhi/shared/schemas/completeProfile";
 import { passwordSchema } from "@ayurshuddhi/shared/schemas/password";
 import { signUpSchema } from "@ayurshuddhi/shared/schemas/signup";
@@ -157,7 +158,7 @@ test.describe("email sign-up", () => {
     await submitSignUp(page, email);
     expect(await consentRows(id)).toEqual([]);
 
-    await page.goto(confirmUrl(id, email));
+    await confirmEmailLink(page, confirmUrl(id, email));
     // No extra step: signed in and on the profile page.
     await expect(page).toHaveURL(/\/profile$/);
     expect((await page.request.get("/api/me")).status()).toBe(200);
@@ -195,7 +196,7 @@ test.describe("email sign-up", () => {
       }),
     });
 
-    await page.goto(confirmUrl(id, email));
+    await confirmEmailLink(page, confirmUrl(id, email));
     await expect(page).toHaveURL(/\/signup\?complete=1&next=%2Fprofile$/);
     await expect(page.getByRole("checkbox", { name: CONSENT_LABEL })).not.toBeChecked();
     expect(await consentRows(id)).toEqual([]);
@@ -205,7 +206,7 @@ test.describe("email sign-up", () => {
     // An account made some other way: no versions in its metadata.
     const email = `confirmed-other-${Date.now()}@example.com`;
     const id = idForEmail(email);
-    await page.goto(confirmUrl(id, email));
+    await confirmEmailLink(page, confirmUrl(id, email));
     // Email proven, no consent yet: straight to the one step that records it.
     await expect(page).toHaveURL(/\/signup\?complete=1&next=%2Fprofile$/);
     expect(await consentRows(id)).toEqual([]);
@@ -499,13 +500,8 @@ test.describe("passwords", () => {
     });
   }
 
-  test("reset password with a session validates the new password", async ({
-    page,
-    context,
-    baseURL,
-  }) => {
-    await signInAs(context, baseURL);
-    await page.goto("/reset-password");
+  test("reset password with a recovery grant validates the new password", async ({ page }) => {
+    await openFixtureRecovery(page);
     await page.getByLabel("New password", { exact: true }).fill("short");
     await page.getByLabel("Confirm new password").fill("different");
     await page.getByRole("button", { name: "Save new password" }).click();

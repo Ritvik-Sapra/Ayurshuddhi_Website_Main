@@ -1,17 +1,21 @@
 import "server-only";
 import { after } from "next/server";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/backend/db/client";
 import { dbErrorCode, dbErrorConstraint } from "@ayurshuddhi/db/errors";
-import { bookings, services } from "@ayurshuddhi/db/schema";
+import { bookings, profiles, services } from "@ayurshuddhi/db/schema";
 import { isoUtc } from "@ayurshuddhi/db/sql";
+import { readJsonBody } from "@/backend/handlers/jsonBody";
 import { json, memberAccessDenied } from "@/backend/handlers/http";
 import { getBookableService, type BookableService } from "@/backend/services/bookableServices";
 import { sendBookingNotifications, type ClinicContact } from "@/backend/services/notifications";
-import { getMemberStatus, syncProfileFromAuth } from "@/backend/services/profile";
+import {
+  getVerifiedMemberUser,
+  getMemberStatus,
+  syncProfileFromAuth,
+} from "@/backend/services/profile";
 import { clientIpFrom } from "@/backend/requestContext";
 import { verifyTurnstile } from "@/backend/services/spam";
-import { createSupabaseServerClient } from "@/backend/supabase/server";
 import { BOT_CHECK_FAILED_MESSAGE } from "@ayurshuddhi/shared/constants";
 import { botCheckMissing } from "@ayurshuddhi/shared/schemas/turnstile";
 import { clinicDateOf } from "@ayurshuddhi/shared/dates";
@@ -45,6 +49,8 @@ async function findByIdempotencyKey(key: string, executor: Executor = db) {
       reference: bookings.reference,
       patientId: bookings.patientId,
       serviceName: services.name,
+      serviceSlug: services.slug,
+      notes: bookings.notes,
       startsAt: isoUtc(bookings.startsAt),
       endsAt: isoUtc(bookings.endsAt),
     })
@@ -57,7 +63,7 @@ async function findByIdempotencyKey(key: string, executor: Executor = db) {
 
 /**
  * A retry of a submission that already went through (double click, network retry): the same
- * booking again, but only when it is the same member's and the same start time. Anything else
+ * booking again, but only when the member and persisted booking inputs match. Anything else
  * reusing the key is refused, so a key can never be used to read someone else's booking.
  */
 function replay(
@@ -65,7 +71,12 @@ function replay(
   request: BookingRequest,
   userId: string,
 ): Response {
-  if (existing.patientId !== userId || !sameInstant(existing.startsAt, request.startsAt)) {
+  if (
+    existing.patientId !== userId ||
+    existing.serviceSlug !== request.serviceSlug ||
+    existing.notes !== (request.notes ?? null) ||
+    !sameInstant(existing.startsAt, request.startsAt)
+  ) {
     return json(
       {
         ok: false,
@@ -93,13 +104,18 @@ async function slotTakenOrReplay(request: BookingRequest, userId: string): Promi
  * practitioner on `date`. Input validation only: two people can both pass this at once, and the
  * no_double_booking constraint decides between them at insert.
  */
-async function findSlot(service: BookableService, date: string, startsAt: string) {
-  const rows = await db.execute<{ starts_at: string; ends_at: string }>(sql`
+async function findSlot(
+  executor: Pick<typeof db, "execute">,
+  service: BookableService,
+  date: string,
+  startsAt: string,
+) {
+  const rows = await executor.execute<{ starts_at: string; ends_at: string }>(sql`
     select
       to_char(starts_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as starts_at,
       to_char(ends_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as ends_at
     from get_available_slots(${service.practitionerId}::uuid, ${service.serviceId}::uuid, ${date}::date)
-    where starts_at = ${startsAt}::timestamptz
+    where starts_at = ${startsAt}::timestamptz and starts_at > clock_timestamp()
     limit 1
   `);
   const [slot] = Array.from(rows);
@@ -119,14 +135,9 @@ async function findSlot(service: BookableService, date: string, startsAt: string
  * the second insert into a replay of the first booking.
  */
 export async function handleBooking(request: Request, clinic: ClinicContact): Promise<Response> {
-  let payload: unknown;
-  try {
-    payload = await request.json();
-  } catch {
-    return json({ ok: false, message: "Invalid request." }, 400);
-  }
-
-  const parsed = bookingRequestSchema.safeParse(payload);
+  const body = await readJsonBody(request);
+  if (body.error) return body.error;
+  const parsed = bookingRequestSchema.safeParse(body.data);
   if (!parsed.success) {
     // The bot check comes first: no token (or a malformed one) is a failed check, whatever else is wrong.
     if (botCheckMissing(parsed.error)) {
@@ -151,12 +162,9 @@ export async function handleBooking(request: Request, clinic: ClinicContact): Pr
   }
 
   // Members only: the booking is theirs (patient_id), with the contact details on their profile.
-  const supabase = await createSupabaseServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getVerifiedMemberUser();
   // No session, or an address that was never confirmed: both are "not signed in".
-  if (!user?.email_confirmed_at) {
+  if (!user) {
     return json(
       { ok: false, code: "unauthorized", message: "Please log in to book a consultation." },
       401,
@@ -182,18 +190,6 @@ export async function handleBooking(request: Request, clinic: ClinicContact): Pr
     const existing = await findByIdempotencyKey(booking.idempotencyKey);
     if (existing) return replay(existing, booking, user.id);
 
-    const service = await getBookableService(booking.serviceSlug);
-    if (!service) {
-      return json(
-        {
-          ok: false,
-          code: "service_unavailable",
-          message: "That service can't be booked online right now.",
-          fieldErrors: { serviceSlug: ["Please choose another service"] },
-        },
-        400,
-      );
-    }
     if (clinicDateOf(booking.startsAt) !== booking.date) {
       return json(
         {
@@ -204,9 +200,6 @@ export async function handleBooking(request: Request, clinic: ClinicContact): Pr
         400,
       );
     }
-    const slot = await findSlot(service, booking.date, booking.startsAt);
-    if (!slot) return await slotTakenOrReplay(booking, user.id);
-
     const result = await db.transaction(async (tx) => {
       // One booking at a time per member, so parallel requests can't both slip under the limits.
       // Only the limits: the slot itself is guarded by no_double_booking. The caps count by
@@ -219,12 +212,20 @@ export async function handleBooking(request: Request, clinic: ClinicContact): Pr
       const earlier = await findByIdempotencyKey(booking.idempotencyKey, tx);
       if (earlier) return { kind: "earlier", earlier } as const;
 
+      const [active] = await tx
+        .select({ id: profiles.id })
+        .from(profiles)
+        .where(and(eq(profiles.id, user.id), isNull(profiles.deletedAt)))
+        .for("share");
+      if (!active) return { kind: "inactive" } as const;
+
       const [counts] = await tx
         .select({
           upcoming:
-            sql<number>`count(*) filter (where ${bookings.status} <> 'cancelled' and ${bookings.startsAt} > now())`.mapWith(
-              Number,
-            ),
+            sql<number>`count(*) filter (where ${bookings.status} <> 'cancelled' and ${bookings.startsAt} > clock_timestamp() and not (
+              ${bookings.status} = 'pending_payment' and
+              coalesce(${bookings.holdExpiresAt} <= clock_timestamp(), false)
+            ))`.mapWith(Number),
           lastDay:
             sql<number>`count(*) filter (where ${bookings.createdAt} > now() - interval '24 hours')`.mapWith(
               Number,
@@ -238,6 +239,27 @@ export async function handleBooking(request: Request, clinic: ClinicContact): Pr
       if ((counts?.lastDay ?? 0) >= MAX_PER_DAY) {
         return { kind: "limit", limit: "too_many_today" } as const;
       }
+
+      // shortcut: lock the small calendar tables while reserving a slot; use per-practitioner
+      // locks if calendar edits must proceed concurrently with bookings.
+      await tx.execute(sql`lock table services, practitioners, practitioner_services,
+        availability_rules, availability_exceptions in share mode`);
+      const service = await getBookableService(booking.serviceSlug, tx);
+      if (!service) return { kind: "service" } as const;
+      // The exclusion constraint still sees expired holds until their status is changed.
+      await tx.execute(sql`
+        update bookings
+        set status = 'cancelled', cancelled_at = clock_timestamp(), updated_at = clock_timestamp()
+        where practitioner_id = ${service.practitionerId}
+          and status = 'pending_payment'
+          and hold_expires_at <= clock_timestamp()
+          and tstzrange(starts_at, ends_at) && tstzrange(
+            ${booking.startsAt}::timestamptz,
+            ${booking.startsAt}::timestamptz + make_interval(mins => ${service.durationMinutes})
+          )
+      `);
+      const slot = await findSlot(tx, service, booking.date, booking.startsAt);
+      if (!slot) return { kind: "slot" } as const;
 
       const [created] = await tx
         .insert(bookings)
@@ -265,9 +287,26 @@ export async function handleBooking(request: Request, clinic: ClinicContact): Pr
           patientEmail: bookings.patientEmail,
           notes: bookings.notes,
         });
-      return { kind: "created", created } as const;
+      return { kind: "created", created, service, slot } as const;
     });
 
+    if (result.kind === "inactive")
+      return json(
+        { ok: false, code: "unauthorized", message: "Please log in to book a consultation." },
+        401,
+      );
+    if (result.kind === "slot") return await slotTakenOrReplay(booking, user.id);
+    if (result.kind === "service") {
+      return json(
+        {
+          ok: false,
+          code: "service_unavailable",
+          message: "That service can't be booked online right now.",
+          fieldErrors: { serviceSlug: ["Please choose another service"] },
+        },
+        400,
+      );
+    }
     if (result.kind === "earlier") return replay(result.earlier, booking, user.id);
     if (result.kind === "limit") {
       return json(
@@ -283,7 +322,7 @@ export async function handleBooking(request: Request, clinic: ClinicContact): Pr
       );
     }
 
-    const { created } = result;
+    const { created, service, slot } = result;
     // Committed: the emails go out after the response and cannot fail or delay it. Everything in
     // them is the stored booking; a replay (above) never gets here, so nobody is emailed twice.
     after(() =>

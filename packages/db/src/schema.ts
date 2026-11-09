@@ -497,3 +497,10 @@ export const rateLimits = pgTable("rate_limits", {
 	check("rate_limits_key_check", sql`char_length(key) <= 200`),
 	check("rate_limits_count_check", sql`count >= 1`),
 ]);
+
+// Server-only recovery proofs. See docs/sql/password-recovery-grants.sql.
+export const recoveryGrants = pgTable("password_recovery_grants", {
+	userId: uuid("user_id").primaryKey(),
+	tokenHash: text("token_hash").notNull(),
+	expiresAt: timestamp("expires_at", { withTimezone: true, mode: 'string' }).notNull(),
+});

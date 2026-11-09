@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { completeProfileAction } from "@/backend/actions/profile";
+import { googleSignInAction } from "@/backend/actions/auth";
 import { signUpAction } from "@/backend/actions/signup";
 import { getCurrentMember, isUsable } from "@/backend/services/profile";
 import { AccountForm } from "@/frontend/components/forms/AccountForm";
@@ -71,7 +72,12 @@ export default async function SignUpPage({ searchParams }: PageProps<"/signup">)
         aria-labelledby="signup-title"
         className="flex flex-col gap-6 px-6 py-10 lg:min-w-0 lg:flex-1"
       >
-        <SignUpForm content={form} next={next} action={signUpAction} />
+        <SignUpForm
+          content={form}
+          next={next}
+          action={signUpAction}
+          googleAction={googleSignInAction}
+        />
       </GlassCard>
 
       <SignUpBenefits content={benefits} className="lg:order-first lg:w-80 lg:shrink-0 xl:w-130" />

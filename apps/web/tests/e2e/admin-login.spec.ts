@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./support/browser";
 import { ADMIN_FAIL_URL, ADMIN_URL, TURNSTILE_TOKEN } from "./support/turnstile";
 
 // The admin sign-in form verifies its Turnstile token with Cloudflare on the server before any
@@ -50,3 +50,19 @@ test.describe("admin sign-in bot check fails closed", () => {
     await expect(page.locator("p[role=alert]")).toContainText("did not match");
   });
 });
+
+for (const token of ["wrong-host", "wrong-action"]) {
+  test(`ABUSE-01 admin rejects the provider metadata for ${token}`, async ({ page }) => {
+    await page.goto(`${ADMIN_URL}/login`);
+    await expect(page.locator("input[name='turnstileToken']")).toHaveValue(TURNSTILE_TOKEN);
+    await page.getByLabel("Email").fill("synthetic-staff@example.test");
+    await page.getByLabel("Password").fill("any-password-1");
+    await page.evaluate((value) => {
+      const field = document.querySelector<HTMLInputElement>("input[name='turnstileToken']");
+      if (!field?.form) throw new Error("Sign-in form is missing");
+      field.value = value;
+      field.form.requestSubmit();
+    }, token);
+    await expect(BOT_ALERT(page)).toBeVisible();
+  });
+}

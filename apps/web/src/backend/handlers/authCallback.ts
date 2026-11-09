@@ -1,10 +1,11 @@
 import "server-only";
 import type { User } from "@supabase/supabase-js";
 import { after, NextResponse } from "next/server";
-import { getMemberStatus, isUsable } from "@/backend/services/profile";
+import { getMemberStatus, isDeletedProfile, isUsable } from "@/backend/services/profile";
 import { sendWelcomeEmailOnce } from "@/backend/services/welcomeEmail";
 import { createSupabaseServerClient } from "@/backend/supabase/server";
-import { RESET_PASSWORD_PATH, safeNextPath } from "@ayurshuddhi/shared/safeNextPath";
+import { siteUrl } from "@/shared/publicEnv";
+import { safeNextPath } from "@ayurshuddhi/shared/safeNextPath";
 
 /** Supabase stamps `created_at` and `last_sign_in_at` within moments of each other on a first sign-in. */
 const FIRST_SIGN_IN_WINDOW_MS = 10_000;
@@ -39,18 +40,16 @@ export async function handleAuthCallback(request: Request): Promise<NextResponse
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) return failure;
+  if (!user || await isDeletedProfile(user.id)) return failure;
 
   if (user.email && isFirstSignIn(user)) {
     const { id, email } = user;
-    after(() => sendWelcomeEmailOnce({ userId: id, email, siteUrl: origin }));
+    after(() => sendWelcomeEmailOnce({ userId: id, email, siteUrl }));
   }
 
-  // A password-reset link: let the member set a new password before anything else.
-  // Otherwise Google creates the auth user and profiles row at once, without any consent, so the
-  // account is only usable once the profile is complete and the current terms are accepted.
+  // OAuth proves sign-in, never a password recovery request.
   const path =
-    next === RESET_PASSWORD_PATH || isUsable(await getMemberStatus(user.id))
+    isUsable(await getMemberStatus(user.id))
       ? next
       : `/signup?complete=1&next=${encodeURIComponent(next)}`;
 

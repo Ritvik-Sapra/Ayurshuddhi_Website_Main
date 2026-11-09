@@ -1,5 +1,6 @@
 import "server-only";
 import { z } from "zod";
+import { supabasePublicKey } from "@ayurshuddhi/shared/schemas/supabasePublicKey";
 
 /**
  * The only file that reads process.env. DATABASE_URL, RESEND_API_KEY (the welcome email), CONTACT_TO_EMAIL (where booking and contact
@@ -16,7 +17,7 @@ const envSchema = z.object({
   CONTACT_FROM_EMAIL: z.string().min(3).optional(),
   TURNSTILE_SECRET_KEY: z.string().min(1),
   NEXT_PUBLIC_SUPABASE_URL: z.url(),
-  NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().min(1),
+  NEXT_PUBLIC_SUPABASE_ANON_KEY: supabasePublicKey,
   /** Set by Vercel on its deployments; "production" only on the production one. */
   VERCEL_ENV: z.enum(["production", "preview", "development"]).optional(),
   /** True only on Vercel (it sets VERCEL=1), where the /_vercel/* analytics scripts exist. */
@@ -41,3 +42,9 @@ export const env = envSchema.parse({
   ON_VERCEL: process.env.VERCEL === "1",
   SUPABASE_CAPTCHA: process.env.SUPABASE_CAPTCHA === "1",
 });
+
+export const authCookieOptions = {
+  httpOnly: true,
+  secure: process.env.NODE_ENV === "production",
+  sameSite: "lax" as const,
+};

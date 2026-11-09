@@ -1,9 +1,9 @@
-import { expect, test, type Page } from "@playwright/test";
+import { openFixtureRecovery } from "./support/confirm";
+import { expect, test, type Page } from "./support/browser";
 import { randomUUID } from "node:crypto";
 import { addDays, clinicToday } from "@ayurshuddhi/shared/dates";
 import { contactSchema } from "@ayurshuddhi/shared/schemas/contact";
 import { LIMITS } from "@ayurshuddhi/shared/schemas/limits";
-import { newTestUser, signIn } from "./support/session";
 import { TURNSTILE_TOKEN } from "./support/turnstile";
 
 // Length limits (counter and server) and the password field (checklist, match check, show/hide).
@@ -186,13 +186,8 @@ test.describe("password field", () => {
     await expect(password).toHaveValue("keep-me-1234");
   });
 
-  test("the reset page has the checklist and the match check too", async ({
-    page,
-    context,
-    baseURL,
-  }) => {
-    await signIn(context, baseURL!, newTestUser());
-    await page.goto("/reset-password");
+  test("the reset page has the checklist and the match check too", async ({ page }) => {
+    await openFixtureRecovery(page);
     await expect(page.getByRole("list", { name: "Password requirements" })).toBeVisible();
     await page.getByLabel("New password", { exact: true }).fill("abcdefghij1");
     await page.getByLabel("Confirm new password").fill("abcdefghij1");

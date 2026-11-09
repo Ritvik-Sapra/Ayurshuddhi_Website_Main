@@ -2,22 +2,14 @@ import { z } from "zod";
 
 /**
  * The only place outside src/backend/env.ts that reads process.env: configuration that is safe
- * in the browser, for code that cannot import the backend.
- *
- * Client-safe public configuration. Each NEXT_PUBLIC_ key must be referenced literally so Next
- * can inline it into the browser bundle. The anon key may be a Supabase publishable key
- * (sb_publishable_...); it is safe to expose and is treated the same.
+ * in the browser, for code that cannot import the backend. Next inlines the site key.
  */
 const publicEnvSchema = z.object({
-  NEXT_PUBLIC_SUPABASE_URL: z.url(),
-  NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().min(1),
   /** Cloudflare Turnstile site key (public by design): the bot-check widget on the forms. */
   NEXT_PUBLIC_TURNSTILE_SITE_KEY: z.string().min(1),
 });
 
 export const publicEnv = publicEnvSchema.parse({
-  NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL || undefined,
-  NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || undefined,
   NEXT_PUBLIC_TURNSTILE_SITE_KEY: process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || undefined,
 });
 

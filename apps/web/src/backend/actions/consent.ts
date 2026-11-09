@@ -4,17 +4,14 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { dbErrorCode } from "@ayurshuddhi/db/errors";
 import { recordConsent } from "@/backend/services/consent";
-import { createSupabaseServerClient } from "@/backend/supabase/server";
+import { getVerifiedMemberUser } from "@/backend/services/profile";
 import { grantConsentSchema } from "@ayurshuddhi/shared/schemas/consent";
 import type { FormResult } from "@ayurshuddhi/shared/schemas/result";
 
 /** The signed-in member's verified id, or a redirect to log in. */
 async function verifiedUserId(): Promise<string> {
-  const supabase = await createSupabaseServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user?.email_confirmed_at) redirect("/login?next=%2Fprofile");
+  const user = await getVerifiedMemberUser();
+  if (!user) redirect("/login?next=%2Fprofile");
   return user.id;
 }
 

@@ -1,6 +1,7 @@
 "use server";
 import "server-only";
 import { redirect } from "next/navigation";
+import { withRecoveryGrant } from "@/backend/services/recoveryGrant";
 import { requestIp } from "@/backend/requestContext";
 import { checkRateLimit } from "@/backend/services/rateLimit";
 import { isCaptchaError, verifyBeforeSupabase } from "@/backend/services/spam";
@@ -76,18 +77,6 @@ export async function forgotPasswordAction(input: unknown): Promise<FormResult> 
  * and continues to the profile.
  */
 export async function resetPasswordAction(input: unknown): Promise<FormResult> {
-  const supabase = await createSupabaseServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) {
-    return {
-      ok: false,
-      code: "session_expired",
-      message: "Your reset link has expired. Please request a new one.",
-    };
-  }
-
   const parsed = resetPasswordSchema.safeParse(input);
   if (!parsed.success) {
     return {
@@ -97,7 +86,18 @@ export async function resetPasswordAction(input: unknown): Promise<FormResult> {
     };
   }
 
-  const { error } = await supabase.auth.updateUser({ password: parsed.data.password });
+  const supabase = await createSupabaseServerClient();
+  const result = await withRecoveryGrant(() =>
+    supabase.auth.updateUser({ password: parsed.data.password }),
+  ).catch(() => null);
+  if (!result) {
+    return {
+      ok: false,
+      code: "session_expired",
+      message: "Your reset link has expired. Please request a new one.",
+    };
+  }
+  const { error } = result;
   if (error) {
     if (error.code === "same_password") {
       return {

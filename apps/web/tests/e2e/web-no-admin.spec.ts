@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./support/browser";
 import { seedMember, setRole } from "./support/db";
 import { newTestUser, signIn } from "./support/session";
 

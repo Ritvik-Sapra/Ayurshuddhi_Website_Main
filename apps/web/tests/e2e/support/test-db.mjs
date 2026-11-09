@@ -4,7 +4,7 @@
 // tables are created in Supabase SQL). Drizzle inserts name every column of a table, so each
 // column there must exist here. Data lives in a temp directory and is deleted on exit.
 import { execFileSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { createRequire } from "node:module";
@@ -43,6 +43,14 @@ const sql = postgres(`postgres://postgres:postgres@127.0.0.1:${PORT}/postgres`, 
   onnotice: () => {},
 });
 await sql.unsafe(`
+  create schema faultschema;
+  create table faultschema.profiles (
+    id uuid primary key, email text, full_name text, role text, deleted_at timestamptz
+  );
+
+  create table password_recovery_grants (
+    user_id uuid primary key, token_hash text not null, expires_at timestamptz not null
+  );
   create type consultation_type as enum ('in_person', 'online_video');
 
   create table profiles (
@@ -195,49 +203,7 @@ await sql.unsafe(`
     created_at timestamptz not null default now()
   );
 
-  -- Copied from Supabase (public.get_available_slots).
-  create function get_available_slots(p_practitioner uuid, p_service uuid, p_date date)
-  returns table(starts_at timestamptz, ends_at timestamptz)
-  language sql stable as $$
-    with svc as (
-      select duration_minutes from public.services where id = p_service and active
-    ),
-    windows as (
-      select
-        (p_date + r.start_time) at time zone 'Asia/Kolkata' as w_start,
-        (p_date + r.end_time)   at time zone 'Asia/Kolkata' as w_end
-      from public.availability_rules r
-      where r.practitioner_id = p_practitioner
-        and r.weekday = extract(dow from p_date)::smallint
-    ),
-    candidates as (
-      select
-        s as c_start,
-        s + make_interval(mins => svc.duration_minutes) as c_end
-      from windows w
-      cross join svc
-      cross join lateral generate_series(
-        w.w_start,
-        w.w_end - make_interval(mins => svc.duration_minutes),
-        make_interval(mins => svc.duration_minutes)
-      ) s
-    )
-    select c.c_start, c.c_end
-    from candidates c
-    where c.c_start > now()
-      and not exists (
-        select 1 from public.bookings b
-        where b.practitioner_id = p_practitioner
-          and b.status <> 'cancelled'
-          and tstzrange(b.starts_at, b.ends_at) && tstzrange(c.c_start, c.c_end)
-      )
-      and not exists (
-        select 1 from public.availability_exceptions e
-        where e.practitioner_id = p_practitioner
-          and tstzrange(e.starts_at, e.ends_at) && tstzrange(c.c_start, c.c_end)
-      )
-    order by c.c_start;
-  $$;
+  ${readFileSync(new URL("../../../../../docs/sql/booking-availability.sql", import.meta.url), "utf8")}
 
   -- Two services matching site pages (/ayurveda, /panchakarma), for the /book page tests. Tests
   -- that book for real seed their own practitioner and service (support/db.ts), so parallel

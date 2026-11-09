@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./support/browser";
 import { TURNSTILE_TOKEN } from "./support/turnstile";
 
 test.describe("navigation", () => {

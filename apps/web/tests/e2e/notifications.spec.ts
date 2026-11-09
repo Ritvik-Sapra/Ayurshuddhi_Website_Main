@@ -1,4 +1,4 @@
-import { expect, test, type BrowserContext } from "@playwright/test";
+import { expect, test, type BrowserContext } from "./support/browser";
 import { randomUUID } from "node:crypto";
 import { addDays, clinicToday } from "@ayurshuddhi/shared/dates";
 import { bookingRows, notificationRows, seedBookableService, seedMember } from "./support/db";

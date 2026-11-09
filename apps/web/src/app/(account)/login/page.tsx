@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { resendConfirmationAction } from "@/backend/actions/confirmation";
 import { ResendConfirmation } from "@/frontend/components/forms/ResendConfirmation";
 import { AuthSwitch } from "@/frontend/components/forms/AuthSwitch";
-import { signInAction } from "@/backend/actions/auth";
+import { googleSignInAction, signInAction } from "@/backend/actions/auth";
 import { SignInForm } from "@/frontend/components/forms/SignInForm";
 import { AccountShell } from "@/frontend/components/layout/AccountShell";
 import { GlassCard } from "@/frontend/components/ui/GlassCard";
@@ -44,6 +44,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           next={safeNext}
           authFailed={error === "auth"}
           action={signInAction}
+          googleAction={googleSignInAction}
         />
         <AuthSwitch
           prompt={page.switchPrompt.prompt}

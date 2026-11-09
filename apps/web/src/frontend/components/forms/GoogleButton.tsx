@@ -2,33 +2,34 @@
 
 import { useState } from "react";
 import { GoogleIcon } from "@/frontend/components/ui/icons";
-import { createSupabaseBrowserClient } from "@/frontend/lib/supabaseBrowser";
 
 type GoogleButtonProps = {
   label: string;
   errorMessage: string;
   /** Safe path to continue to after signing in (validated again by /auth/callback). */
   next: string;
+  googleAction: (next: string) => Promise<string | null>;
 };
 
 /** "Continue with Google": starts the Supabase OAuth redirect; /auth/callback finishes the sign-in. */
-export function GoogleButton({ label, errorMessage, next }: GoogleButtonProps) {
+export function GoogleButton({ label, errorMessage, next, googleAction }: GoogleButtonProps) {
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
 
   async function onClick() {
     setPending(true);
     setFailed(false);
-    const { error } = await createSupabaseBrowserClient().auth.signInWithOAuth({
-      provider: "google",
-      options: {
-        redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`,
-      },
-    });
-    if (error) {
-      setFailed(true);
-      setPending(false);
+    try {
+      const url = await googleAction(next);
+      if (url) {
+        window.location.assign(url);
+        return;
+      }
+    } catch {
+      // The form shows the same failure for Auth and network errors.
     }
+    setFailed(true);
+    setPending(false);
   }
 
   return (

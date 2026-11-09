@@ -4,7 +4,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { authUnavailable } from "@/backend/auth/authUnavailable";
 import { isPublicPath } from "@/backend/auth/publicPaths";
 import { safeAdminNext } from "@/backend/auth/safeNext";
-import { env } from "@/backend/env";
+import { authCookieOptions, env } from "@/backend/env";
 import { TIMEOUTS, withTimeout } from "@/backend/timeout";
 
 /** A redirect to /login, carrying a safe `next` when the visitor was after somewhere other than "/". */
@@ -36,6 +36,7 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
     env.NEXT_PUBLIC_SUPABASE_URL,
     env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
     {
+      cookieOptions: authCookieOptions,
       cookies: {
         getAll: () => request.cookies.getAll(),
         setAll: (cookiesToSet, headers) => {
