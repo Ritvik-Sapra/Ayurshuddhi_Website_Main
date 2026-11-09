@@ -9,6 +9,7 @@ export const login = {
   submitting: "Signing in…",
   noAccount: "There is no sign-up here. If you need access, ask the clinic owner to add you.",
   errors: {
+    limited: "Too many attempts. Please try again in a few minutes.",
     invalid: "Please enter your email address and password.",
     failed: "That email and password did not match. Please try again.",
     bot: "Bot check failed. Please try again.",

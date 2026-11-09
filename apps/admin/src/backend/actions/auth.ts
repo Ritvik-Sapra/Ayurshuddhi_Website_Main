@@ -1,6 +1,9 @@
 "use server";
 import "server-only";
 import { redirect } from "next/navigation";
+import { headers } from "next/headers";
+import { db } from "@/backend/db/client";
+import { checkRateLimit } from "@ayurshuddhi/db/rateLimit";
 import { z } from "zod";
 import { adminUrl } from "@/backend/env";
 import { emailField } from "@ayurshuddhi/shared/schemas/email";
@@ -22,7 +25,9 @@ const credentialsSchema = z.object({
 /** Cloudflare Turnstile token from the form. Supabase Auth checks it once its CAPTCHA protection is on. */
 const turnstileTokenSchema = z.string().min(1).max(2048);
 
-export type SignInState = { error: "invalid" | "failed" | "bot" } | null;
+export type SignInState = {
+  error: "invalid" | "failed" | "bot" | "limited" | "unavailable";
+} | null;
 
 /** Email and password sign-in. There is no sign-up: admin accounts are created by the owner. */
 export async function signInWithPasswordAction(
@@ -39,6 +44,17 @@ export async function signInWithPasswordAction(
   if (!captchaToken.success) return { error: "bot" };
   // Cloudflare says yes (or Supabase's own CAPTCHA check is on) before any credential is tried.
   if (!(await verifyBeforeSupabase(captchaToken.data))) return { error: "bot" };
+
+  const h = await headers();
+  // Vercel overwrites these headers; x-forwarded-for is caller-controlled.
+  const ip = h.get("x-real-ip")?.trim() || h.get("x-vercel-forwarded-for")?.trim() || "unknown";
+  const limit = await checkRateLimit(
+    db,
+    "staff-signin",
+    [`ip:${ip}`, `email:${parsed.data.email.trim().toLowerCase()}`],
+    { max: 10, windowMs: 10 * 60 * 1000 },
+  );
+  if (limit !== "ok") return { error: limit };
 
   const supabase = await createSupabaseServerClient();
   const { error } = await supabase.auth.signInWithPassword({
