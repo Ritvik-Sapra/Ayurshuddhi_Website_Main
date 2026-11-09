@@ -26,6 +26,13 @@
     },
     "@module-federation/dts-plugin": {
       "undici": "7.30.1"
+    },
+    "@esbuild-kit/core-utils": {
+      "esbuild": "0.28.2"
+    },
+    "minimatch@10": "11.0.5",
+    "drizzle-kit": {
+      "esbuild": "0.28.2"
     }
   },
   "devDependencies": {
