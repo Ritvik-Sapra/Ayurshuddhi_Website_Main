@@ -1,90 +1,45 @@
-import { expect, test, type APIRequestContext } from "@playwright/test";
-import postgres from "postgres";
+import { expect, test, type APIRequestContext } from "./support/browser";
+import { newTestUser, signIn } from "./support/session";
+import { seedMember, setRole } from "./support/db";
+import { TURNSTILE_TOKEN } from "./support/turnstile";
 
-// The shared, database-backed rate limiter (backend/services/rateLimit.ts), seen through
-// POST /api/contact: five requests per IP and per email every ten minutes, counted in Postgres,
-// keyed on x-real-ip (never the client's x-forwarded-for). Guests get a 401 from the endpoint once
-// the limiter has let them through, so "not limited" is a 401 here and "limited" a 429.
-
-const randomIp = () =>
-  `10.${Math.floor(Math.random() * 255)}.${Math.floor(Math.random() * 255)}.${Math.floor(Math.random() * 255)}`;
-const uniqueEmail = () => `limit-${Date.now()}-${Math.floor(Math.random() * 1e6)}@example.com`;
-
-function contact(
-  request: APIRequestContext,
-  { email, headers }: { email: string; headers: Record<string, string> },
-) {
+function contact(request: APIRequestContext, email: string, ip: string) {
   return request.post("/api/contact", {
-    headers,
+    headers: { "x-real-ip": ip },
     data: {
       fullName: "Limit Tester",
       email,
       subject: "General Inquiry",
       message: "Checking the rate limiter, please ignore.",
-      turnstileToken: "XXXX.DUMMY.TOKEN.XXXX",
+      turnstileToken: TURNSTILE_TOKEN,
     },
   });
 }
 
-test.describe("rate limiter", () => {
-  test("the sixth request from one IP in a window is refused; another IP is not", async ({
-    request,
-  }) => {
-    const headers = { "x-real-ip": randomIp() };
-    const statuses: number[] = [];
+test("API-05 anonymous and unrelated requests cannot spend a member's contact quota", async ({
+  browser,
+  request,
+  baseURL,
+}) => {
+  const a = newTestUser();
+  const b = newTestUser();
+  await seedMember(a);
+  await seedMember(b);
+  await setRole(b.id, "admin");
+  const first = await browser.newContext({ baseURL });
+  const second = await browser.newContext({ baseURL });
+  try {
+    await signIn(first, baseURL!, a);
+    await signIn(second, baseURL!, b);
     for (let i = 0; i < 6; i++) {
-      statuses.push((await contact(request, { email: uniqueEmail(), headers })).status());
+      expect((await contact(request, a.email, "192.0.2.1")).status()).toBe(401);
     }
-    expect(statuses).toEqual([401, 401, 401, 401, 401, 429]);
-    const other = await contact(request, {
-      email: uniqueEmail(),
-      headers: { "x-real-ip": randomIp() },
-    });
-    expect(other.status()).toBe(401);
-  });
-
-  test("the sixth request for one email is refused, whichever IPs send them", async ({
-    request,
-  }) => {
-    const email = uniqueEmail();
-    const statuses: number[] = [];
-    for (let i = 0; i < 6; i++) {
-      statuses.push(
-        (await contact(request, { email, headers: { "x-real-ip": randomIp() } })).status(),
-      );
+    for (let i = 0; i < 5; i++) {
+      expect((await contact(first.request, b.email, `192.0.2.${i + 2}`)).status()).toBe(200);
     }
-    expect(statuses).toEqual([401, 401, 401, 401, 401, 429]);
-  });
-
-  test("a changing x-forwarded-for does not give a new allowance", async ({ request }) => {
-    const realIp = randomIp();
-    const statuses: number[] = [];
-    for (let i = 0; i < 6; i++) {
-      const headers = { "x-real-ip": realIp, "x-forwarded-for": randomIp() };
-      statuses.push((await contact(request, { email: uniqueEmail(), headers })).status());
-    }
-    expect(statuses).toEqual([401, 401, 401, 401, 401, 429]);
-  });
-
-  test("counters are stored under hashes: no IP or email sits readable in the table", async ({
-    request,
-  }) => {
-    const ip = randomIp();
-    const email = uniqueEmail();
-    await contact(request, { email, headers: { "x-real-ip": ip } });
-    // Connected inside the test: with fullyParallel a file-level connection would be closed under it.
-    const sql = postgres("postgres://postgres:postgres@127.0.0.1:54330/postgres", { max: 1 });
-    let rows: { key: string }[];
-    try {
-      rows = await sql<{ key: string }[]>`select key from rate_limits where key like 'contact:%'`;
-    } finally {
-      await sql.end();
-    }
-    expect(rows.length).toBeGreaterThan(0);
-    for (const { key } of rows) {
-      expect(key).toMatch(/^contact:[0-9a-f]{64}$/);
-      expect(key).not.toContain(ip);
-      expect(key).not.toContain("@");
-    }
-  });
+    expect((await contact(first.request, a.email, "192.0.2.9")).status()).toBe(429);
+    expect((await contact(second.request, b.email, "192.0.2.9")).status()).toBe(200);
+  } finally {
+    await Promise.all([first.close(), second.close()]);
+  }
 });

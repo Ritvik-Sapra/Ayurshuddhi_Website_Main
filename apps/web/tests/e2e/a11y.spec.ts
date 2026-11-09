@@ -1,5 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./support/browser";
+
+// Measure the settled colour palette without the page entrance fades.
+test.use({ reducedMotion: "reduce" });
 
 const pages = [
   "/",

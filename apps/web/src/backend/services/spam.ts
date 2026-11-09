@@ -1,4 +1,5 @@
 import "server-only";
+import { siteUrl } from "@/shared/publicEnv";
 import { env } from "@/backend/env";
 
 const SITEVERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
@@ -19,8 +20,13 @@ export async function verifyTurnstile(token: string, ip: string): Promise<boolea
       signal: AbortSignal.timeout(SITEVERIFY_TIMEOUT_MS),
     });
     if (!response.ok) return false;
-    const result: { success?: unknown } = await response.json();
-    return result.success === true;
+    const result: { success?: unknown; hostname?: unknown; action?: unknown } =
+      await response.json();
+    return (
+      result.success === true &&
+      result.hostname === new URL(siteUrl).hostname &&
+      result.action === "web-form"
+    );
   } catch {
     return false;
   }

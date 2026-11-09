@@ -61,7 +61,7 @@ test.describe("verifyTurnstile (fetch mocked; nothing leaves the machine)", () =
     new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
   test("success:true -> true; request shape", async () => {
-    mock(() => json({ success: true }));
+    mock(() => json({ success: true, hostname: "ayurshuddhi.test", action: "web-form" }));
     expect(await verifyTurnstile("tok en&x=1", "203.0.113.9")).toBe(true);
     const { url, init } = calls[0];
     expect(url).toBe("https://challenges.cloudflare.com/turnstile/v0/siteverify");
@@ -74,7 +74,7 @@ test.describe("verifyTurnstile (fetch mocked; nothing leaves the machine)", () =
     expect(init.signal).toBeInstanceOf(AbortSignal);
   });
   test("remoteip omitted for 'unknown'", async () => {
-    mock(() => json({ success: true }));
+    mock(() => json({ success: true, hostname: "ayurshuddhi.test", action: "web-form" }));
     await verifyTurnstile("t", "unknown");
     expect(new URLSearchParams(String(calls[0].init.body)).has("remoteip")).toBe(false);
   });
@@ -109,14 +109,15 @@ test.describe("verifyTurnstile (fetch mocked; nothing leaves the machine)", () =
     expect(dt).toBeGreaterThan(4500);
     expect(dt).toBeLessThan(7000);
   });
-  test("[FINDING] hostname / action / cdata / challenge_ts are NOT checked (token minted for another site or action is accepted)", async () => {
-    mock(() => json({ success: true, hostname: "evil.example", action: "login-on-other-form", cdata: "x", challenge_ts: "2001-01-01T00:00:00Z" }));
-    // If hostname/action were verified this would be false.
-    expect(await verifyTurnstile("t", "1.1.1.1")).toBe(false);
-  });
-  test("error-codes alongside success:true still pass", async () => {
-    mock(() => json({ success: true, "error-codes": ["timeout-or-duplicate"] }));
-    expect(await verifyTurnstile("t", "1.1.1.1")).toBe(true);
+  test("ABUSE-01 rejects successful tokens from the wrong hostname or action", async () => {
+    for (const metadata of [
+      { hostname: "wrong.example", action: "web-form" },
+      { hostname: "ayurshuddhi.test", action: "other-form" },
+      { hostname: "ayurshuddhi.test" },
+    ]) {
+      mock(() => json({ success: true, ...metadata }));
+      expect(await verifyTurnstile("t", "1.1.1.1")).toBe(false);
+    }
   });
   test("max-size token (2048) and unicode token are sent without throwing", async () => {
     mock(() => json({ success: false }));

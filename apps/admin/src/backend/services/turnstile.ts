@@ -1,5 +1,5 @@
 import "server-only";
-import { env } from "@/backend/env";
+import { adminUrl, env } from "@/backend/env";
 
 const SITEVERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 const SITEVERIFY_TIMEOUT_MS = 5_000;
@@ -18,8 +18,13 @@ export async function verifyTurnstile(token: string): Promise<boolean> {
       signal: AbortSignal.timeout(SITEVERIFY_TIMEOUT_MS),
     });
     if (!response.ok) return false;
-    const result: { success?: unknown } = await response.json();
-    return result.success === true;
+    const result: { success?: unknown; hostname?: unknown; action?: unknown } =
+      await response.json();
+    return (
+      result.success === true &&
+      result.hostname === new URL(adminUrl()).hostname &&
+      result.action === "staff-sign-in"
+    );
   } catch {
     return false;
   }

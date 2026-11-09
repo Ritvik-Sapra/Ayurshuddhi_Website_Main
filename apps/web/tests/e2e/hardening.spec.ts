@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./support/browser";
 import { randomUUID } from "node:crypto";
 import { MOCK_SUPABASE_URL, newTestUser, signIn } from "./support/session";
 import { profileRow, seedMember, setRole } from "./support/db";

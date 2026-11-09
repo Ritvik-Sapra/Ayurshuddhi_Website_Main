@@ -73,8 +73,8 @@ test.describe("signInSchema", () => {
     expect(signInSchema.parse({ ...base, email: "  a@b.co  " }).email).toBe("a@b.co");
     expect(ok(signInSchema, { ...base, email: "" })).toBe(false);
     expect(ok(signInSchema, { ...base, email: "   " })).toBe(false);
-    expect(ok(signInSchema, { ...base, email: `${"a".repeat(190)}@b.co` })).toBe(true);
-    expect(ok(signInSchema, { ...base, email: `${"a".repeat(196)}@b.co` })).toBe(false);
+    expect(ok(signInSchema, { ...base, email: `${"a".repeat(249)}@b.co` })).toBe(true);
+    expect(ok(signInSchema, { ...base, email: `${"a".repeat(250)}@b.co` })).toBe(false);
     expect(ok(signInSchema, { ...base, password: "" })).toBe(false);
     expect(ok(signInSchema, { ...base, password: "p".repeat(200) })).toBe(true);
     expect(ok(signInSchema, { ...base, password: "p".repeat(201) })).toBe(false);
@@ -146,7 +146,7 @@ test.describe("password rules", () => {
   });
   test("reset: mismatch and confirm required", () => {
     expect(
-      ok(resetPasswordSchema, { password: "a".repeat(9) + "1", confirmPassword: "a".repeat(10) }),
+      ok(resetPasswordSchema, { password: "a".repeat(9) + "1", confirmPassword: "a".repeat(9) + "1" }),
     ).toBe(true);
     expect(
       ok(resetPasswordSchema, { password: "a".repeat(9) + "1", confirmPassword: "a".repeat(11) }),
@@ -252,8 +252,8 @@ test.describe("completeProfile / profileDetails", () => {
     expect(ok(completeProfileSchema, { ...base, fullName: "A" })).toBe(false);
     expect(ok(completeProfileSchema, { ...base, fullName: " A " })).toBe(false);
     expect(ok(completeProfileSchema, { ...base, fullName: "Ab" })).toBe(true);
-    expect(ok(completeProfileSchema, { ...base, fullName: "a".repeat(100) })).toBe(true);
-    expect(ok(completeProfileSchema, { ...base, fullName: "a".repeat(101) })).toBe(false);
+    expect(ok(completeProfileSchema, { ...base, fullName: "a".repeat(80) })).toBe(true);
+    expect(ok(completeProfileSchema, { ...base, fullName: "a".repeat(81) })).toBe(false);
     expect(ok(completeProfileSchema, { ...base, fullName: "" })).toBe(false);
   });
   test("consent only literal true", () => {
@@ -346,11 +346,11 @@ test.describe("signUpSchema", () => {
     expect("role" in out).toBe(false);
     expect("consent" in out).toBe(false);
   });
-  test("email NOT trimmed here (padded email is rejected, not normalised)", () => {
-    expect(ok(signUpSchema, { ...base, email: " a@b.co" })).toBe(false);
+  test("email is trimmed and bounded", () => {
+    expect(signUpSchema.parse({ ...base, email: " a@b.co" }).email).toBe("a@b.co");
     expect(ok(signUpSchema, { ...base, email: "A@B.CO" })).toBe(true); // case preserved; Supabase lowercases
-    expect(ok(signUpSchema, { ...base, email: `${"a".repeat(190)}@b.co` })).toBe(true);
-    expect(ok(signUpSchema, { ...base, email: `${"a".repeat(196)}@b.co` })).toBe(false);
+    expect(ok(signUpSchema, { ...base, email: `${"a".repeat(249)}@b.co` })).toBe(true);
+    expect(ok(signUpSchema, { ...base, email: `${"a".repeat(250)}@b.co` })).toBe(false);
   });
   test("honeypot website: max 200 here, the handler must check emptiness", () => {
     expect(ok(signUpSchema, { ...base, website: "" })).toBe(true);
@@ -378,20 +378,20 @@ test.describe("contactSchema", () => {
     expect(ok(contactSchema, { ...base, message: "123456789" })).toBe(false);
     expect(ok(contactSchema, { ...base, message: "1234567890" })).toBe(true);
     expect(ok(contactSchema, { ...base, message: "         123456789   " })).toBe(false); // trim before min
-    expect(ok(contactSchema, { ...base, message: "a".repeat(2000) })).toBe(true);
-    expect(ok(contactSchema, { ...base, message: "a".repeat(2001) })).toBe(false);
-    expect(ok(contactSchema, { ...base, email: `${"a".repeat(194)}@b.co` })).toBe(true);
-    expect(ok(contactSchema, { ...base, email: `${"a".repeat(196)}@b.co` })).toBe(false);
+    expect(ok(contactSchema, { ...base, message: "a".repeat(1000) })).toBe(true);
+    expect(ok(contactSchema, { ...base, message: "a".repeat(1001) })).toBe(false);
+    expect(ok(contactSchema, { ...base, email: `${"a".repeat(249)}@b.co` })).toBe(true);
+    expect(ok(contactSchema, { ...base, email: `${"a".repeat(250)}@b.co` })).toBe(false);
   });
-  test("raw (untrimmed) email with trailing newline is rejected by signup/contact", () => {
-    expect(ok(contactSchema, { ...base, email: "a@b.co\n" })).toBe(false);
+  test("embedded CRLF cannot add an email header", () => {
+    expect(ok(contactSchema, { ...base, email: "a@b.co\r\nBcc:x@y.co" })).toBe(false);
     expect(
       ok(signUpSchema, {
         fullName: "As",
         phone: "9876543210",
         password: "a".repeat(9) + "1",
         turnstileToken: TOKEN,
-        email: "a@b.co\n",
+        email: "a@b.co\r\nBcc:x@y.co",
       }),
     ).toBe(false);
   });
@@ -477,7 +477,7 @@ test.describe("bookingRequest", () => {
       expect(ok(bookingFieldsSchema, { ...validBooking(), date: d }), d).toBe(false);
   });
   test("slug regex", () => {
-    expect(ok(bookingFieldsSchema, { ...validBooking(), serviceSlug: "a".repeat(100) })).toBe(true);
+    expect(ok(bookingFieldsSchema, { ...validBooking(), serviceSlug: "a".repeat(80) })).toBe(true);
     expect(ok(bookingFieldsSchema, { ...validBooking(), serviceSlug: "a".repeat(101) })).toBe(
       false,
     );

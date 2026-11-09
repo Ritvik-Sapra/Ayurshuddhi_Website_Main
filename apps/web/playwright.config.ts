@@ -1,3 +1,4 @@
+import { resolve } from "node:path";
 import { defineConfig, devices } from "@playwright/test";
 import { CLINIC_INBOX, TEST_SITE_URL } from "./tests/e2e/support/site";
 import {
@@ -18,8 +19,14 @@ const PORT = 3100;
 /** The specs for apps/admin: they run in the "admin" project only. */
 const ADMIN_SPECS = /[\\/]admin-[^\\/]+\.spec\.ts$/;
 
+const localProviders = {
+  NEXT_FONT_GOOGLE_MOCKED_RESPONSES: resolve(__dirname, "tests/e2e/support/fonts.cjs"),
+  NODE_OPTIONS: `--require "${resolve(__dirname, "tests/e2e/support/siteverify.cjs")}"`,
+};
+
 /** Environment of the app server (and of the second, bot-check-always-fails one). */
 const appEnv = {
+  ...localProviders,
   NEXT_PUBLIC_SUPABASE_URL: "http://localhost:54329",
   NEXT_PUBLIC_SUPABASE_ANON_KEY: "sb_publishable_test",
   DATABASE_URL: "postgres://postgres:postgres@127.0.0.1:54330/postgres",
@@ -39,6 +46,7 @@ const appEnv = {
 
 /** Environment of the admin app (apps/admin): the same throwaway database and Supabase mock. */
 const adminEnv = {
+  ...localProviders,
   DATABASE_URL: appEnv.DATABASE_URL,
   NEXT_PUBLIC_SUPABASE_URL: appEnv.NEXT_PUBLIC_SUPABASE_URL,
   NEXT_PUBLIC_SUPABASE_ANON_KEY: appEnv.NEXT_PUBLIC_SUPABASE_ANON_KEY,

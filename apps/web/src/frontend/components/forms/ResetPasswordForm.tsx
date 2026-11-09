@@ -1,6 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { useForm, useWatch, type FieldPath } from "react-hook-form";
 import { Button } from "@/frontend/components/ui/Button";
@@ -15,9 +16,16 @@ type ResetPasswordFormProps = {
   action: (input: unknown) => Promise<FormResult>;
 };
 
+const subscribe = () => () => {};
+
 /** New password and confirmation, for a member signed in by a reset link. */
 export function ResetPasswordForm({ content, action }: ResetPasswordFormProps) {
   const router = useRouter();
+  const hydrated = useSyncExternalStore(
+    subscribe,
+    () => true,
+    () => false,
+  );
   const {
     register,
     handleSubmit,
@@ -51,6 +59,7 @@ export function ResetPasswordForm({ content, action }: ResetPasswordFormProps) {
   return (
     <form noValidate onSubmit={onSubmit} className="flex flex-col gap-6">
       <PasswordField
+        disabled={!hydrated}
         id="reset-password"
         label={content.passwordLabel}
         value={password}
@@ -59,6 +68,7 @@ export function ResetPasswordForm({ content, action }: ResetPasswordFormProps) {
         {...register("password")}
       />
       <PasswordField
+        disabled={!hydrated}
         id="reset-confirm"
         label={content.confirmLabel}
         value={confirmPassword}
@@ -73,7 +83,7 @@ export function ResetPasswordForm({ content, action }: ResetPasswordFormProps) {
       ) : null}
       <Button
         type="submit"
-        disabled={isSubmitting}
+        disabled={!hydrated || isSubmitting}
         aria-busy={isSubmitting}
         className="w-full md:w-fit"
       >

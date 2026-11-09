@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./support/browser";
 import { randomUUID } from "node:crypto";
 import { BOT_CHECK_FAILED_MESSAGE } from "@ayurshuddhi/shared/constants";
 import { clinicToday } from "@ayurshuddhi/shared/dates";
@@ -104,7 +104,7 @@ test.describe("no token", () => {
             postData: body.replace(`"turnstileToken":"${TURNSTILE_TOKEN}"`, '"turnstileToken":""'),
           });
         }
-        return route.continue();
+        return route.fallback();
       });
       await page.goto(path);
       await fill(page, `no-token-${Date.now()}@example.com`);

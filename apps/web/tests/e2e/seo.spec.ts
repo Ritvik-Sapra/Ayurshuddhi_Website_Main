@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./support/browser";
 import { SERVICES } from "@ayurshuddhi/shared/services";
 import { TEST_SITE_URL } from "./support/site";
 

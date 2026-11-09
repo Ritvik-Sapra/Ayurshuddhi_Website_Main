@@ -1,17 +1,16 @@
 import "server-only";
+import type { SetAllCookies } from "@supabase/ssr";
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { after, NextResponse } from "next/server";
-import { getMemberStatus, isUsable } from "@/backend/services/profile";
+import { getMemberStatus, isDeletedProfile, isUsable } from "@/backend/services/profile";
+import { issueRecoveryGrant } from "@/backend/services/recoveryGrant";
 import { acceptSignUpConsent } from "@/backend/services/signupConsent";
 import { sendWelcomeEmailOnce } from "@/backend/services/welcomeEmail";
 import { createSupabaseServerClient } from "@/backend/supabase/server";
 import { RESET_PASSWORD_PATH, safeNextPath } from "@ayurshuddhi/shared/safeNextPath";
+import { siteUrl } from "@/shared/publicEnv";
 
-/** Where an expired or already-used password-reset link lands (the page shows the expired notice). */
-const FORGOT_PASSWORD_EXPIRED_PATH = "/forgot-password?error=expired";
-
-/** The only `type` values accepted from a confirmation link. */
-const EMAIL_OTP_TYPES: readonly EmailOtpType[] = [
+const types: readonly EmailOtpType[] = [
   "email",
   "signup",
   "recovery",
@@ -19,86 +18,102 @@ const EMAIL_OTP_TYPES: readonly EmailOtpType[] = [
   "magiclink",
   "email_change",
 ];
-
-function isEmailOtpType(value: string | null): value is EmailOtpType {
-  return value !== null && (EMAIL_OTP_TYPES as readonly string[]).includes(value);
-}
-
-/** The link types that confirm a new email/password account: they record consent and earn a welcome email. */
-const SIGNUP_OTP_TYPES: readonly EmailOtpType[] = ["signup", "email"];
-
-/**
- * True when the member just signed in by the link may not use the site yet. A password-reset
- * landing is exempt. If their status cannot be read, err on the side of the complete-profile page,
- * which re-checks and passes them straight on when everything is fine.
- */
-async function needsCompleteProfile(next: string): Promise<boolean> {
-  if (next === RESET_PASSWORD_PATH) return false;
-  try {
-    const supabase = await createSupabaseServerClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    return !user || !isUsable(await getMemberStatus(user.id));
-  } catch {
-    return true;
-  }
-}
-
-/**
- * GET /auth/confirm?token_hash=…&type=…&next=…: the link in Supabase's confirmation emails
- * (sent through our SMTP provider). Verifies the one-time token, which signs the member in, then
- * goes to `next` (a same-site path; /profile by default, like /auth/callback), or first to the
- * complete-profile step if consent is still missing. Confirming a new email sign-up records the
- * agreement made on the sign-up form, so those members go straight in, and also sends a welcome
- * email after the redirect so it cannot slow or break it. A recovery link (type=recovery) lands on
- * /reset-password unless `next` says otherwise. Any problem sends the member to the log-in page,
- * which offers a new sign-up link, or for a recovery link to /forgot-password, which offers a new
- * reset link. The token is never logged.
- */
-export async function handleAuthConfirm(request: Request): Promise<NextResponse> {
-  const { searchParams, origin } = new URL(request.url);
-  const type = searchParams.get("type");
-  // A dead password-reset link asks for a new reset link; any other dead link, a new sign-up one.
-  const failure = NextResponse.redirect(
+const noStore = { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" };
+const failure = (url: URL) =>
+  NextResponse.redirect(
     new URL(
-      type === "recovery" ? FORGOT_PASSWORD_EXPIRED_PATH : "/login?error=confirmation_failed",
-      origin,
+      url.searchParams.get("type") === "recovery"
+        ? "/forgot-password?error=expired"
+        : "/login?error=confirmation_failed",
+      url,
     ),
+    { status: 303, headers: noStore },
   );
 
-  const tokenHash = searchParams.get("token_hash");
-  if (!tokenHash || !isEmailOtpType(type)) return failure;
+function link(url: URL) {
+  const type = types.find((value) => value === url.searchParams.get("type"));
+  const token = url.searchParams.get("token_hash");
+  return type && token && token.length <= 2048 ? { type, token } : null;
+}
 
-  const supabase = await createSupabaseServerClient();
-  const { data, error } = await supabase.auth.verifyOtp({ type, token_hash: tokenHash });
-  if (error) return failure;
+/** Email clients and cross-site navigations must not consume an OTP or sign a browser in. */
+export function showAuthConfirmation(request: Request) {
+  const url = new URL(request.url);
+  if (!link(url)) return failure(url);
+  return new Response(
+    '<!doctype html><html lang="en"><meta charset="utf-8"><title>Confirm your link</title>' +
+      "<main><h1>Confirm your link</h1><p>Continue if you requested this email.</p>" +
+      '<form method="post"><button type="submit">Continue</button></form></main></html>',
+    {
+      headers: {
+        ...noStore,
+        "Content-Type": "text/html; charset=utf-8",
+        "Content-Security-Policy": "default-src 'none'; form-action 'self'; frame-ancestors 'none'",
+      },
+    },
+  );
+}
 
-  const confirmed = data.user;
-  if (confirmed && SIGNUP_OTP_TYPES.includes(type)) {
-    // The address is proven, so the agreement made on the sign-up form can now be recorded.
-    await acceptSignUpConsent(confirmed);
-    if (confirmed.email) {
-      const { id, email } = confirmed;
-      after(() => sendWelcomeEmailOnce({ userId: id, email, siteUrl: origin }));
+export async function handleAuthConfirm(request: Request): Promise<NextResponse> {
+  const url = new URL(request.url);
+  if (request.headers.get("origin") !== url.origin) {
+    return new NextResponse(null, { status: 403, headers: noStore });
+  }
+  const input = link(url);
+  if (!input) return failure(url);
+  const { type, token } = input;
+  const current = await createSupabaseServerClient();
+  const {
+    data: { user: existing },
+  } = await current.auth.getUser();
+
+  // Stage the OTP session until its identity is known. An email link cannot replace another account.
+  let sessionCookies: Parameters<SetAllCookies>[0] = [];
+  const supabase = await createSupabaseServerClient((changes) => {
+    sessionCookies = changes;
+  });
+  const {
+    data: { user },
+    error,
+  } = await supabase.auth.verifyOtp({ type, token_hash: token });
+  if (
+    error ||
+    !user ||
+    (existing && existing.id !== user.id) ||
+    (await isDeletedProfile(user.id))
+  ) {
+    return failure(url);
+  }
+
+  if (type === "recovery") {
+    try {
+      await issueRecoveryGrant(user.id);
+    } catch {
+      return failure(url);
+    }
+  }
+  if (type === "signup" || type === "email") {
+    await acceptSignUpConsent(user);
+    if (user.email) {
+      const { id, email } = user;
+      after(() => sendWelcomeEmailOnce({ userId: id, email, siteUrl }));
     }
   }
 
-  // A recovery link should land on the new-password page unless the link says otherwise.
-  const fallback = type === "recovery" ? RESET_PASSWORD_PATH : undefined;
-  const next = searchParams.has("next")
-    ? safeNextPath(searchParams.get("next"))
-    : (fallback ?? safeNextPath(null));
-
-  // The email is now proven, so this is the first moment an account may be treated as real. Like
-  // /auth/callback, send a member who still cannot book or contact the clinic (no consent on
-  // record, e.g. the terms changed since they signed up) to the one step that records it. Nothing
-  // was written for them at sign-up.
-  const path = (await needsCompleteProfile(next))
-    ? `/signup?complete=1&next=${encodeURIComponent(next)}`
-    : next;
-
-  const target = new URL(path, origin);
-  // Belt and braces: never leave this origin, whatever the path parsed to.
-  return NextResponse.redirect(target.origin === origin ? target : new URL("/profile", origin));
+  const next =
+    type === "recovery" ? RESET_PASSWORD_PATH : safeNextPath(url.searchParams.get("next"));
+  let path = next;
+  if (type !== "recovery") {
+    const usable = await getMemberStatus(user.id)
+      .then(isUsable)
+      .catch(() => false);
+    if (!usable) path = `/signup?complete=1&next=${encodeURIComponent(next)}`;
+  }
+  const target = new URL(path, url);
+  const response = NextResponse.redirect(
+    target.origin === url.origin ? target : new URL("/profile", url),
+    { status: 303, headers: noStore },
+  );
+  for (const { name, value, options } of sessionCookies) response.cookies.set(name, value, options);
+  return response;
 }

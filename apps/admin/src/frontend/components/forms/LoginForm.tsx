@@ -11,9 +11,9 @@ import { buttonClass } from "@/frontend/lib/ui";
 type LoginFormProps = {
   /** Server action: email + password sign-in. */
   passwordAction: (
-    previous: { error: "invalid" | "failed" | "bot" } | null,
+    previous: { error: "invalid" | "failed" | "bot" | "limited" | "unavailable" } | null,
     formData: FormData,
-  ) => Promise<{ error: "invalid" | "failed" | "bot" } | null>;
+  ) => Promise<{ error: "invalid" | "failed" | "bot" | "limited" | "unavailable" } | null>;
   /** Server action: starts the Google redirect. */
   googleAction: () => Promise<void>;
   /** An error carried back in the URL (a failed Google or callback round trip). */

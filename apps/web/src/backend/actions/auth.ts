@@ -5,6 +5,9 @@ import { requestIp } from "@/backend/requestContext";
 import { checkRateLimit } from "@/backend/services/rateLimit";
 import { isCaptchaError, verifyBeforeSupabase } from "@/backend/services/spam";
 import { createSupabaseServerClient } from "@/backend/supabase/server";
+import { clearRecoveryGrant } from "@/backend/services/recoveryGrant";
+import { safeNextPath } from "@ayurshuddhi/shared/safeNextPath";
+import { siteUrl } from "@/shared/publicEnv";
 import { BOT_CHECK_FAILED_MESSAGE } from "@ayurshuddhi/shared/constants";
 import type { FormResult } from "@ayurshuddhi/shared/schemas/result";
 import { signInSchema } from "@ayurshuddhi/shared/schemas/signin";
@@ -67,9 +70,24 @@ export async function signInAction(input: unknown): Promise<FormResult> {
     : { ok: false, message: "We couldn't sign you in. Please try again." };
 }
 
-/** Ends the session (clears the Supabase cookies) and returns to the log-in page. */
+/** Start OAuth on the server so the PKCE verifier and session can both be HttpOnly. */
+export async function googleSignInAction(next: unknown): Promise<string | null> {
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase.auth.signInWithOAuth({
+    provider: "google",
+    options: {
+      redirectTo: `${siteUrl}/auth/callback?next=${encodeURIComponent(safeNextPath(next))}`,
+      skipBrowserRedirect: true,
+    },
+  });
+  return error ? null : data.url;
+}
+
+/** Revokes all sessions in Supabase and clears this browser’s cookies. */
 export async function signOutAction(): Promise<void> {
   const supabase = await createSupabaseServerClient();
-  await supabase.auth.signOut();
+  await clearRecoveryGrant().catch(() => {});
+  const { error } = await supabase.auth.signOut({ scope: "global" });
+  if (error) throw new Error("Sign-out failed. Please try again.");
   redirect("/login");
 }

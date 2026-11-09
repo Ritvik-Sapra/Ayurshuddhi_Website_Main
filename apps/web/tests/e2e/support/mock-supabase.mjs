@@ -1,10 +1,18 @@
 // Stand-in for the Supabase Auth API during e2e runs, so the server never reaches a real project.
 // Users are encoded in fake access tokens by tests/e2e/support/session.ts; only those are accepted.
 // It also stands in for the Resend API (POST /emails), which the app reaches through RESEND_BASE_URL.
+import postgres from "postgres";
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import { createServer as createTcpServer } from "node:net";
 import { fakeAccessToken, idForEmail } from "./ids.mjs";
+
+// Fixed loopback database only. Fixture JWTs register on first use; never recreate a revoked row.
+const sql = postgres(
+  `postgres://postgres:postgres@127.0.0.1:${Number(process.env.TEST_DB_PORT ?? 54330)}/postgres`,
+  { max: 2 },
+);
+const sessionsSeen = new Map();
 
 const PORT = Number(process.env.MOCK_SUPABASE_PORT ?? 54329);
 
@@ -199,6 +207,25 @@ const server = createServer(async (request, response) => {
   if (path === "/__register") {
     passwords.set(url.searchParams.get("email") ?? "", url.searchParams.get("password") ?? "");
     return send(200, { ok: true });
+  }
+
+  const bearer = (request.headers.authorization ?? "").replace(/^Bearer /, "");
+  const authenticated = userFromToken(request.headers.authorization);
+  let claims;
+  if (authenticated) {
+    claims = JSON.parse(Buffer.from(bearer.split(".")[1], "base64url").toString());
+    if (claims.session_id) {
+      if (!sessionsSeen.has(claims.session_id)) {
+        sessionsSeen.set(
+          claims.session_id,
+          sql`
+          insert into auth.sessions (id, user_id) values (${claims.session_id}, ${authenticated.id})
+          on conflict do nothing
+        `.execute(),
+        );
+      }
+      await sessionsSeen.get(claims.session_id);
+    }
   }
 
   if (path === "/auth/v1/user" && (request.method === "GET" || request.method === "PUT")) {
@@ -498,6 +525,7 @@ const server = createServer(async (request, response) => {
         email: user.email,
         fullName: user.user_metadata?.full_name,
         aal: "aal2",
+        sessionId: claims.session_id,
       });
       return send(200, {
         access_token: token,
@@ -509,7 +537,17 @@ const server = createServer(async (request, response) => {
     }
   }
 
-  if (path === "/auth/v1/logout") return send(204);
+  if (path === "/auth/v1/logout") {
+    if (!authenticated) return send(401, { msg: "invalid JWT" });
+    const scope = url.searchParams.get("scope") ?? "global";
+    if (scope === "global")
+      await sql`delete from auth.sessions where user_id = ${authenticated.id}`;
+    else if (scope === "local")
+      await sql`delete from auth.sessions where id = ${claims.session_id}`;
+    else if (scope === "others")
+      await sql`delete from auth.sessions where user_id = ${authenticated.id} and id <> ${claims.session_id}`;
+    return send(204);
+  }
 
   return send(404, { code: 404, error_code: "not_found", msg: "mock: not implemented" });
 });

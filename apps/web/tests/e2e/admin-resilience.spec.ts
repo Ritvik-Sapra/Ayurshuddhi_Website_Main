@@ -1,4 +1,4 @@
-import { expect, test, type BrowserContext } from "@playwright/test";
+import { expect, test, type BrowserContext } from "./support/browser";
 import { seedFaultAdmin, seedMember, setRole } from "./support/db";
 import { newTestUser, signIn, type TestUser } from "./support/session";
 import {

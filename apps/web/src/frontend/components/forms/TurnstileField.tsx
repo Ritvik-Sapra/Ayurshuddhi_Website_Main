@@ -5,9 +5,9 @@ import { useImperativeHandle, useRef, useState, useSyncExternalStore, type Ref }
 import { publicEnv } from "@/shared/publicEnv";
 
 // Module-level so the widget is not re-rendered by a new object on every render.
-const NORMAL = { size: "normal" } as const;
+const NORMAL = { size: "normal", action: "web-form" } as const;
 // The normal widget is 300px wide; below ~350px (a 320px phone) the compact one fits.
-const COMPACT = { size: "compact" } as const;
+const COMPACT = { size: "compact", action: "web-form" } as const;
 const NARROW = "(max-width: 22rem)";
 
 function subscribeNarrow(onChange: () => void) {

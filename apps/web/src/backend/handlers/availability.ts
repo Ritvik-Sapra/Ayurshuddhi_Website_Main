@@ -1,3 +1,4 @@
+import "server-only";
 import { NextResponse } from "next/server";
 import { sql } from "drizzle-orm";
 import { db } from "@/backend/db/client";
@@ -23,13 +24,18 @@ export function availabilityOptions() {
   return new Response(null, { status: 204, headers: { ...NO_STORE, Allow: "GET, OPTIONS" } });
 }
 
+function uniqueQuery(request: Request, expected: readonly string[]) {
+  const params = new URL(request.url).searchParams;
+  if (params.size !== expected.length || expected.some((key) => params.getAll(key).length !== 1)) {
+    return null;
+  }
+  return Object.fromEntries(params);
+}
+
 export async function getAvailability(request: Request) {
-  const { searchParams } = new URL(request.url);
-  const parsed = availabilityQuerySchema.safeParse({
-    practitionerId: searchParams.get("practitionerId"),
-    serviceId: searchParams.get("serviceId"),
-    date: searchParams.get("date"),
-  });
+  const parsed = availabilityQuerySchema.safeParse(
+    uniqueQuery(request, ["practitionerId", "serviceId", "date"]),
+  );
   if (!parsed.success) {
     return NextResponse.json({ error: "Invalid request" }, { status: 400, headers: NO_STORE });
   }
@@ -70,11 +76,9 @@ export async function getAvailability(request: Request) {
  * inside the query.
  */
 export async function getAvailabilityDays(request: Request) {
-  const { searchParams } = new URL(request.url);
-  const parsed = availabilityDaysQuerySchema.safeParse({
-    practitionerId: searchParams.get("practitionerId"),
-    serviceId: searchParams.get("serviceId"),
-  });
+  const parsed = availabilityDaysQuerySchema.safeParse(
+    uniqueQuery(request, ["practitionerId", "serviceId"]),
+  );
   if (!parsed.success) {
     return NextResponse.json(
       { error: "Invalid request" },

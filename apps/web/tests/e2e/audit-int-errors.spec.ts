@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./support/browser";
 import { randomUUID } from "node:crypto";
 import {
   ADMIN,
@@ -60,7 +60,7 @@ test.describe("error paths", () => {
     logOffset = logMark(LOG_WEB);
   });
 
-  test("malformed bodies on POST /api/book and /api/contact: 400, never 5xx, never a stack", async () => {
+  test("malformed bodies on POST /api/book and /api/contact: 4xx, never 5xx, never a stack", async () => {
     const m = await freshMember();
     const bodies: [string, string | undefined, string][] = [
       ["not json", "{", "application/json"],
@@ -90,7 +90,7 @@ test.describe("error paths", () => {
           path,
           name,
           r.status < 500,
-          [400, 413].includes(r.status) || r.status === 200,
+          [400, 413, 415].includes(r.status) || r.status === 200,
         ]).toEqual([path, name, true, true]);
         expectClean(r, `${path} ${name}`);
       }

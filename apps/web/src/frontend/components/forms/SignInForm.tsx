@@ -25,11 +25,18 @@ type SignInFormProps = {
   /** True when the page was reached from a failed OAuth callback (/login?error=auth). */
   authFailed?: boolean;
   /** Server Action (signInAction): verifies the bot check and signs the member in. */
+  googleAction: (next: string) => Promise<string | null>;
   action: (input: unknown) => Promise<FormResult>;
 };
 
 /** Sign-in form (Figma: Sign In frames): Google, or email and password through Supabase Auth. */
-export function SignInForm({ copy, next, authFailed = false, action }: SignInFormProps) {
+export function SignInForm({
+  copy,
+  next,
+  authFailed = false,
+  action,
+  googleAction,
+}: SignInFormProps) {
   const router = useRouter();
   const {
     register,
@@ -73,7 +80,12 @@ export function SignInForm({ copy, next, authFailed = false, action }: SignInFor
 
   return (
     <form noValidate onSubmit={onSubmit} className="flex flex-col gap-6">
-      <GoogleButton label={copy.googleLabel} errorMessage={copy.authErrorMessage} next={next} />
+      <GoogleButton
+        googleAction={googleAction}
+        label={copy.googleLabel}
+        errorMessage={copy.authErrorMessage}
+        next={next}
+      />
       <OrDivider label={copy.dividerLabel} />
       <FormField label={copy.emailLabel} htmlFor="signin-email" error={errors.email?.message}>
         <input

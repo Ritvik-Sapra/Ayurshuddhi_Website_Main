@@ -1,9 +1,10 @@
-import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { confirmEmailLink, openFixtureRecovery } from "./support/confirm";
+import { expect, test, type BrowserContext, type Page } from "./support/browser";
 import { randomUUID } from "node:crypto";
 import { passwordSchema, resetPasswordSchema } from "@ayurshuddhi/shared/schemas/password";
 import { signUpSchema } from "@ayurshuddhi/shared/schemas/signup";
 import { emailsTo } from "./support/emails";
-import { MOCK_SUPABASE_URL, newTestUser, signIn } from "./support/session";
+import { MOCK_SUPABASE_URL } from "./support/session";
 import { TURNSTILE_TOKEN } from "./support/turnstile";
 
 // Passwords are only ever handled by Supabase Auth (here: the local mock in support/). The value
@@ -91,9 +92,8 @@ test.describe("password inputs", () => {
     await expect(signup).toHaveAttribute("autocomplete", "new-password");
   });
 
-  test("the reset page asks for new-password twice", async ({ page, context, baseURL }) => {
-    await signIn(context, baseURL!, newTestUser());
-    await page.goto("/reset-password");
+  test("the reset page asks for new-password twice", async ({ page }) => {
+    await openFixtureRecovery(page);
     for (const name of ["New password", "Confirm new password"]) {
       const input = page.getByLabel(name, { exact: true });
       await expect(input).toHaveAttribute("type", "password");
@@ -210,9 +210,8 @@ test.describe("the password goes nowhere but Supabase", () => {
     await expectNoPasswordAnywhere(page, context);
   });
 
-  test("after a rejected password reset", async ({ page, context, baseURL }) => {
-    await signIn(context, baseURL!, newTestUser());
-    await page.goto("/reset-password");
+  test("after a rejected password reset", async ({ page, context }) => {
+    await openFixtureRecovery(page);
     await page.getByLabel("New password", { exact: true }).fill(PASSWORD);
     await page.getByLabel("Confirm new password").fill("a-different-fake-one");
     await page.getByRole("button", { name: "Save new password" }).click();
@@ -280,7 +279,7 @@ test.describe("reset password by email", () => {
     const email = newAddress();
     await register(email);
     await requestReset(page, email);
-    await page.goto(await resetLink(email));
+    await confirmEmailLink(page, await resetLink(email));
     await expect(page).toHaveURL(/\/reset-password$/);
     return email;
   }
@@ -313,8 +312,14 @@ test.describe("reset password by email", () => {
   }) => {
     const email = await openResetPage(page);
     await expect(page.getByRole("heading", { name: "Choose a new password" })).toBeVisible();
+    const [grant] = (await context.cookies()).filter(({ name }) => name === "password-recovery");
+    expect(Boolean(grant)).toBe(true);
     await chooseNewPassword(page, NEW_PASSWORD);
     await expect(page).toHaveURL(/\/profile$/);
+    // Reinsert the pre-submit cookie. A cleared browser cookie alone would not prevent replay.
+    await context.addCookies([grant]);
+    await page.goto("/reset-password");
+    await expectExpiredNotice(page);
 
     // Every other session of the account was signed out.
     const urls: string[] = (await (await fetch(`${MOCK_SUPABASE_URL}/__urls-seen`)).json()).urls;
@@ -328,7 +333,7 @@ test.describe("reset password by email", () => {
   });
 
   test("an invalid link sends the member to ask for a new one", async ({ page, request }) => {
-    await page.goto("/auth/confirm?token_hash=recovery%3Anot-a-real-token&type=recovery");
+    await confirmEmailLink(page, "/auth/confirm?token_hash=recovery%3Anot-a-real-token&type=recovery");
     await expectExpiredNotice(page);
     expect(await (await request.get("/api/me")).json()).toEqual({ user: null });
   });
@@ -339,11 +344,11 @@ test.describe("reset password by email", () => {
     await requestReset(page, email);
     const link = await resetLink(email);
 
-    await page.goto(link);
+    await confirmEmailLink(page, link);
     await expect(page).toHaveURL(/\/reset-password$/);
     // Opened again (here with no session, as in another browser), the same link is dead.
     await context.clearCookies();
-    await page.goto(link);
+    await confirmEmailLink(page, link);
     await expectExpiredNotice(page);
   });
 
@@ -352,7 +357,7 @@ test.describe("reset password by email", () => {
     await register(email);
     await requestReset(page, email);
     const link = (await resetLink(email)).replace("type=recovery", "type=email");
-    await page.goto(link);
+    await confirmEmailLink(page, link);
     await expect(page).toHaveURL(/\/login\?error=confirmation_failed$/);
   });
 
@@ -367,7 +372,7 @@ test.describe("reset password by email", () => {
     const email = newAddress();
     await register(email);
     await requestReset(page, email);
-    await page.goto(await resetLink(email));
+    await confirmEmailLink(page, await resetLink(email));
     await chooseNewPassword(page, OLD_PASSWORD);
     await expect(
       page.getByText("Please choose a different password from your current one").first(),

@@ -1,5 +1,5 @@
 import "server-only";
-import { desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/backend/db/client";
 import { consentLogs, profiles } from "@ayurshuddhi/db/schema";
 import {
@@ -43,6 +43,12 @@ export async function recordConsent(
     // consent_logs.user_id references profiles, and a profiles row can be missing (deleted by
     // hand in the dashboard): make sure it exists first.
     await tx.insert(profiles).values({ id: userId }).onConflictDoNothing({ target: profiles.id });
+    const [active] = await tx
+      .update(profiles)
+      .set({ termsAcceptedAt: action === "granted" ? sql`now()` : null })
+      .where(and(eq(profiles.id, userId), isNull(profiles.deletedAt)))
+      .returning({ id: profiles.id });
+    if (!active) throw new Error("Inactive profile");
     await tx.insert(consentLogs).values({
       userId,
       action,
@@ -50,10 +56,6 @@ export async function recordConsent(
       privacyVersion: PRIVACY_VERSION,
       source,
     });
-    await tx
-      .update(profiles)
-      .set({ termsAcceptedAt: action === "granted" ? sql`now()` : null })
-      .where(eq(profiles.id, userId));
   });
 }
 

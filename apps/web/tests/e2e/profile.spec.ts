@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type BrowserContext } from "@playwright/test";
+import { expect, test, type BrowserContext } from "./support/browser";
 import { addDays, clinicToday, formatClinicDay } from "@ayurshuddhi/shared/dates";
 import {
   profileRow,

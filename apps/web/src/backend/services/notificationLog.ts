@@ -10,15 +10,18 @@ import { notificationLog } from "@ayurshuddhi/db/schema";
  * Appends a row to `notification_log` for an email we sent (or failed to send). `error` is a short
  * provider code, never a message, so no address or other personal data lands in the table.
  */
-export async function recordNotification(entry: {
-  userId: string;
-  bookingId?: string;
-  template: string;
-  status: "sent" | "failed";
-  providerId?: string;
-  error?: string;
-}): Promise<void> {
-  await db.insert(notificationLog).values({
+export async function recordNotification(
+  entry: {
+    userId: string;
+    bookingId?: string;
+    template: string;
+    status: "sent" | "failed";
+    providerId?: string;
+    error?: string;
+  },
+  executor: Pick<typeof db, "insert"> = db,
+): Promise<void> {
+  await executor.insert(notificationLog).values({
     userId: entry.userId,
     bookingId: entry.bookingId,
     channel: "email",
@@ -30,8 +33,12 @@ export async function recordNotification(entry: {
 }
 
 /** True when an email of this template was already sent to the user (failed attempts don't count). */
-export async function hasSentNotification(userId: string, template: string): Promise<boolean> {
-  const rows = await db
+export async function hasSentNotification(
+  userId: string,
+  template: string,
+  executor: Pick<typeof db, "select"> = db,
+): Promise<boolean> {
+  const rows = await executor
     .select({ id: notificationLog.id })
     .from(notificationLog)
     .where(

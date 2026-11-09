@@ -13,6 +13,7 @@ type SignUpFormProps = {
   /** Safe path to continue to once the account exists. */
   next: string;
   /** Server Action for the email form (see src/backend/actions/signup.ts). */
+  googleAction: (next: string) => Promise<string | null>;
   action: (input: unknown, next: string) => Promise<FormResult>;
 };
 
@@ -22,7 +23,7 @@ type SignUpFormProps = {
  * After an email sign-up the card shows only "check your email to confirm your account": the
  * Google button, the form and the log-in link go away, since there is nothing left to do here.
  */
-export function SignUpForm({ content, next, action }: SignUpFormProps) {
+export function SignUpForm({ content, next, action, googleAction }: SignUpFormProps) {
   const [confirmEmail, setConfirmEmail] = useState(false);
 
   return (
@@ -38,6 +39,7 @@ export function SignUpForm({ content, next, action }: SignUpFormProps) {
       ) : (
         <>
           <GoogleButton
+            googleAction={googleAction}
             label={content.googleLabel}
             errorMessage={content.authErrorMessage}
             next={next}

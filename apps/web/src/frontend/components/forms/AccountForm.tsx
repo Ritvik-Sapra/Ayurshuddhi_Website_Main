@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { type BaseSyntheticEvent, useRef } from "react";
+import { type BaseSyntheticEvent, useRef, useSyncExternalStore } from "react";
 import { useForm, type FieldPath, type Resolver, useWatch } from "react-hook-form";
 import { ConsentField, SignUpAgreement } from "@/frontend/components/forms/ConsentField";
 import {
@@ -36,6 +36,8 @@ type AccountFormProps = Mode & {
 /** The sign-up fields plus the consent checkbox, which only the complete-profile step shows. */
 type AccountFormValues = SignUpFormValues & { consent?: boolean };
 
+const subscribe = () => () => {};
+
 const FIELDS: readonly FieldPath<AccountFormValues>[] = [
   "fullName",
   "phone",
@@ -55,6 +57,11 @@ export function AccountForm(props: AccountFormProps) {
   const { content, next, action, onCheckEmail } = props;
   const { fields, complete, authErrorMessage } = content;
   const signup = props.mode === "signup";
+  const hydrated = useSyncExternalStore(
+    subscribe,
+    () => true,
+    () => false,
+  );
 
   const {
     register,
@@ -120,6 +127,7 @@ export function AccountForm(props: AccountFormProps) {
         >
           <input
             id={id("name")}
+            disabled={!hydrated}
             type="text"
             autoComplete="name"
             placeholder={fields.fullName.placeholder}
@@ -132,6 +140,7 @@ export function AccountForm(props: AccountFormProps) {
         <FormField label={fields.phone.label} htmlFor={id("phone")} error={errors.phone?.message}>
           <input
             id={id("phone")}
+            disabled={!hydrated}
             type="tel"
             autoComplete="tel"
             placeholder={fields.phone.placeholder}
@@ -159,6 +168,7 @@ export function AccountForm(props: AccountFormProps) {
           </FormField>
           <PasswordField
             id={id("password")}
+            disabled={!hydrated}
             label={fields.password.label}
             value={password}
             error={errors.password?.message}
@@ -168,6 +178,7 @@ export function AccountForm(props: AccountFormProps) {
           />
           <PasswordField
             id={id("confirm-password")}
+            disabled={!hydrated}
             label={fields.confirmPassword.label}
             value={confirmPassword}
             error={errors.confirmPassword?.message}
@@ -195,7 +206,12 @@ export function AccountForm(props: AccountFormProps) {
       {signup ? (
         <SignUpAgreement id={id("agreement")} />
       ) : (
-        <ConsentField id={id("consent")} error={errors.consent?.message} {...register("consent")} />
+        <ConsentField
+          disabled={!hydrated}
+          id={id("consent")}
+          error={errors.consent?.message}
+          {...register("consent")}
+        />
       )}
 
       {signup ? (
@@ -225,7 +241,7 @@ export function AccountForm(props: AccountFormProps) {
 
       <Button
         type="submit"
-        disabled={isSubmitting || (signup && (!token || !passwordReady))}
+        disabled={!hydrated || isSubmitting || (signup && (!token || !passwordReady))}
         aria-busy={isSubmitting}
         className="w-full md:w-fit"
       >

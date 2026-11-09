@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import { db } from "@/backend/db/client";
 import { practitionerServices, practitioners, services } from "@ayurshuddhi/db/schema";
 
@@ -18,8 +18,11 @@ export type BookableService = {
  * service, the first by name takes its bookings: /book shows that practitioner's slots and
  * POST /api/book books with them, both through this query, so the two always agree.
  */
-async function queryBookable(slug?: string): Promise<(BookableService & { sortOrder: number })[]> {
-  return db
+async function queryBookable(
+  slug?: string,
+  executor: Pick<typeof db, "selectDistinctOn"> = db,
+): Promise<(BookableService & { sortOrder: number })[]> {
+  return executor
     .selectDistinctOn([services.id], {
       serviceId: services.id,
       slug: services.slug,
@@ -39,7 +42,11 @@ async function queryBookable(slug?: string): Promise<(BookableService & { sortOr
       ),
     )
     .where(
-      slug ? and(eq(services.active, true), eq(services.slug, slug)) : eq(services.active, true),
+      and(
+        eq(services.active, true),
+        sql`'in_person' = any(${services.consultationTypes})`,
+        slug === undefined ? undefined : eq(services.slug, slug),
+      ),
     )
     .orderBy(asc(services.id), asc(practitioners.name), asc(practitioners.id));
 }
@@ -64,7 +71,10 @@ export async function getBookableServices(): Promise<BookableService[]> {
 }
 
 /** One bookable service by slug, or undefined when it is unknown, inactive or has no practitioner. */
-export async function getBookableService(slug: string): Promise<BookableService | undefined> {
-  const [row] = await queryBookable(slug);
+export async function getBookableService(
+  slug: string,
+  executor?: Pick<typeof db, "selectDistinctOn">,
+): Promise<BookableService | undefined> {
+  const [row] = await queryBookable(slug, executor);
   return row ? toBookable(row) : undefined;
 }

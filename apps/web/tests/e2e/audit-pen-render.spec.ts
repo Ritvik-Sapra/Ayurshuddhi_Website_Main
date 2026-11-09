@@ -1,4 +1,4 @@
-import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { expect, test, type BrowserContext, type Page } from "./support/browser";
 import { randomUUID } from "node:crypto";
 import postgres from "postgres";
 import { loadSeed } from "../audit-support/paths";

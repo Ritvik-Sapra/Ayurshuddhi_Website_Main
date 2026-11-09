@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./support/browser";
 import { BOT_CHECK_FAILED_MESSAGE } from "@ayurshuddhi/shared/constants";
 import { MOCK_SUPABASE_URL } from "./support/session";
 import { CAPTCHA_SERVER_URL, TURNSTILE_TOKEN } from "./support/turnstile";

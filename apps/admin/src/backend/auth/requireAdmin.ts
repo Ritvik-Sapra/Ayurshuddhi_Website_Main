@@ -2,6 +2,7 @@ import "server-only";
 import { and, eq, isNull } from "drizzle-orm";
 import { forbidden, redirect, unstable_rethrow } from "next/navigation";
 import { cache } from "react";
+import { hasAuthSession } from "@ayurshuddhi/db/authSession";
 import { profiles } from "@ayurshuddhi/db/schema";
 import { db } from "@/backend/db/client";
 import { isMfaRequired } from "@/backend/env";
@@ -105,6 +106,18 @@ async function loadAdmin(mode: "page" | "action"): Promise<AdminSession> {
       if (authUnavailable(error)) return { status: "unavailable" };
       // An address that was never confirmed is "not signed in".
       if (!user?.email_confirmed_at) return { status: "signed_out" };
+      const { data, error: claimsError } = await withTimeout(
+        supabase.auth.getClaims(),
+        TIMEOUTS.auth,
+        "auth getClaims",
+      );
+      if (authUnavailable(claimsError)) return { status: "unavailable" };
+      if (
+        claimsError ||
+        !(await withTimeout(hasAuthSession(db, data?.claims, user.id), TIMEOUTS.db, "auth session"))
+      ) {
+        return { status: "signed_out" };
+      }
       const [profile] = await withTimeout(profileOf(user.id), TIMEOUTS.db, "profile query");
       const admin = asAdmin(user, profile);
       return admin ? { status: "admin", admin, aal2: null } : { status: "forbidden" };
@@ -125,6 +138,15 @@ async function loadAdmin(mode: "page" | "action"): Promise<AdminSession> {
     if (authUnavailable(userError)) return { status: "unavailable" };
     const user = userData.user;
     if (!user?.email_confirmed_at || user.id !== sub) return { status: "signed_out" };
+    if (
+      !(await withTimeout(
+        hasAuthSession(db, verified?.claims, user.id),
+        TIMEOUTS.db,
+        "auth session",
+      ))
+    ) {
+      return { status: "signed_out" };
+    }
     const admin = asAdmin(user, profile);
     return admin
       ? { status: "admin", admin, aal2: verified?.claims.aal === "aal2" }

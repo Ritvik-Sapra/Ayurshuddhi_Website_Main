@@ -1,7 +1,9 @@
 import "server-only";
+import { cache } from "react";
 import type { User } from "@supabase/supabase-js";
 import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@/backend/db/client";
+import { hasAuthSession } from "@ayurshuddhi/db/authSession";
 import { profiles } from "@ayurshuddhi/db/schema";
 import { hasActiveConsent } from "@/backend/services/consent";
 import { createSupabaseServerClient } from "@/backend/supabase/server";
@@ -47,7 +49,7 @@ export async function getMemberStatus(userId: string): Promise<MemberStatus> {
     db
       .select({ fullName: profiles.fullName, phone: profiles.phone })
       .from(profiles)
-      .where(eq(profiles.id, userId))
+      .where(and(eq(profiles.id, userId), isNull(profiles.deletedAt)))
       .limit(1),
     hasActiveConsent(userId),
   ]);
@@ -63,12 +65,29 @@ async function readProfile(userId: string) {
       phone: profiles.phone,
       avatarUrl: profiles.avatarUrl,
       createdAt: profiles.createdAt,
+      deletedAt: profiles.deletedAt,
     })
     .from(profiles)
     .where(eq(profiles.id, userId))
     .limit(1);
   return row;
 }
+
+/** Missing rows can be recreated. A soft-deleted row is a deliberate access denial. */
+export async function isDeletedProfile(userId: string): Promise<boolean> {
+  return Boolean((await readProfile(userId))?.deletedAt);
+}
+
+export const getVerifiedMemberUser = cache(async () => {
+  const supabase = await createSupabaseServerClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user?.email_confirmed_at) return null;
+  const { data, error } = await supabase.auth.getClaims();
+  if (error || !(await hasAuthSession(db, data?.claims, user.id))) return null;
+  return !(await isDeletedProfile(user.id)) ? user : null;
+});
 
 function metadataString(metadata: Record<string, unknown>, key: string): string | null {
   const value = metadata[key];
@@ -90,6 +109,8 @@ export async function syncProfileFromAuth(user: User) {
   const metadataPhone = metadataString(metadata, "phone")?.trim();
   const phoneFromAuth = metadataPhone ? normaliseIndianMobile(metadataPhone) : null;
   let row = await readProfile(user.id);
+
+  if (row?.deletedAt) return { row: undefined, fullNameFromAuth, avatarFromAuth };
 
   if (!row && !user.email_confirmed_at) {
     // Never create a profile for an address nobody has proven they own.
@@ -113,10 +134,10 @@ export async function syncProfileFromAuth(user: User) {
     await db
       .update(profiles)
       .set({ phone: phoneFromAuth })
-      .where(and(eq(profiles.id, user.id), isNull(profiles.phone)));
+      .where(and(eq(profiles.id, user.id), isNull(profiles.phone), isNull(profiles.deletedAt)));
     row = { ...row, phone: phoneFromAuth };
   }
-  return { row, fullNameFromAuth, avatarFromAuth };
+  return { row: row?.deletedAt ? undefined : row, fullNameFromAuth, avatarFromAuth };
 }
 
 /**
@@ -125,14 +146,11 @@ export async function syncProfileFromAuth(user: User) {
  * picture fall back to the auth user's metadata; a missing profiles row is recreated from it.
  */
 export async function getCurrentMember(): Promise<CurrentMember | null> {
-  const supabase = await createSupabaseServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  // A session whose email was never confirmed is "not signed in" (and gets no profile row).
-  if (!user?.email_confirmed_at) return null;
+  const user = await getVerifiedMemberUser();
+  if (!user) return null;
 
   const { row, fullNameFromAuth, avatarFromAuth } = await syncProfileFromAuth(user);
+  if (!row) return null;
 
   return {
     id: user.id,

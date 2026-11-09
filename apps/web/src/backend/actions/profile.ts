@@ -1,5 +1,6 @@
 "use server";
 import "server-only";
+import { isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/backend/db/client";
@@ -7,7 +8,7 @@ import { dbErrorCode } from "@ayurshuddhi/db/errors";
 import { profiles } from "@ayurshuddhi/db/schema";
 import { recordConsent } from "@/backend/services/consent";
 import { checkRateLimit } from "@/backend/services/rateLimit";
-import { createSupabaseServerClient } from "@/backend/supabase/server";
+import { getVerifiedMemberUser } from "@/backend/services/profile";
 import { completeProfileSchema } from "@ayurshuddhi/shared/schemas/completeProfile";
 import { profileDetailsSchema } from "@ayurshuddhi/shared/schemas/profileDetails";
 import type { FormResult } from "@ayurshuddhi/shared/schemas/result";
@@ -22,11 +23,8 @@ const EDIT_LIMIT = { max: 10, windowMs: 60 * 60 * 1000 };
  * (the verified `getUser()` id, never anything the client sends). Then continues to `next`.
  */
 export async function completeProfileAction(input: unknown, next: unknown): Promise<FormResult> {
-  const supabase = await createSupabaseServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user?.email_confirmed_at) redirect("/login");
+  const user = await getVerifiedMemberUser();
+  if (!user) redirect("/login");
 
   const parsed = completeProfileSchema.safeParse(input);
   if (!parsed.success) {
@@ -49,6 +47,7 @@ export async function completeProfileAction(input: unknown, next: unknown): Prom
       })
       .onConflictDoUpdate({
         target: profiles.id,
+        setWhere: isNull(profiles.deletedAt),
         set: { fullName: parsed.data.fullName, phone: parsed.data.phone },
       });
     await recordConsent(user.id, "granted", "complete_profile");
@@ -67,11 +66,8 @@ export async function completeProfileAction(input: unknown, next: unknown): Prom
  * member who withdrew it can still correct their details. The email is not editable here.
  */
 export async function updateProfileDetailsAction(input: unknown): Promise<FormResult> {
-  const supabase = await createSupabaseServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user?.email_confirmed_at) redirect("/login?next=%2Fprofile");
+  const user = await getVerifiedMemberUser();
+  if (!user) redirect("/login?next=%2Fprofile");
 
   const parsed = profileDetailsSchema.safeParse(input);
   if (!parsed.success) {
@@ -105,6 +101,7 @@ export async function updateProfileDetailsAction(input: unknown): Promise<FormRe
       })
       .onConflictDoUpdate({
         target: profiles.id,
+        setWhere: isNull(profiles.deletedAt),
         set: { fullName: parsed.data.fullName, phone: parsed.data.phone },
       });
   } catch (error) {

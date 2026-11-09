@@ -1,0 +1,38 @@
+import { expect, test } from "./support/browser";
+import { MOCK_SUPABASE_URL, newTestUser, signIn } from "./support/session";
+import { seedMember } from "./support/db";
+
+test("a logged-out session cannot authenticate further requests", async ({
+  page,
+  context,
+  request,
+  baseURL,
+}) => {
+  const user = newTestUser();
+  await seedMember(user);
+  await signIn(context, baseURL!, user);
+  const authCookie = (await context.cookies()).find((c) => c.name === "sb-localhost-auth-token")!;
+  const token = JSON.parse(
+    Buffer.from(authCookie.value.slice(7), "base64url").toString(),
+  ).access_token;
+  const saved = (await context.cookies()).map((c) => `${c.name}=${c.value}`).join("; ");
+  expect((await (await request.get("/api/me", { headers: { cookie: saved } })).json()).email).toBe(
+    user.email,
+  );
+  await page.goto("/profile");
+  await page.getByRole("button", { name: "Log out", exact: true }).first().click();
+  await expect(page).toHaveURL(/\/login/);
+  // The provider still accepts the unexpired JWT: the app must check its session row.
+  expect(
+    (
+      await request.get(`${MOCK_SUPABASE_URL}/auth/v1/user`, {
+        headers: { authorization: `Bearer ${token}` },
+      })
+    ).status(),
+  ).toBe(200);
+  expect(await (await request.get("/api/me", { headers: { cookie: saved } })).json()).toEqual({
+    user: null,
+  });
+  await signIn(context, baseURL!, user);
+  expect((await (await context.request.get("/api/me")).json()).email).toBe(user.email);
+});

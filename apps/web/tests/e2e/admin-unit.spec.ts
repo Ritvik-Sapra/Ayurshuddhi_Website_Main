@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./support/browser";
 import postgres from "postgres";
 import { authUnavailable } from "../../../admin/src/backend/auth/authUnavailable";
 import { isPublicPath } from "../../../admin/src/backend/auth/publicPaths";

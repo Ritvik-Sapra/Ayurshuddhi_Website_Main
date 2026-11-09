@@ -1,7 +1,7 @@
 import "server-only";
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { publicEnv } from "@/shared/publicEnv";
+import { authCookieOptions, env } from "@/backend/env";
 
 /**
  * Refreshes the Supabase session cookies for a request and returns the response that carries
@@ -12,9 +12,10 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
   if (!request.cookies.getAll().some(({ name }) => name.startsWith("sb-"))) return response;
 
   const supabase = createServerClient(
-    publicEnv.NEXT_PUBLIC_SUPABASE_URL,
-    publicEnv.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+    env.NEXT_PUBLIC_SUPABASE_URL,
+    env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
     {
+      cookieOptions: authCookieOptions,
       cookies: {
         getAll: () => request.cookies.getAll(),
         setAll: (cookiesToSet, headers) => {

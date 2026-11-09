@@ -67,8 +67,13 @@ export async function confirmEnrollmentAction(
   try {
     const supabase = await createSupabaseServerClient();
     const factors = await totpFactors(supabase);
-    // Only a pending factor of this very user can be confirmed.
-    if (!factors?.unverified.some((factor) => factor.id === factorId)) return { error: "failed" };
+    // A stale pending factor is not a second path around an existing authenticator.
+    if (
+      !factors ||
+      factors.verified.length ||
+      !factors.unverified.some((factor) => factor.id === factorId)
+    )
+      return { error: "failed" };
     const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId, code });
     if (error) return { error: "invalid" };
   } catch {

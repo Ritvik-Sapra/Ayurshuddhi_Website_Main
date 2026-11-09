@@ -1,3 +1,4 @@
-import { handleAuthConfirm } from "@/backend/handlers/authConfirm";
+import { handleAuthConfirm, showAuthConfirmation } from "@/backend/handlers/authConfirm";
 
-export const GET = handleAuthConfirm;
+export const GET = showAuthConfirmation;
+export const POST = handleAuthConfirm;
