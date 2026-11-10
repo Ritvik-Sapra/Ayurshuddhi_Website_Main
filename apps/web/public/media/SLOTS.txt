@@ -1,6 +1,0 @@
-Small photos/videos (under 1 MB) go in the folder of the page they belong to; set the path in the matching file in src/frontend/content/.
-Anything larger lives on Cloudflare R2 (see next.config.ts images.remotePatterns).
-
-home/    hero poster (content/home.ts)
-
-Record each file's source and licence in public/ASSETS.md.

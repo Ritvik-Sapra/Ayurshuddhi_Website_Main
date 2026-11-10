@@ -89,5 +89,4 @@ ayurshuddhiwellness.com-audit/
 apps/web/tests/audit-support/.out/
 
 # Local security audit evidence and fixtures
-/security-audit/*
-!/security-audit/REMEDIATION.md
+/security-audit/
