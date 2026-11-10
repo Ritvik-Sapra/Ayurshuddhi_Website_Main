@@ -1,11 +1,13 @@
 "use server";
 import "server-only";
 import { redirect } from "next/navigation";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
+import { clearAuthCookiesAtScopes } from "@supabase/ssr";
 import { db } from "@/backend/db/client";
 import { checkRateLimit } from "@ayurshuddhi/db/rateLimit";
 import { z } from "zod";
-import { adminUrl } from "@/backend/env";
+import { adminUrl, authCookieOptions, env } from "@/backend/env";
+import { withDeadline } from "@ayurshuddhi/shared/deadline";
 import { emailField } from "@ayurshuddhi/shared/schemas/email";
 import { createSupabaseServerClient } from "@/backend/supabase/server";
 import { safeAdminNext } from "@/backend/auth/safeNext";
@@ -87,17 +89,29 @@ export async function signInWithGoogleAction(): Promise<void> {
 
 /** Revokes all sessions in Supabase and clears this browser’s cookies. */
 export async function signOutAction(): Promise<void> {
-  const supabase = await createSupabaseServerClient();
-  let globalFailed = false;
-  try {
-    const { error } = await supabase.auth.signOut({ scope: "global" });
-    globalFailed = Boolean(error);
-  } catch {
-    globalFailed = true;
-  }
-  if (globalFailed) {
-    // Local sign-out clears the session before reporting any revocation error.
-    await supabase.auth.signOut({ scope: "local" });
+  const jar = await cookies();
+  const originalCookies = jar.getAll();
+  let acceptCookieWrites = true;
+  const supabase = await createSupabaseServerClient((items) => {
+    if (acceptCookieWrites) {
+      for (const { name, value, options } of items) jar.set(name, value, options);
+    }
+  });
+  const result = await withDeadline(supabase.auth.signOut({ scope: "global" }), 2_000).catch(
+    () => null,
+  );
+  if (!result || result.error) {
+    // A timed-out request may still finish and attempt to write cookies.
+    acceptCookieWrites = false;
+    await withDeadline(supabase.auth.signOut({ scope: "local" }), 2_000).catch(() => {});
+    await clearAuthCookiesAtScopes({
+      getAll: () => [...originalCookies, ...jar.getAll()],
+      setAll: (items) => {
+        for (const { name, value, options } of items) jar.set(name, value, options);
+      },
+      storageKey: `sb-${new URL(env.NEXT_PUBLIC_SUPABASE_URL).hostname.split(".")[0]}-auth-token`,
+      scopes: [{ ...authCookieOptions, path: "/" }],
+    });
     redirect("/login?signout=local");
   }
   redirect("/login");

@@ -64,3 +64,15 @@ export async function signIn(context: BrowserContext, baseURL: string, user: Tes
     },
   ]);
 }
+
+/** Model the chunked cookies produced for larger Supabase sessions. */
+export async function chunkSession(context: BrowserContext, baseURL: string) {
+  const cookie = (await context.cookies(baseURL)).find(({ name }) => name === "sb-localhost-auth-token");
+  if (!cookie) throw new Error("Missing test session cookie");
+  const split = Math.floor(cookie.value.length / 2);
+  await context.clearCookies({ name: cookie.name });
+  await context.addCookies([
+    { name: `${cookie.name}.0`, value: cookie.value.slice(0, split), url: baseURL },
+    { name: `${cookie.name}.1`, value: cookie.value.slice(split), url: baseURL },
+  ]);
+}

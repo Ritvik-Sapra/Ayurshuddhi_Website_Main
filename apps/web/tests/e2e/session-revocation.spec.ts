@@ -1,5 +1,5 @@
 import { expect, test } from "./support/browser";
-import { MOCK_SUPABASE_URL, newTestUser, signIn } from "./support/session";
+import { chunkSession, MOCK_SUPABASE_URL, newTestUser, signIn } from "./support/session";
 import { seedMember } from "./support/db";
 
 test("a logged-out session cannot authenticate further requests", async ({
@@ -36,6 +36,54 @@ test("a logged-out session cannot authenticate further requests", async ({
   await signIn(context, baseURL!, user);
   expect((await (await context.request.get("/api/me")).json()).email).toBe(user.email);
 });
+
+test("the sign-out confirmation is not shown while still authenticated", async ({
+  page, context, baseURL,
+}) => {
+  const user = newTestUser();
+  await seedMember(user);
+  await signIn(context, baseURL!, user);
+  await page.goto("/login?signout=local");
+  await expect(page.getByText("You have signed out on this device.")).toHaveCount(0);
+  expect((await (await context.request.get(`${baseURL}/api/me`)).json()).email).toBe(user.email);
+});
+
+test("the sign-out confirmation is not shown with an authenticated chunked session", async ({
+  page, context, baseURL,
+}) => {
+  const user = newTestUser();
+  await seedMember(user);
+  await signIn(context, baseURL!, user);
+  await chunkSession(context, baseURL!);
+  await page.goto("/login?signout=local");
+  await expect(page.getByText("You have signed out on this device.")).toHaveCount(0);
+  expect((await (await context.request.get(`${baseURL}/api/me`)).json()).email).toBe(user.email);
+});
+
+for (const scope of ["global", "local"] as const) {
+  test(`a stalled ${scope} sign-out still deletes the session cookie within the deadline`, async ({
+    page, context, baseURL, request,
+  }) => {
+    const user = newTestUser();
+    user.email = `logout-stall-${scope}-${user.email}`;
+    await seedMember(user);
+    await signIn(context, baseURL!, user);
+    if (scope === "local") await chunkSession(context, baseURL!);
+    await page.goto("/profile");
+    const saved = (await context.cookies()).map((cookie) => `${cookie.name}=${cookie.value}`).join("; ");
+    await context.addCookies([{ name: "sb-other-auth-token", value: "unrelated", url: baseURL! }]);
+    await page.getByRole("button", { name: "Log out", exact: true }).first().click();
+    await expect(page).toHaveURL(/\/login\?signout=local$/, { timeout: 8_000 });
+    await expect(page.getByRole("status")).toContainText("Your other sessions may still be active");
+    expect((await context.cookies()).some((cookie) => cookie.name.startsWith("sb-localhost-auth-token"))).toBe(false);
+    expect((await context.cookies()).some((cookie) => cookie.name === "sb-other-auth-token")).toBe(true);
+    if (scope === "global") {
+      expect((await (await request.get("/api/me", { headers: { cookie: saved } })).json()).email).toBe(user.email);
+      await expect.poll(async () => (await (await request.get("/api/me", { headers: { cookie: saved } })).json()).user, { timeout: 12_000 }).toBeNull();
+      expect((await context.cookies()).some((cookie) => cookie.name.startsWith("sb-localhost-auth-token"))).toBe(false);
+    }
+  });
+}
 
 for (const failure of ["server", "network"] as const) {
   test(`failed ${failure} logout clears this device and warns about other sessions`, async ({

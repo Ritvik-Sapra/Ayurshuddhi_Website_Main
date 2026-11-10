@@ -1,6 +1,9 @@
 "use server";
 import "server-only";
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
+import { clearAuthCookiesAtScopes } from "@supabase/ssr";
+import { authCookieOptions, env } from "@/backend/env";
 import { requestIp } from "@/backend/requestContext";
 import { checkRateLimit } from "@/backend/services/rateLimit";
 import { isCaptchaError, verifyBeforeSupabase } from "@/backend/services/spam";
@@ -12,6 +15,7 @@ import { BOT_CHECK_FAILED_MESSAGE } from "@ayurshuddhi/shared/constants";
 import type { FormResult } from "@ayurshuddhi/shared/schemas/result";
 import { signInSchema } from "@ayurshuddhi/shared/schemas/signin";
 import { botCheckMissing } from "@ayurshuddhi/shared/schemas/turnstile";
+import { withDeadline } from "@ayurshuddhi/shared/deadline";
 
 /** Per IP, and per email: 20 password sign-in attempts every 10 minutes. */
 const SIGNIN_LIMIT = { max: 20, windowMs: 10 * 60 * 1000 };
@@ -85,18 +89,30 @@ export async function googleSignInAction(next: unknown): Promise<string | null> 
 
 /** Revokes all sessions in Supabase and clears this browser’s cookies. */
 export async function signOutAction(): Promise<void> {
-  const supabase = await createSupabaseServerClient();
-  await clearRecoveryGrant().catch(() => {});
-  let globalFailed = false;
-  try {
-    const { error } = await supabase.auth.signOut({ scope: "global" });
-    globalFailed = Boolean(error);
-  } catch {
-    globalFailed = true;
-  }
-  if (globalFailed) {
-    // Local sign-out clears the session before reporting any revocation error.
-    await supabase.auth.signOut({ scope: "local" });
+  const jar = await cookies();
+  const originalCookies = jar.getAll();
+  let acceptCookieWrites = true;
+  const supabase = await createSupabaseServerClient((items) => {
+    if (acceptCookieWrites) {
+      for (const { name, value, options } of items) jar.set(name, value, options);
+    }
+  });
+  await withDeadline(clearRecoveryGrant(), 2_000).catch(() => {});
+  const result = await withDeadline(supabase.auth.signOut({ scope: "global" }), 2_000).catch(
+    () => null,
+  );
+  if (!result || result.error) {
+    // A timed-out request may still finish and attempt to write cookies.
+    acceptCookieWrites = false;
+    await withDeadline(supabase.auth.signOut({ scope: "local" }), 2_000).catch(() => {});
+    await clearAuthCookiesAtScopes({
+      getAll: () => [...originalCookies, ...jar.getAll()],
+      setAll: (items) => {
+        for (const { name, value, options } of items) jar.set(name, value, options);
+      },
+      storageKey: `sb-${new URL(env.NEXT_PUBLIC_SUPABASE_URL).hostname.split(".")[0]}-auth-token`,
+      scopes: [{ ...authCookieOptions, path: "/" }],
+    });
     redirect("/login?signout=local");
   }
   redirect("/login");

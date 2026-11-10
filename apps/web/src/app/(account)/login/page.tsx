@@ -1,4 +1,7 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
+import { isChunkLike } from "@supabase/ssr";
+import { env } from "@/backend/env";
 import { resendConfirmationAction } from "@/backend/actions/confirmation";
 import { ResendConfirmation } from "@/frontend/components/forms/ResendConfirmation";
 import { AuthSwitch } from "@/frontend/components/forms/AuthSwitch";
@@ -21,6 +24,9 @@ export const metadata: Metadata = {
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const [page, { error, next, signout }] = await Promise.all([getSignInPage(), searchParams]);
   const safeNext = safeNextPath(typeof next === "string" ? next : null);
+  const storageKey = `sb-${new URL(env.NEXT_PUBLIC_SUPABASE_URL).hostname.split(".")[0]}-auth-token`;
+  const hasSessionCookie =
+    signout === "local" && (await cookies()).getAll().some(({ name }) => isChunkLike(name, storageKey));
   return (
     <AccountShell className="items-center px-6 py-16 lg:py-40">
       <GlassCard
@@ -33,7 +39,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           {page.title}
         </h1>
         <p className="text-body">{page.intro}</p>
-        {signout === "local" ? <p role="status">{page.localSignOut}</p> : null}
+        {signout === "local" && !hasSessionCookie ? <p role="status">{page.localSignOut}</p> : null}
         {error === "confirmation_failed" ? (
           <ResendConfirmation
             copy={page.form.confirmationFailed}
