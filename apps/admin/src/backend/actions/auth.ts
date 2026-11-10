@@ -9,6 +9,7 @@ import { z } from "zod";
 import { adminUrl, authCookieOptions, env } from "@/backend/env";
 import { withDeadline } from "@ayurshuddhi/shared/deadline";
 import { emailField } from "@ayurshuddhi/shared/schemas/email";
+import { isPkceVerifierCookie } from "@ayurshuddhi/shared/supabaseCookies";
 import { createSupabaseServerClient } from "@/backend/supabase/server";
 import { safeAdminNext } from "@/backend/auth/safeNext";
 import { verifyBeforeSupabase } from "@/backend/services/turnstile";
@@ -104,14 +105,21 @@ export async function signOutAction(): Promise<void> {
     // A timed-out request may still finish and attempt to write cookies.
     acceptCookieWrites = false;
     await withDeadline(supabase.auth.signOut({ scope: "local" }), 2_000).catch(() => {});
+    const storageKey = `sb-${new URL(env.NEXT_PUBLIC_SUPABASE_URL).hostname.split(".")[0]}-auth-token`;
+    const allCookies = [...originalCookies, ...jar.getAll()];
     await clearAuthCookiesAtScopes({
-      getAll: () => [...originalCookies, ...jar.getAll()],
+      getAll: () => allCookies,
       setAll: (items) => {
         for (const { name, value, options } of items) jar.set(name, value, options);
       },
-      storageKey: `sb-${new URL(env.NEXT_PUBLIC_SUPABASE_URL).hostname.split(".")[0]}-auth-token`,
+      storageKey,
       scopes: [{ ...authCookieOptions, path: "/" }],
     });
+    for (const { name } of allCookies) {
+      if (isPkceVerifierCookie(name, storageKey)) {
+        jar.set(name, "", { ...authCookieOptions, path: "/", maxAge: 0 });
+      }
+    }
     redirect("/login?signout=local");
   }
   redirect("/login");

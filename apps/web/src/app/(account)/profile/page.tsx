@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { signOutAction } from "@/backend/actions/auth";
 import { grantConsentAction, withdrawConsentAction } from "@/backend/actions/consent";
 import { updateProfileDetailsAction } from "@/backend/actions/profile";
 import { dbErrorCode } from "@ayurshuddhi/db/errors";
@@ -96,7 +95,6 @@ export default async function ProfilePage() {
       <ProfileContent
         profile={profile}
         copy={profilePage}
-        signOutAction={signOutAction}
         updateDetailsAction={updateProfileDetailsAction}
         consent={
           <ConsentSection

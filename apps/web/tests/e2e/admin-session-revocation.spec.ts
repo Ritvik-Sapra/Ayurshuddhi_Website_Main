@@ -1,5 +1,5 @@
 import { expect, test } from "./support/browser";
-import { chunkSession, newTestUser, signIn } from "./support/session";
+import { chunkSession, newTestUser, signIn, startPendingGoogleSignIn } from "./support/session";
 import { seedMember, setRole } from "./support/db";
 import { ADMIN_URL } from "./support/turnstile";
 
@@ -40,6 +40,33 @@ test("a logged-out staff session cannot authenticate further requests", async ({
   expect((await context.request.get(`${ADMIN_URL}/bookings`, { maxRedirects: 0 })).status()).toBe(
     200,
   );
+});
+
+test("a pending Google sign-in cannot restore the session after fallback staff sign-out", async ({
+  page,
+  context,
+}) => {
+  const user = newTestUser({ aal: "aal2" });
+  user.email = `logout-server-fail-${user.email}`;
+  await seedMember(user);
+  await setRole(user.id, "admin");
+  const oauthTab = await context.newPage();
+  await startPendingGoogleSignIn(oauthTab, ADMIN_URL);
+  await signIn(context, ADMIN_URL, user);
+  await page.goto(`${ADMIN_URL}/bookings`);
+
+  await page.getByRole("button", { name: /^Account menu:/ }).click();
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await expect(page).toHaveURL(`${ADMIN_URL}/login?signout=local`);
+  const afterLogout = (await context.cookies(ADMIN_URL)).map(({ name }) => name);
+  expect(afterLogout).not.toContain("sb-localhost-auth-token");
+
+  const code = encodeURIComponent(`google:${user.id}:${user.email}:returning`);
+  await oauthTab.goto(`${ADMIN_URL}/auth/callback?code=${code}`);
+  const afterCallback = (await context.cookies(ADMIN_URL)).map(({ name }) => name);
+  expect.soft(afterLogout.filter((name) => name.startsWith("sb-localhost-auth-token"))).toEqual([]);
+  expect.soft(afterCallback).not.toContain("sb-localhost-auth-token");
+  await expect(oauthTab).toHaveURL(`${ADMIN_URL}/login?error=auth`);
 });
 
 for (const scope of ["global", "local"] as const) {
