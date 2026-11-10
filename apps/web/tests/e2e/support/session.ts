@@ -1,4 +1,4 @@
-import type { BrowserContext } from "@playwright/test";
+import { expect, type BrowserContext, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { fakeAccessToken } from "./ids.mjs";
 
@@ -63,4 +63,28 @@ export async function signIn(context: BrowserContext, baseURL: string, user: Tes
       sameSite: "Lax",
     },
   ]);
+}
+
+/** Model the chunked cookies produced for larger Supabase sessions. */
+export async function chunkSession(context: BrowserContext, baseURL: string) {
+  const cookie = (await context.cookies(baseURL)).find(({ name }) => name === "sb-localhost-auth-token");
+  if (!cookie) throw new Error("Missing test session cookie");
+  const split = Math.floor(cookie.value.length / 2);
+  await context.clearCookies({ name: cookie.name });
+  await context.addCookies([
+    { name: `${cookie.name}.0`, value: cookie.value.slice(0, split), url: baseURL },
+    { name: `${cookie.name}.1`, value: cookie.value.slice(split), url: baseURL },
+  ]);
+}
+
+/** Pause the provider redirect while the real app and SDK store the pending PKCE cookies. */
+export async function startPendingGoogleSignIn(page: Page, origin: string) {
+  await page.route(`${MOCK_SUPABASE_URL}/auth/v1/authorize?**`, (route) =>
+    route.fulfill({ contentType: "text/html", body: "Google sign-in paused for this test" }),
+  );
+  await page.goto(`${origin}/login`);
+  await page.getByRole("button", { name: "Continue with Google" }).click();
+  await expect(page).toHaveURL(/localhost:54329\/auth\/v1\/authorize\?/);
+  const cookies = await page.context().cookies(origin);
+  expect(cookies.map(({ name }) => name)).toContain("sb-localhost-auth-token-code-verifier");
 }

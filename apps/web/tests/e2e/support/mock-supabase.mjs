@@ -25,6 +25,7 @@ const captchaTokens = new Map();
 
 /** Every request URL (path and query) this mock received, to prove no password was put in one. */
 const urlsSeen = [];
+const stalledUserEmails = new Set();
 
 /**
  * Accounts tests registered with GET /__register?email=&password=, by address. Addresses starting
@@ -156,6 +157,11 @@ const server = createServer(async (request, response) => {
   }
   // Tests ask which request URLs (paths and query strings) reached this mock.
   if (path === "/__urls-seen") return send(200, { urls: urlsSeen });
+  if (path === "/__stall-user" && request.method === "POST") {
+    const { email } = await readJson(request);
+    stalledUserEmails.add(email);
+    return send(204);
+  }
   // Tests ask whether a sign-up for this address ever reached "Supabase".
   if (path === "/__signup-seen") {
     return send(200, { seen: signupsSeen.has(url.searchParams.get("email") ?? "") });
@@ -231,6 +237,7 @@ const server = createServer(async (request, response) => {
   if (path === "/auth/v1/user" && (request.method === "GET" || request.method === "PUT")) {
     const user = userFromToken(request.headers.authorization);
     if (!user) return send(401, { code: 401, error_code: "bad_jwt", msg: "invalid JWT" });
+    if (request.method === "GET" && stalledUserEmails.has(user.email)) return;
     if (request.method === "PUT") {
       // A password change, as Supabase answers it: too weak (addresses' passwords starting "weak"),
       // or the same as the current one; otherwise it is stored and used by the next sign-in.
@@ -539,13 +546,26 @@ const server = createServer(async (request, response) => {
 
   if (path === "/auth/v1/logout") {
     if (!authenticated) return send(401, { msg: "invalid JWT" });
+    const scope = url.searchParams.get("scope") ?? "global";
+    if (authenticated.email?.startsWith("logout-stall-global-")) {
+      if (scope === "global") {
+        setTimeout(async () => {
+          await sql`delete from auth.sessions where user_id = ${authenticated.id}`;
+          send(204);
+        }, 10_000);
+      }
+      return;
+    }
+    if (authenticated.email?.startsWith("logout-stall-local-")) {
+      if (scope === "global") return send(503, { msg: "logout unavailable" });
+      if (scope === "local") return;
+    }
     if (authenticated.email?.startsWith("logout-server-fail-"))
       return send(503, { msg: "logout unavailable" });
     if (authenticated.email?.startsWith("logout-network-fail-")) {
       request.socket.destroy();
       return;
     }
-    const scope = url.searchParams.get("scope") ?? "global";
     if (scope === "global")
       await sql`delete from auth.sessions where user_id = ${authenticated.id}`;
     else if (scope === "local")

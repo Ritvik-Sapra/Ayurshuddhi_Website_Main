@@ -10,8 +10,6 @@ type ProfileDetailsCardProps = {
   profile: ProfileData;
   copy: ProfileCopy["details"];
   editCopy: ProfileCopy["edit"];
-  /** Server Actions, passed in from the page so this layer never imports the backend. */
-  signOutAction: () => Promise<void>;
   updateDetailsAction: (input: unknown) => Promise<FormResult>;
 };
 
@@ -20,7 +18,6 @@ export function ProfileDetailsCard({
   profile,
   copy,
   editCopy,
-  signOutAction,
   updateDetailsAction,
 }: ProfileDetailsCardProps) {
   const fields = [
@@ -53,7 +50,7 @@ export function ProfileDetailsCard({
           triggerLabel={copy.editLabel}
           copy={editCopy}
         />
-        <form action={signOutAction}>
+        <form action="/api/auth/sign-out" method="post">
           <button type="submit" className={inlineActionClass}>
             {copy.logOutLabel}
           </button>

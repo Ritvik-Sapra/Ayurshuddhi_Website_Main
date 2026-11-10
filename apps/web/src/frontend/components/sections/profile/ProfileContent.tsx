@@ -8,7 +8,6 @@ import type { FormResult } from "@ayurshuddhi/shared/schemas/result";
 type ProfileContentProps = {
   profile: ProfileData;
   copy: ProfileCopy;
-  signOutAction: () => Promise<void>;
   updateDetailsAction: (input: unknown) => Promise<FormResult>;
   /** The consent card, under the details card. */
   consent: ReactNode;
@@ -22,7 +21,6 @@ type ProfileContentProps = {
 export function ProfileContent({
   profile,
   copy,
-  signOutAction,
   updateDetailsAction,
   consent,
 }: ProfileContentProps) {
@@ -34,7 +32,6 @@ export function ProfileContent({
             profile={profile}
             copy={copy.details}
             editCopy={copy.edit}
-            signOutAction={signOutAction}
             updateDetailsAction={updateDetailsAction}
           />
           {consent}
