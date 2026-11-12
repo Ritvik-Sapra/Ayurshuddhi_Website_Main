@@ -2,14 +2,12 @@
 import "server-only";
 import { redirect } from "next/navigation";
 import { cookies, headers } from "next/headers";
-import { clearAuthCookiesAtScopes } from "@supabase/ssr";
+import { signOut } from "@ayurshuddhi/db/signOut";
 import { db } from "@/backend/db/client";
 import { checkRateLimit } from "@ayurshuddhi/db/rateLimit";
 import { z } from "zod";
 import { adminUrl, authCookieOptions, env } from "@/backend/env";
-import { withDeadline } from "@ayurshuddhi/shared/deadline";
 import { emailField } from "@ayurshuddhi/shared/schemas/email";
-import { isPkceVerifierCookie } from "@ayurshuddhi/shared/supabaseCookies";
 import { createSupabaseServerClient } from "@/backend/supabase/server";
 import { safeAdminNext } from "@/backend/auth/safeNext";
 import { verifyBeforeSupabase } from "@/backend/services/turnstile";
@@ -90,37 +88,12 @@ export async function signInWithGoogleAction(): Promise<void> {
 
 /** Revokes all sessions in Supabase and clears this browser’s cookies. */
 export async function signOutAction(): Promise<void> {
-  const jar = await cookies();
-  const originalCookies = jar.getAll();
-  let acceptCookieWrites = true;
-  const supabase = await createSupabaseServerClient((items) => {
-    if (acceptCookieWrites) {
-      for (const { name, value, options } of items) jar.set(name, value, options);
-    }
-  });
-  const result = await withDeadline(supabase.auth.signOut({ scope: "global" }), 2_000).catch(
-    () => null,
+  redirect(
+    await signOut({
+      jar: await cookies(),
+      createClient: createSupabaseServerClient,
+      supabaseUrl: env.NEXT_PUBLIC_SUPABASE_URL,
+      cookieOptions: authCookieOptions,
+    }),
   );
-  if (!result || result.error) {
-    // A timed-out request may still finish and attempt to write cookies.
-    acceptCookieWrites = false;
-    await withDeadline(supabase.auth.signOut({ scope: "local" }), 2_000).catch(() => {});
-    const storageKey = `sb-${new URL(env.NEXT_PUBLIC_SUPABASE_URL).hostname.split(".")[0]}-auth-token`;
-    const allCookies = [...originalCookies, ...jar.getAll()];
-    await clearAuthCookiesAtScopes({
-      getAll: () => allCookies,
-      setAll: (items) => {
-        for (const { name, value, options } of items) jar.set(name, value, options);
-      },
-      storageKey,
-      scopes: [{ ...authCookieOptions, path: "/" }],
-    });
-    for (const { name } of allCookies) {
-      if (isPkceVerifierCookie(name, storageKey)) {
-        jar.set(name, "", { ...authCookieOptions, path: "/", maxAge: 0 });
-      }
-    }
-    redirect("/login?signout=local");
-  }
-  redirect("/login");
 }

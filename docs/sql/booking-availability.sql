@@ -1,5 +1,15 @@
--- Apply before deploying the web app. The function runs with caller privileges.
+-- Apply before deploying the web app. The functions run with caller privileges.
 -- The app serves in-person slots and clears overlapping expired holds before insertion.
+-- This predicate owns expiry for availability, booking caps and expired-hold cleanup.
+-- Null-expiry legacy holds remain active; a hold at its expiry instant is no longer active.
+create or replace function public.booking_hold_active(p_expires_at timestamptz)
+returns boolean
+language sql stable
+set search_path = ''
+as $$
+  select coalesce(p_expires_at > statement_timestamp(), true);
+$$;
+
 create or replace function public.get_available_slots(p_practitioner uuid, p_service uuid, p_date date)
 returns table(starts_at timestamptz, ends_at timestamptz)
 language sql stable
@@ -40,7 +50,7 @@ as $$
       select 1 from public.bookings b
       where b.practitioner_id = p_practitioner
         and b.status <> 'cancelled'
-        and not (b.status = 'pending_payment' and coalesce(b.hold_expires_at <= statement_timestamp(), false))
+        and (b.status <> 'pending_payment' or public.booking_hold_active(b.hold_expires_at))
         and tstzrange(b.starts_at, b.ends_at) && tstzrange(c.c_start, c.c_end)
     )
     and not exists (

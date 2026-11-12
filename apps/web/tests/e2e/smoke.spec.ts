@@ -212,6 +212,7 @@ test.describe("forms", () => {
           avatarUrl: null,
           profileComplete: true,
           hasConsent: true,
+          eligibility: "usable",
         },
       }),
     );

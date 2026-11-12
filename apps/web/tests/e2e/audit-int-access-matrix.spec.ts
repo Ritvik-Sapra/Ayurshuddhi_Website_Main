@@ -127,6 +127,7 @@ test.describe("web: page and GET route x role", () => {
     const j = JSON.parse(r.body);
     expect(Object.keys(j).sort()).toEqual([
       "avatarUrl",
+      "eligibility",
       "email",
       "fullName",
       "hasConsent",

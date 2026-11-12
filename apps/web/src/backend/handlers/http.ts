@@ -25,7 +25,7 @@ export function catalogError(): Response {
  * Clients send the member to /signup?complete=1 for either code.
  */
 export function memberAccessDenied(status: MemberStatus): Response | null {
-  if (!status.profileComplete) {
+  if (status.eligibility === "profile_incomplete") {
     return json(
       {
         ok: false,
@@ -35,7 +35,7 @@ export function memberAccessDenied(status: MemberStatus): Response | null {
       403,
     );
   }
-  if (!status.hasConsent) {
+  if (status.eligibility === "consent_required") {
     return json(
       {
         ok: false,

@@ -1,6 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
+import type { MemberEligibility } from "@ayurshuddhi/shared/memberEligibility";
 import {
   createContext,
   useContext,
@@ -15,10 +16,8 @@ export type Member = {
   fullName: string | null;
   email: string | null;
   avatarUrl: string | null;
-  /** Name and phone are set. */
-  profileComplete: boolean;
-  /** Has accepted the current Terms & Conditions and Privacy Policy. */
-  hasConsent: boolean;
+  /** Authoritative state returned by /api/me; refreshed after account changes. */
+  eligibility: MemberEligibility;
 };
 
 type MemberState = { member: Member | null; loading: boolean };
