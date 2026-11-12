@@ -8,6 +8,7 @@ import { profiles } from "@ayurshuddhi/db/schema";
 import { hasActiveConsent } from "@/backend/services/consent";
 import { createSupabaseServerClient } from "@/backend/supabase/server";
 import { normaliseIndianMobile } from "@ayurshuddhi/shared/schemas/phone";
+import type { MemberEligibility } from "@ayurshuddhi/shared/memberEligibility";
 
 export type CurrentMember = {
   id: string;
@@ -28,10 +29,24 @@ export type MemberStatus = {
   profileComplete: boolean;
   /** The latest consent_logs row grants the current Terms and Privacy versions. */
   hasConsent: boolean;
+  eligibility: MemberEligibility;
 };
 
+/** Authoritative eligibility decision; profile completion takes precedence over consent. */
+export function resolveMemberStatus(profileComplete: boolean, hasConsent: boolean): MemberStatus {
+  return {
+    profileComplete,
+    hasConsent,
+    eligibility: !profileComplete
+      ? "profile_incomplete"
+      : !hasConsent
+        ? "consent_required"
+        : "usable",
+  };
+}
+
 export function isUsable(status: MemberStatus): boolean {
-  return status.profileComplete && status.hasConsent;
+  return status.eligibility === "usable";
 }
 
 const filled = (value: string | null | undefined): value is string => !!value?.trim();
@@ -53,7 +68,7 @@ export async function getMemberStatus(userId: string): Promise<MemberStatus> {
       .limit(1),
     hasActiveConsent(userId),
   ]);
-  return { profileComplete: profileComplete(row), hasConsent };
+  return resolveMemberStatus(profileComplete(row), hasConsent);
 }
 
 /** `userId` must come from a verified `auth.getUser()` result (`db` bypasses RLS). */
@@ -159,7 +174,6 @@ export async function getCurrentMember(): Promise<CurrentMember | null> {
     phone: row?.phone ?? null,
     avatarUrl: row?.avatarUrl ?? avatarFromAuth,
     createdAt: row?.createdAt ?? null,
-    profileComplete: profileComplete(row),
-    hasConsent: await hasActiveConsent(user.id),
+    ...resolveMemberStatus(profileComplete(row), await hasActiveConsent(user.id)),
   };
 }

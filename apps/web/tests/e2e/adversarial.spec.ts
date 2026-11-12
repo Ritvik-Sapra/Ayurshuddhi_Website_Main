@@ -554,6 +554,7 @@ test.describe("boundaries: forms under bad network conditions", () => {
           avatarUrl: null,
           profileComplete: true,
           hasConsent: true,
+          eligibility: "usable",
         },
       }),
     );

@@ -17,6 +17,7 @@ const member = {
   avatarUrl: null,
   profileComplete: true,
   hasConsent: true,
+  eligibility: "usable",
 };
 
 /** Stands in for GET /api/me: a signed-in member, or null for logged out (`{ user: null }`). */
@@ -128,7 +129,7 @@ test.describe("contact gate", () => {
   });
 
   test("a member with an incomplete profile is sent to finish it", async ({ page }) => {
-    await mockMe(page, { ...member, profileComplete: false });
+    await mockMe(page, { ...member, profileComplete: false, eligibility: "profile_incomplete" });
     await page.goto("/contact");
     // Signed out for the server (no real session), so /signup?complete=1 continues to /login.
     await expect(page).toHaveURL(/\/login\?next=%2Fcontact$/);

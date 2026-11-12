@@ -17,7 +17,7 @@ export function useMemberGate() {
   const blocked = !loading && !member;
 
   useEffect(() => {
-    if (member && (!member.profileComplete || !member.hasConsent)) {
+    if (member && member.eligibility !== "usable") {
       router.replace(
         completeProfileHref(
           window.location.pathname + window.location.search + window.location.hash,

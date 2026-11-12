@@ -358,7 +358,7 @@ test.describe("email sign-up confirmation", () => {
   }) => {
     await page.goto("/signup");
     await fillSignUp(page, `ratelimited-${Date.now()}@example.com`);
-    await expect(page.getByText("Check your email to confirm your account")).toBeVisible();
+    await expectOnlyConfirmation(page);
     await expect(page.getByText("Too many sign-up attempts")).toHaveCount(0);
   });
 });

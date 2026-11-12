@@ -18,6 +18,7 @@ export async function handleMe(): Promise<Response> {
       avatarUrl: member.avatarUrl,
       profileComplete: member.profileComplete,
       hasConsent: member.hasConsent,
+      eligibility: member.eligibility,
     },
     { headers: NO_STORE },
   );

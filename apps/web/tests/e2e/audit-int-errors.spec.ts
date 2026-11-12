@@ -1,5 +1,6 @@
 import { expect, test } from "./support/browser";
 import { randomUUID } from "node:crypto";
+import { postMalformedBody } from "../audit-support/postMalformedBody";
 import {
   ADMIN,
   LOG_ADMIN,
@@ -13,6 +14,8 @@ import {
   bookBody,
   callFormAction,
   callJsonAction,
+  cookieFor,
+  freshIp,
   freshMember,
   leaks,
   logMark,
@@ -42,7 +45,7 @@ test.describe.configure({ mode: "serial" });
 const MARK = `AUDITMARK${randomUUID().replace(/-/g, "").slice(0, 10)}`;
 const NUL = "\u0000";
 
-function expectClean(r: Reply, label: string) {
+function expectClean(r: Pick<Reply, "body">, label: string) {
   expect(leaks(r.body), `${label}: response leaks`).toEqual([]);
   expect(r.body, `${label}: marker echoed`).not.toContain(MARK);
 }
@@ -80,12 +83,9 @@ test.describe("error paths", () => {
     ];
     for (const path of ["/api/book", "/api/contact"]) {
       for (const [name, body, type] of bodies) {
-        const r = await req(WEB, path, {
-          who: m,
-          method: "POST",
-          body,
-          headers: { "content-type": type },
-        });
+        const r = await test.step(`${path} ${name}`, () => postMalformedBody(WEB + path, body, {
+          "content-type": type, cookie: cookieFor(m), "x-real-ip": freshIp(),
+        }));
         expect([
           path,
           name,

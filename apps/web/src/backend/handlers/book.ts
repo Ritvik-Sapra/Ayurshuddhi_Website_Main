@@ -12,6 +12,7 @@ import { sendBookingNotifications, type ClinicContact } from "@/backend/services
 import {
   getVerifiedMemberUser,
   getMemberStatus,
+  resolveMemberStatus,
   syncProfileFromAuth,
 } from "@/backend/services/profile";
 import { clientIpFrom } from "@/backend/requestContext";
@@ -183,7 +184,7 @@ export async function handleBooking(request: Request, clinic: ClinicContact): Pr
     // Account-wide consent to the current Terms (403 consent_required without it), on top of the
     // per-booking checkbox validated above.
     const { hasConsent } = await getMemberStatus(user.id);
-    const denied = memberAccessDenied({ profileComplete: fits, hasConsent });
+    const denied = memberAccessDenied(resolveMemberStatus(fits, hasConsent));
     if (denied) return denied;
     const email = profile?.email?.trim() || user.email || null;
 
@@ -222,9 +223,9 @@ export async function handleBooking(request: Request, clinic: ClinicContact): Pr
       const [counts] = await tx
         .select({
           upcoming:
-            sql<number>`count(*) filter (where ${bookings.status} <> 'cancelled' and ${bookings.startsAt} > clock_timestamp() and not (
-              ${bookings.status} = 'pending_payment' and
-              coalesce(${bookings.holdExpiresAt} <= clock_timestamp(), false)
+            sql<number>`count(*) filter (where ${bookings.status} <> 'cancelled' and ${bookings.startsAt} > clock_timestamp() and (
+              ${bookings.status} <> 'pending_payment' or
+              public.booking_hold_active(${bookings.holdExpiresAt})
             ))`.mapWith(Number),
           lastDay:
             sql<number>`count(*) filter (where ${bookings.createdAt} > now() - interval '24 hours')`.mapWith(
@@ -252,7 +253,7 @@ export async function handleBooking(request: Request, clinic: ClinicContact): Pr
         set status = 'cancelled', cancelled_at = clock_timestamp(), updated_at = clock_timestamp()
         where practitioner_id = ${service.practitionerId}
           and status = 'pending_payment'
-          and hold_expires_at <= clock_timestamp()
+          and not public.booking_hold_active(hold_expires_at)
           and tstzrange(starts_at, ends_at) && tstzrange(
             ${booking.startsAt}::timestamptz,
             ${booking.startsAt}::timestamptz + make_interval(mins => ${service.durationMinutes})
