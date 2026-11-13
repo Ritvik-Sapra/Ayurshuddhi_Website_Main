@@ -85,8 +85,9 @@ File_STRUCTURE.txt
 drizzle/
 
 ayurshuddhiwellness.com-audit/
-# security audit run (seed file, server logs)
-apps/web/tests/audit-support/.out/
-
-# Local security audit evidence and fixtures
+# Local security audit sources, evidence and generated output
 /security-audit/
+/apps/web/tests/audit-support/
+/apps/web/tests/audit-unit/
+/apps/web/tests/e2e/audit-*.spec.ts
+/apps/web/tests/e2e/security-remediation.spec.ts
