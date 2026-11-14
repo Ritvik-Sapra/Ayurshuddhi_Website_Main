@@ -174,6 +174,8 @@ const server = createServer(async (request, response) => {
     }
     const body = await readJson(request);
     const to = [body.to].flat().map(String);
+    // A stalled provider must be aborted by the app, not hold its DB pool forever.
+    if (to.some((address) => address.startsWith("hangmail"))) return;
     if (to.some((address) => address.startsWith("failmail"))) {
       return send(422, {
         name: "validation_error",

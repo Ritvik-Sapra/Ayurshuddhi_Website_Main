@@ -55,6 +55,7 @@ export function AboutPractitioner({ practitioner }: { practitioner: About["pract
       <HangingLeaf />
       <div className="flex flex-col items-center gap-10 px-5 lg:flex-row lg:gap-20 lg:px-10">
         <MediaPlaceholder
+          preload
           label={practitioner.portrait.label}
           src={practitioner.portrait.src}
           sizes="(min-width: 1024px) 520px, 100vw"

@@ -36,6 +36,9 @@
     },
     "test:audit": {
       "cache": false
+    },
+    "@ayurshuddhi/studio#build": {
+      "outputs": ["dist/**"]
     }
   }
 }

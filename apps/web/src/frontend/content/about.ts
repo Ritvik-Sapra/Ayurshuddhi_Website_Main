@@ -16,35 +16,8 @@ export type PractitionerCredential = { icon: "mountain" | "scroll" | "leaf"; tex
 const GALLERY_BASE =
   "https://pub-fe7d6537004a4bd49472a6861a9a1224.r2.dev/images/about_us-page-images/about_us%20";
 
-/** The twelve gallery photos on the R2 bucket, by number. */
+/** Photos reused by the hero collage, by their R2 number. */
 const galleryPhotos: Record<number, GalleryImage> = {
-  1: {
-    label: "The practitioner in consultation with an elderly woman",
-    src: `${GALLERY_BASE}1.jpeg`,
-  },
-  2: {
-    label: "The practitioner treating a patient lying on a massage table",
-    src: `${GALLERY_BASE}2.jpeg`,
-  },
-  3: { label: "The practitioner reading a patient's pulse", src: `${GALLERY_BASE}3.jpeg` },
-  4: {
-    label: "The practitioner checking a woman's pulse with a family member beside her",
-    src: `${GALLERY_BASE}4.jpeg`,
-  },
-  5: { label: "The practitioner taking notes during a consultation", src: `${GALLERY_BASE}5.jpeg` },
-  6: {
-    label: "The practitioner treating a patient on a massage table in the clinic",
-    src: `${GALLERY_BASE}6.jpeg`,
-  },
-  10: {
-    label: "The practitioner consulting a mother and her young son",
-    src: `${GALLERY_BASE}10.jpeg`,
-  },
-  11: { label: "The practitioner showing a laptop to a patient", src: `${GALLERY_BASE}11.jpeg` },
-  13: {
-    label: "The practitioner in consultation with a woman in a white shawl",
-    src: `${GALLERY_BASE}13.jpeg`,
-  },
   14: {
     label: "The practitioner taking notes while an elderly woman looks on",
     src: `${GALLERY_BASE}14.jpeg`,
@@ -58,11 +31,6 @@ const galleryPhotos: Record<number, GalleryImage> = {
     src: `${GALLERY_BASE}16.jpeg`,
   },
 };
-
-/** Photos in the order the gallery frames list them: three desktop columns of four, top to bottom. */
-const galleryDesktopOrder = [2, 11, 4, 13, 14, 15, 5, 10, 3, 1, 6, 16];
-/** Six of the twelve, in the order of the mobile scroll stack. */
-const galleryMobileOrder = [16, 3, 2, 5, 11, 14];
 
 /** The ten photos of the scroll-split hero collage: three columns of 3, 4 and 3, top to bottom. */
 const HERO_BASE =
@@ -120,20 +88,6 @@ export const about = {
     intro:
       "AyurshuddhiWellness was founded on the belief that classical Ayurvedic practice, delivered with care and precision, can transform modern wellbeing.",
     eyebrow: "Our story",
-    imageLabel: "Herbs and a clay bowl on a weathered bench in a sunlit garden",
-    imageSrc:
-      "https://pub-fe7d6537004a4bd49472a6861a9a1224.r2.dev/images/about_us-page-images/about-intro-garden.webp",
-    blocks: [
-      {
-        title: "The Root Cause",
-        text: "Every disease has a reason. We find it before we treat it.",
-      },
-      { title: "We Listen to Your Body", text: "Symptoms are the body's last resort." },
-      {
-        title: "A Personalised Treatment Plan",
-        text: 'There is no "one-size-fits-all" in wellness.',
-      },
-    ],
   },
   hero: {
     left: heroLeft.map((n) => heroPhotos[n]),
@@ -181,10 +135,6 @@ export const about = {
       label: "The practitioner seated on a sofa working on a laptop",
       src: `${GALLERY_BASE}9.JPG`,
     },
-  },
-  gallery: {
-    desktop: galleryDesktopOrder.map((n) => galleryPhotos[n]),
-    mobile: galleryMobileOrder.map((n) => galleryPhotos[n]),
   },
   testimonials: [
     // TODO(copy): sample names and reviews. Replace with real, consented client testimonials before launch.

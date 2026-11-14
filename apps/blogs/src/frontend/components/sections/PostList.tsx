@@ -25,8 +25,8 @@ export function PostList({ posts }: { posts: PostSummary[] }) {
             </div>
             {rest.length > 0 && (
               <div className="mt-8 grid gap-8 md:grid-cols-2 lg:grid-cols-3">
-                {rest.map((post, index) => (
-                  <PostCard key={post._id} post={post} priority={index < 2} />
+                {rest.map((post) => (
+                  <PostCard key={post._id} post={post} />
                 ))}
               </div>
             )}

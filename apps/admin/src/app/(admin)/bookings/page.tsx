@@ -28,11 +28,9 @@ export default async function BookingsPage({
 }) {
   await requireAdmin();
   const filters = bookingFiltersSchema.parse(await searchParams);
-  const [{ rows, total }, counts] = await Promise.all([
-    listBookings(filters),
-    countBookingsByWhen(filters),
-  ]);
+  const [rows, counts] = await Promise.all([listBookings(filters), countBookingsByWhen(filters)]);
 
+  const total = counts[filters.when];
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const href = (page: number) =>
     listHref("/bookings", { when: filters.when, status: filters.status, q: filters.q, page });

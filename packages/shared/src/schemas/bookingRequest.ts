@@ -5,9 +5,6 @@ import { LIMITS } from "./limits";
 import { safeText } from "./safeText";
 import { turnstileTokenField } from "./turnstile";
 
-export const CONSULTATION_TYPES = ["in_person", "online_video"] as const;
-export type ConsultationType = (typeof CONSULTATION_TYPES)[number];
-
 export const BOOKING_CONSENT_MESSAGE =
   "Please tick the box to let us use your details for this booking";
 

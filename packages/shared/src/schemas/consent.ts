@@ -10,4 +10,3 @@ export const CONSENT_REQUIRED_MESSAGE =
 export const consentField = z.literal(true, CONSENT_REQUIRED_MESSAGE);
 
 export const grantConsentSchema = z.object({ consent: consentField });
-export type GrantConsentInput = z.infer<typeof grantConsentSchema>;

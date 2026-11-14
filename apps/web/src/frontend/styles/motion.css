@@ -592,35 +592,11 @@ html[data-nav-hidden] header:not(:focus-within) > .menu-trigger {
   }
 }
 
-/* ---------- About page: gallery entrance and section reveals ----------
- * The gallery photos fade up row by row, top to bottom, as the page loads (--row and --col are set
- * per photo in AboutGallery.tsx). Every section after the gallery stays hidden until it is
- * scrolled to, then fades up as it enters (scroll-driven, so nothing waits on JS). */
-@keyframes gallery-in {
-  from {
-    opacity: 0;
-    transform: translateY(24px);
-  }
-}
-@keyframes gallery-in-fade {
-  from {
-    opacity: 0;
-  }
-}
+/* ---------- About page: section reveals ---------- */
 @keyframes section-reveal {
   from {
     opacity: 0;
     transform: translateY(32px);
-  }
-}
-.gallery-tile {
-  animation: gallery-in 0.9s var(--ease-out-expo) backwards;
-  animation-delay: calc(var(--row, 0) * 160ms + var(--col, 0) * 60ms);
-}
-@media (prefers-reduced-motion: reduce) {
-  .gallery-tile {
-    animation: gallery-in-fade var(--duration-reduced) ease-out backwards;
-    animation-delay: 0s;
   }
 }
 @media (prefers-reduced-motion: no-preference) {

@@ -41,7 +41,8 @@ const ACCOUNT_PATHS = new Set(["/login", "/signup", "/profile"]);
 export function MemberProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [state, setState] = useState<MemberState>({ member: null, loading: true });
-  const firstRun = useRef(true);
+  const lastVersion = useRef(-1);
+  const pending = useRef<AbortController | null>(null);
   const [version, setVersion] = useState(0);
 
   useEffect(() => {
@@ -51,21 +52,33 @@ export function MemberProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (!firstRun.current && !ACCOUNT_PATHS.has(pathname)) return;
-    firstRun.current = false;
+    if (lastVersion.current === version && !ACCOUNT_PATHS.has(pathname)) return;
+    lastVersion.current = version;
+    pending.current?.abort();
     const controller = new AbortController();
+    pending.current = controller;
     fetch("/api/me", { cache: "no-store", signal: controller.signal })
       // Signed out is 200 `{ user: null }`; anything else that isn't ok is treated the same way.
       .then(async (response) => {
         const body = (await response.json()) as Member | { user: null };
         return response.ok && !("user" in body) ? body : null;
       })
-      .then((member) => setState({ member, loading: false }))
+      .then((member) => {
+        if (!controller.signal.aborted) setState({ member, loading: false });
+      })
       .catch(() => {
         if (!controller.signal.aborted) setState({ member: null, loading: false });
       });
-    return () => controller.abort();
   }, [pathname, version]);
+
+  // Ordinary navigation must not cancel the initial member lookup.
+  useEffect(
+    () => () => {
+      pending.current?.abort();
+      lastVersion.current = -1;
+    },
+    [],
+  );
 
   const value = useMemo(() => state, [state]);
   return <MemberContext value={value}>{children}</MemberContext>;
