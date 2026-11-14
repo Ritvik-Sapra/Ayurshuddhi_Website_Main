@@ -114,6 +114,8 @@ export async function getBookingsPerDay() {
     ) as d(day)
     left join ${bookings} b
       on (b.created_at at time zone ${zoneSql})::date = d.day::date and b.status <> 'pending_payment'
+      and b.created_at >= ${daysFromToday(-13)}
+      and b.created_at < ${daysFromToday(1)}
     group by d.day
     order by d.day
   `);

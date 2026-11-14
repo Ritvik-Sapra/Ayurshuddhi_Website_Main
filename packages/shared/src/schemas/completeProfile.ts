@@ -14,9 +14,3 @@ export const completeProfileSchema = z.object({
   phone: indianMobileSchema,
   consent: consentField,
 });
-
-/** Form values: the checkbox starts unticked, so its input type is boolean. */
-export type CompleteProfileFormValues = Omit<z.input<typeof completeProfileSchema>, "consent"> & {
-  consent: boolean;
-};
-export type CompleteProfileInput = z.output<typeof completeProfileSchema>;

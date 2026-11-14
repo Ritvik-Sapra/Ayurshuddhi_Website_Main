@@ -1,4 +1,5 @@
 import "server-only";
+import { hasActiveConsent } from "@/backend/services/consent";
 import { after } from "next/server";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/backend/db/client";
@@ -11,7 +12,6 @@ import { getBookableService, type BookableService } from "@/backend/services/boo
 import { sendBookingNotifications, type ClinicContact } from "@/backend/services/notifications";
 import {
   getVerifiedMemberUser,
-  getMemberStatus,
   resolveMemberStatus,
   syncProfileFromAuth,
 } from "@/backend/services/profile";
@@ -183,7 +183,7 @@ export async function handleBooking(request: Request, clinic: ClinicContact): Pr
     const fits = name.length >= 2 && name.length <= 120 && phone.length >= 10 && phone.length <= 16;
     // Account-wide consent to the current Terms (403 consent_required without it), on top of the
     // per-booking checkbox validated above.
-    const { hasConsent } = await getMemberStatus(user.id);
+    const hasConsent = await hasActiveConsent(user.id);
     const denied = memberAccessDenied(resolveMemberStatus(fits, hasConsent));
     if (denied) return denied;
     const email = profile?.email?.trim() || user.email || null;

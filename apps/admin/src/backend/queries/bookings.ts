@@ -54,42 +54,34 @@ function filterFor({ status, q }: Pick<BookingFilters, "status" | "q">): SQL | u
   return and(status ? eq(bookings.status, status) : undefined, search);
 }
 
-/** One page of bookings, plus how many match in all. */
+/** One page of bookings; countBookingsByWhen supplies the pagination total. */
 export async function listBookings(filters: BookingFilters) {
   const where = and(filters.when === "all" ? undefined : timing[filters.when], filterFor(filters));
   const order = filters.when === "upcoming" || filters.when === "today" ? asc : desc;
 
-  const [rows, [total]] = await Promise.all([
-    db
-      .select({
-        id: bookings.id,
-        reference: bookings.reference,
-        startsAt: isoUtc(bookings.startsAt),
-        endsAt: isoUtc(bookings.endsAt),
-        createdAt: isoUtc(bookings.createdAt),
-        status: bookings.status,
-        paymentMode: bookings.paymentMode,
-        serviceName: services.name,
-        practitionerName: practitioners.name,
-        patientName,
-        patientPhone,
-        patientEmail,
-      })
-      .from(bookings)
-      .innerJoin(services, eq(bookings.serviceId, services.id))
-      .innerJoin(practitioners, eq(bookings.practitionerId, practitioners.id))
-      .leftJoin(profiles, eq(bookings.patientId, profiles.id))
-      .where(where)
-      .orderBy(order(bookings.startsAt), asc(bookings.id))
-      .limit(PAGE_SIZE)
-      .offset((filters.page - 1) * PAGE_SIZE),
-    db
-      .select({ value: count() })
-      .from(bookings)
-      .leftJoin(profiles, eq(bookings.patientId, profiles.id))
-      .where(where),
-  ]);
-  return { rows, total: total?.value ?? 0 };
+  return db
+    .select({
+      id: bookings.id,
+      reference: bookings.reference,
+      startsAt: isoUtc(bookings.startsAt),
+      endsAt: isoUtc(bookings.endsAt),
+      createdAt: isoUtc(bookings.createdAt),
+      status: bookings.status,
+      paymentMode: bookings.paymentMode,
+      serviceName: services.name,
+      practitionerName: practitioners.name,
+      patientName,
+      patientPhone,
+      patientEmail,
+    })
+    .from(bookings)
+    .innerJoin(services, eq(bookings.serviceId, services.id))
+    .innerJoin(practitioners, eq(bookings.practitionerId, practitioners.id))
+    .leftJoin(profiles, eq(bookings.patientId, profiles.id))
+    .where(where)
+    .orderBy(order(bookings.startsAt), asc(bookings.id))
+    .limit(PAGE_SIZE)
+    .offset((filters.page - 1) * PAGE_SIZE);
 }
 
 /** How many bookings each time-period tab holds, for the current status chip and search. */

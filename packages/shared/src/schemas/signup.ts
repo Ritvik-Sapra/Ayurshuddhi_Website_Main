@@ -17,8 +17,6 @@ export const signUpSchema = completeProfileSchema.omit({ consent: true }).extend
   turnstileToken: turnstileTokenField,
 });
 
-export type SignUpInput = z.output<typeof signUpSchema>;
-
 /**
  * What the sign-up form checks before it submits: the server schema plus the retyped password.
  * The server action keeps using `signUpSchema` (every password rule is enforced there too); the

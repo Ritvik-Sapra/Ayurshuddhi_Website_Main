@@ -108,9 +108,27 @@ test.describe("welcome email after a confirmed sign-up", () => {
     await page.context().clearCookies();
     const user = newTestUser(email ? { email } : {});
     await seedMember(user);
-    await confirmEmailLink(page, confirmUrl({ token_hash: `valid:${user.id}:${user.email}`, type }));
+    await confirmEmailLink(
+      page,
+      confirmUrl({ token_hash: `valid:${user.id}:${user.email}`, type }),
+    );
     return user;
   }
+
+  test("a stalled welcome email releases the database and records failure", async ({ page }) => {
+    const user = await confirm(page, "signup", `hangmail-${randomUUID()}@example.com`);
+    await expect
+      .poll(async () => (await notificationRows(user.id)).map((row) => row.status), {
+        timeout: 15_000,
+      })
+      .toEqual(["failed"]);
+    await expect(page).toHaveURL(/\/profile$/);
+    // This request uses the same web DB pool that the email transaction reserved.
+    const response = await page.request.get("/api/me", { timeout: 5_000 });
+    expect(response.ok()).toBe(true);
+    expect((await response.json()).email).toBe(user.email);
+    expect(await emailsTo(user.email)).toHaveLength(0);
+  });
 
   for (const type of ["signup", "email"]) {
     test(`type=${type} sends one welcome email and logs it`, async ({ page }) => {
@@ -183,7 +201,10 @@ test.describe("welcome email after a confirmed sign-up", () => {
     const user = newTestUser();
     await seedMember(user);
     await seedNotification(user.id, "sent");
-    await confirmEmailLink(page, confirmUrl({ token_hash: `valid:${user.id}:${user.email}`, type: "signup" }));
+    await confirmEmailLink(
+      page,
+      confirmUrl({ token_hash: `valid:${user.id}:${user.email}`, type: "signup" }),
+    );
     await expect(page).toHaveURL(/\/profile$/);
 
     // Control: a second member's email proves the first one's had its chance to go out.
@@ -198,7 +219,10 @@ test.describe("welcome email after a confirmed sign-up", () => {
     const user = newTestUser();
     await seedMember(user);
     await seedNotification(user.id, "failed");
-    await confirmEmailLink(page, confirmUrl({ token_hash: `valid:${user.id}:${user.email}`, type: "signup" }));
+    await confirmEmailLink(
+      page,
+      confirmUrl({ token_hash: `valid:${user.id}:${user.email}`, type: "signup" }),
+    );
 
     await expect.poll(async () => (await emailsTo(user.email)).length).toBe(1);
     await expect

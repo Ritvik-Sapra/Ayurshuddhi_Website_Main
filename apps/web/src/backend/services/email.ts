@@ -212,7 +212,8 @@ export async function sendWelcomeEmail({
         html: welcomeHtml(bookUrl),
         text: welcomeText(bookUrl),
       },
-      idempotencyKey ? { idempotencyKey } : undefined,
+      // The welcome transaction reserves the web DB connection until this send finishes.
+      { idempotencyKey, signal: AbortSignal.timeout(5_000) },
     );
     if (error || !data) return { ok: false, error: error?.name ?? "send_failed" };
     return { ok: true, id: data.id };
