@@ -83,6 +83,20 @@ const guidePhotos: GalleryImage[] = [
 ];
 
 export const about = {
+  storyLink: {
+    eyebrow: "Our Story · AyurShuddhi Journal",
+    heading: "It began with time to listen.",
+    excerpt:
+      "Care starts with a one-to-one consultation of 45 minutes. We listen first, taking time to understand a person’s history, routine and concerns.",
+    description:
+      "We built our clinic in Greater Noida around that first conversation. In the journal, we share what went into that decision and what our name means to us.",
+    linkLabel: "Read the full story",
+    path: "/our-story",
+    cover: {
+      label: "Amber bottles among dried herbs on a pale surface",
+      src: "https://cdn.sanity.io/images/cncydv6r/development/0669a9a9b9faed6f52a4f5673aeb9380a497d03e-1800x1200.jpg",
+    },
+  },
   story: {
     headline: "Wisdom Passed Down. Wellness Made Personal.",
     intro:

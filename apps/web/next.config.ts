@@ -35,6 +35,13 @@ const nextConfig: NextConfig = {
         hostname: "pub-fe7d6537004a4bd49472a6861a9a1224.r2.dev",
         pathname: "/images/**",
       },
+      {
+        protocol: "https",
+        hostname: "cdn.sanity.io",
+        pathname:
+          "/images/cncydv6r/development/0669a9a9b9faed6f52a4f5673aeb9380a497d03e-1800x1200.jpg",
+        search: "",
+      },
     ],
   },
 };
