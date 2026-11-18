@@ -1,4 +1,5 @@
 import { expect, test } from "./support/browser";
+import { TEST_BLOG_URL } from "./support/site";
 import { TURNSTILE_TOKEN } from "./support/turnstile";
 
 test.describe("navigation", () => {
@@ -34,8 +35,8 @@ test.describe("navigation", () => {
   test("menu links navigate and the menu closes", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("button", { name: "Open menu" }).click();
-    await page.getByRole("dialog").getByRole("link", { name: "Blogs" }).click();
-    await expect(page).toHaveURL(/\/maintenance$/);
+    await page.getByRole("dialog").getByRole("link", { name: "About us" }).click();
+    await expect(page).toHaveURL(/\/about$/);
     await expect(page.getByRole("dialog")).toBeHidden();
   });
 
@@ -45,11 +46,19 @@ test.describe("navigation", () => {
     await expect(page).toHaveURL(/\/$/);
   });
 
-  test("blog list links the published article only", async ({ page }) => {
-    await page.goto("/blogs");
-    await expect(page.getByRole("main").getByText("Coming soon")).toHaveCount(4);
-    await page.getByRole("link", { name: /Morning Ritual/ }).click();
-    await expect(page).toHaveURL(/dinacharya-daily-routine$/);
+  test("the menu and footer link to the live journal", async ({ page }) => {
+    await page.route(`${TEST_BLOG_URL}/`, (route) =>
+      route.fulfill({ contentType: "text/html", body: "<h1>AyurShuddhi Journal</h1>" }),
+    );
+    await page.goto("/about");
+    await expect(
+      page.getByRole("contentinfo").getByRole("link", { name: "Blogs", exact: true }),
+    ).toHaveAttribute("href", TEST_BLOG_URL);
+    await page.getByRole("button", { name: "Open menu" }).click();
+    const link = page.getByRole("dialog").getByRole("link", { name: "Blogs", exact: true });
+    await expect(link).toHaveAttribute("href", TEST_BLOG_URL);
+    await link.click();
+    await expect(page).toHaveURL(`${TEST_BLOG_URL}/`);
   });
 });
 

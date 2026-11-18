@@ -1,11 +1,6 @@
+import { blogUrl } from "@/shared/publicEnv";
+
 export type NavLink = { label: string; href: string };
-
-/** Full-screen menu overlay links (Figma: Nav/Menu Overlay). */
-/** Pages that are not live yet point here. Switch a link back to its real route when it ships. */
-export const MAINTENANCE = "/maintenance";
-
-/** A menu link; `badge` is a small pill after the label (the page is not live yet). */
-export type MenuLink = NavLink & { badge?: string };
 
 /**
  * The full-screen menu. Treatments come from the shared services list (see MenuPanel.tsx), so the
@@ -17,9 +12,9 @@ export const menu = {
     { label: "Home", href: "/" },
     { label: "About us", href: "/about" },
     { label: "Services", href: "/services" },
-    { label: "Blogs", href: MAINTENANCE, badge: "Coming soon" },
+    { label: "Blogs", href: blogUrl },
     { label: "Contact", href: "/contact" },
-  ] satisfies MenuLink[],
+  ] satisfies NavLink[],
   treatmentsLabel: "Treatments",
   seeAll: (count: number) => `See all ${count} treatments`,
   seeAllHref: "/services",

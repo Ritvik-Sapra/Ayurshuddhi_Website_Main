@@ -7,7 +7,7 @@ export const revalidate = 86400;
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const posts = await getPostSlugs();
   return [
-    { url: site.url, lastModified: posts[0]?.updatedAt },
+    { url: site.url },
     ...posts.map(({ slug, updatedAt }) => ({
       url: `${site.url}/${slug}`,
       lastModified: updatedAt,

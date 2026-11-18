@@ -32,11 +32,6 @@ export async function getServices() {
   return services;
 }
 
-export async function getBlogPosts() {
-  await simulateLatency();
-  return blogPosts;
-}
-
 export async function getBlogPost(slug: string) {
   await simulateLatency();
   return blogPosts.find((post) => post.slug === slug && post.published);

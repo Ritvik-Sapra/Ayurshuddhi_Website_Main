@@ -10,7 +10,6 @@ const pages = [
   "/panchakarma",
   "/services",
   "/about",
-  "/blogs",
   "/blogs/dinacharya-daily-routine",
   "/contact",
   "/privacy-policy",

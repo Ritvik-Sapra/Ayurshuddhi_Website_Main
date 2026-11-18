@@ -1,27 +1,17 @@
 import type { MetadataRoute } from "next";
+import { privacyPolicy, termsOfService } from "@/frontend/content/legal";
 import { site } from "@/frontend/content/site";
 import { SERVICE_SLUGS } from "@ayurshuddhi/shared/services";
 
-/**
- * The indexable pages only: home, the marketing pages, every service page and the legal pages,
- * as absolute URLs on the production domain. Account pages are noindex and stay out. So does the
- * blog until it launches (the menu and footer still send "Blogs" to /maintenance).
- */
+/** Canonical pages on the clinic site. The journal publishes its own sitemap on its subdomain. */
 export default function sitemap(): MetadataRoute.Sitemap {
-  const now = new Date();
-  const page = (
-    path: string,
-    priority: number,
-    changeFrequency: "weekly" | "monthly" | "yearly",
-  ) => ({ url: `${site.url}${path}`, lastModified: now, changeFrequency, priority });
-
   return [
-    page("", 1, "monthly"),
-    ...SERVICE_SLUGS.map((slug) => page(`/${slug}`, 0.9, "monthly")),
-    page("/services", 0.8, "monthly"),
-    page("/about", 0.7, "yearly"),
-    page("/contact", 0.7, "yearly"),
-    page("/privacy-policy", 0.2, "yearly"),
-    page("/terms", 0.2, "yearly"),
+    { url: site.url },
+    ...SERVICE_SLUGS.map((slug) => ({ url: `${site.url}/${slug}` })),
+    { url: `${site.url}/services` },
+    { url: `${site.url}/about` },
+    { url: `${site.url}/contact` },
+    { url: `${site.url}/privacy-policy`, lastModified: privacyPolicy.lastUpdated.iso },
+    { url: `${site.url}/terms`, lastModified: termsOfService.lastUpdated.iso },
   ];
 }

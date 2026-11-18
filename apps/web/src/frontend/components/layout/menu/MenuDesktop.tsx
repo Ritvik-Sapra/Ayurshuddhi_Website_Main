@@ -28,7 +28,7 @@ export function MenuDesktop({ pathname, member, signOutAction }: MenuPanelProps)
             <MenuLabel className="rm-link">{menu.exploreLabel}</MenuLabel>
             <ul className="flex flex-col gap-1">
               {menu.explore.map((link) => {
-                const current = pathname === link.href && !link.badge;
+                const current = pathname === link.href;
                 return (
                   <li key={link.label} className="rm-link">
                     <Link
@@ -48,11 +48,6 @@ export function MenuDesktop({ pathname, member, signOutAction }: MenuPanelProps)
                         />
                       ) : null}
                       {link.label}
-                      {link.badge ? (
-                        <span className="rounded-full border border-cream/40 px-2.5 py-1 font-sans text-eyebrow font-semibold tracking-wide text-cream">
-                          {link.badge}
-                        </span>
-                      ) : null}
                     </Link>
                   </li>
                 );

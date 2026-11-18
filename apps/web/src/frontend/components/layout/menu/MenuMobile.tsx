@@ -35,7 +35,7 @@ export function MenuMobile({ pathname, member, signOutAction }: MenuPanelProps) 
         <MenuLabel className="rm-link mb-1.5">{menu.exploreLabel}</MenuLabel>
         <ul>
           {menu.explore.map((link) => {
-            const current = pathname === link.href && !link.badge;
+            const current = pathname === link.href;
             if (link.href === menu.seeAllHref) {
               return (
                 <li key={link.label} className="rm-link">
@@ -91,11 +91,6 @@ export function MenuMobile({ pathname, member, signOutAction }: MenuPanelProps) 
                     <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-accent" />
                   ) : null}
                   {link.label}
-                  {link.badge ? (
-                    <span className="rounded-full border border-cream/40 px-2 py-0.5 font-sans text-eyebrow font-semibold tracking-wide text-cream">
-                      {link.badge}
-                    </span>
-                  ) : null}
                 </Link>
               </li>
             );

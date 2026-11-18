@@ -1,6 +1,6 @@
 import { resolve } from "node:path";
 import { defineConfig, devices } from "@playwright/test";
-import { CLINIC_INBOX, TEST_SITE_URL } from "./tests/e2e/support/site";
+import { CLINIC_INBOX, TEST_BLOG_URL, TEST_SITE_URL } from "./tests/e2e/support/site";
 import {
   ADMIN_EXTRA_PORTS,
   ADMIN_FAIL_PORT,
@@ -37,6 +37,7 @@ const appEnv = {
   CONTACT_TO_EMAIL: CLINIC_INBOX,
   // Production builds require a public origin; the pages are still served from localhost.
   NEXT_PUBLIC_SITE_URL: TEST_SITE_URL,
+  NEXT_PUBLIC_BLOG_URL: TEST_BLOG_URL,
   // As on Vercel's production deployment, so the *.vercel.app redirect is live (seo.spec.ts).
   VERCEL_ENV: "production",
   // Cloudflare's test keys: the widget always passes, and the secret accepts any token.

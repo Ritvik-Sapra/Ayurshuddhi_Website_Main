@@ -19,7 +19,6 @@ const ROUTES = [
   "/panchakarma",
   "/services",
   "/about",
-  "/blogs",
   "/blogs/dinacharya-daily-routine",
   "/contact",
   "/privacy-policy",
@@ -420,7 +419,7 @@ test.describe("boundaries: hostile URLs", () => {
     });
     for (const path of [
       "/?q=<script>window.__xss=1</script>",
-      `/blogs?x="><img src=x onerror="window.__xss=1">`,
+      `/blogs/dinacharya-daily-routine?x="><img src=x onerror="window.__xss=1">`,
       "/contact#<img src=x onerror=alert(1)>",
       "/ayurveda?service=javascript:alert(1)",
       // /book signed out: the query is echoed into the log-in and sign-up links' `next`.
