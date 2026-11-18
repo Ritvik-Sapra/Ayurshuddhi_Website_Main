@@ -6,6 +6,7 @@ export const author = defineType({
   type: 'document',
   fields: [
     defineField({name: 'name', type: 'string', validation: (rule) => rule.required()}),
+    defineField({name: 'isOrganization', type: 'boolean', initialValue: false}),
     defineField({name: 'slug', type: 'slug', options: {source: 'name', maxLength: 96}}),
     defineField({name: 'image', type: 'image', options: {hotspot: true}}),
     defineField({

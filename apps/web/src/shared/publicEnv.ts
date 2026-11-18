@@ -43,6 +43,13 @@ function resolveSiteUrl(value: string | undefined): string {
 
 export const siteUrl = resolveSiteUrl(process.env.NEXT_PUBLIC_SITE_URL || undefined);
 
+const configuredBlogUrl = process.env.NEXT_PUBLIC_BLOG_URL;
+export const blogUrl = configuredBlogUrl
+  ? new URL(z.url({ protocol: /^https?$/ }).parse(configuredBlogUrl)).origin
+  : process.env.NODE_ENV === "development"
+    ? "http://localhost:3002"
+    : undefined;
+
 /**
  * Development only: delay (ms) added to the content getters so loading skeletons can be previewed
  * (see .env.example). Always 0 in production builds and in the browser.

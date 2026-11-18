@@ -30,7 +30,6 @@ export const post = defineType({
           validation: (rule) => rule.required(),
         }),
       ],
-      validation: (rule) => rule.required(),
     }),
     defineField({name: 'body', type: 'blockContent'}),
     defineField({

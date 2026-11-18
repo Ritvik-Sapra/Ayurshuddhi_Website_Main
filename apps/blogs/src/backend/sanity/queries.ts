@@ -1,13 +1,14 @@
 import "server-only";
 
-const image = (field: string) => `{
+const image = (field: string) => `select(
+  defined(${field}.asset->url) && ${field}.asset->metadata.dimensions.width > 0 && ${field}.asset->metadata.dimensions.height > 0 => {
   "src": ${field}.asset->url,
   "width": ${field}.asset->metadata.dimensions.width,
   "height": ${field}.asset->metadata.dimensions.height,
   "lqip": ${field}.asset->metadata.lqip,
   "alt": ${field}.alt,
   "hotspot": ${field}.hotspot{x, y}
-}`;
+  }, null)`;
 
 const summary = `
   _id,
@@ -20,7 +21,7 @@ const summary = `
   "wordCount": count(string::split(coalesce(pt::text(body), ""), " "))
 `;
 
-const postFilter = `_type == "post" && defined(slug.current) && defined(coverImage.asset)`;
+const postFilter = `_type == "post" && defined(slug.current)`;
 
 export const POSTS_QUERY = `*[${postFilter}] | order(publishedAt desc) {${summary}}`;
 
@@ -37,11 +38,11 @@ export const POST_QUERY = `*[${postFilter} && slug.current == $slug][0] {
     _type == "bodyImage" => { "image": ${image("@")} }
   },
   "author": author->{
-    name, role, bio,
+    name, role, bio, isOrganization,
     "image": ${image("image")}
   },
-  "categories": categories[]->{ title, "slug": slug.current },
-  "categoryIds": categories[]._ref,
+  "categories": coalesce(categories[]->{ title, "slug": slug.current }, []),
+  "categoryIds": coalesce(categories[]._ref, []),
   reviewedBy,
   "seo": {
     "metaTitle": seo.metaTitle,

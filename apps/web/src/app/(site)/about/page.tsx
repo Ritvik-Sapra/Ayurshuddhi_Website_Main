@@ -3,7 +3,8 @@ import { breadcrumbJsonLd, physicianJsonLd } from "@/frontend/lib/jsonld";
 import { pageMetadata } from "@/frontend/lib/metadata";
 import { JsonLd } from "@/frontend/components/ui/JsonLd";
 import { getAbout } from "@/frontend/content";
-import { AboutHero } from "@/frontend/components/sections/about/AboutHero";
+// import { AboutHero } from "@/frontend/components/sections/about/AboutHero";
+import { AboutStoryLink } from "@/frontend/components/sections/about/AboutStoryLink";
 import { GuidesSection } from "@/frontend/components/sections/about/GuidesSection";
 import { AboutPractitioner } from "@/frontend/components/sections/about/AboutPractitioner";
 import { AboutTestimonials } from "@/frontend/components/sections/about/AboutTestimonials";
@@ -15,13 +16,14 @@ export const metadata: Metadata = pageMetadata({
   path: "/about",
 });
 
-/** Figma: About. Practitioner, scroll-split hero, guides and client testimonials. */
+/** About. Practitioner, story link, guides and client testimonials. */
 export default async function AboutPage() {
   const about = await getAbout();
   return (
     <>
       <AboutPractitioner practitioner={about.practitioner} />
-      <AboutHero hero={about.hero} story={about.story} />
+      {/* <AboutHero hero={about.hero} story={about.story} /> */}
+      <AboutStoryLink story={about.storyLink} />
       <GuidesSection guides={about.guides} />
       <AboutTestimonials testimonials={about.testimonials} intro={about.testimonialsIntro} />
       <JsonLd data={physicianJsonLd(about.practitioner)} />

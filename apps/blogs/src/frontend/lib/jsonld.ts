@@ -14,7 +14,10 @@ export function articleJsonLd(post: Post, image: string): WithContext<BlogPostin
     datePublished: post.publishedAt,
     dateModified: post.updatedAt,
     mainEntityOfPage: `${site.url}/${post.slug}`,
-    author: { "@type": "Person", name: post.author.name },
+    author: {
+      "@type": post.author.isOrganization ? "Organization" : "Person",
+      name: post.author.name,
+    },
     publisher: {
       "@type": "Organization",
       name: site.mainSiteName,
