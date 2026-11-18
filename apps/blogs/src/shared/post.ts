@@ -18,7 +18,7 @@ export type PostSummary = {
   slug: string;
   excerpt: string;
   publishedAt: string;
-  coverImage: SanityImageData;
+  coverImage: SanityImageData | null;
   category?: string;
   /** Words in the Portable Text body, for the reading time. */
   wordCount: number;
@@ -26,9 +26,10 @@ export type PostSummary = {
 
 export type PostAuthor = {
   name: string;
+  isOrganization?: boolean;
   role?: string;
   bio?: string;
-  image?: SanityImageData;
+  image?: SanityImageData | null;
 };
 
 /** Custom Portable Text blocks (names match apps/studio/schemaTypes/blockContent.ts). */
@@ -37,7 +38,7 @@ export type BodyImageBlock = {
   _key: string;
   alt: string;
   caption?: string;
-  image?: SanityImageData;
+  image?: SanityImageData | null;
 };
 export type CalloutBlock = {
   _type: "callout";
