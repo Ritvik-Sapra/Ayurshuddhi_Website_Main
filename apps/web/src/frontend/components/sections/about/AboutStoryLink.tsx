@@ -4,8 +4,6 @@ import type { About } from "@/frontend/content/about";
 import { blogUrl } from "@/shared/publicEnv";
 
 export function AboutStoryLink({ story }: { story: About["storyLink"] }) {
-  if (!blogUrl) return null;
-
   return (
     <section aria-labelledby="about-story-heading" className="bg-cream px-5 py-16 lg:py-20">
       <div className="mx-auto grid max-w-6xl overflow-hidden rounded-card bg-green-dark text-cream md:grid-cols-2">

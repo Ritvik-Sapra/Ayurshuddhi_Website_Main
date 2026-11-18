@@ -19,12 +19,16 @@ export async function generateMetadata({ params }: PageProps<"/blogs/[slug]">): 
   const { slug } = await params;
   const post = await getBlogPost(slug);
   if (!post) return {};
-  return pageMetadata({
-    title: post.title,
-    description: post.excerpt,
-    path: `/blogs/${post.slug}`,
-    article: { publishedTime: post.date?.iso, modifiedTime: post.updated?.iso },
-  });
+  return {
+    ...pageMetadata({
+      title: post.title,
+      description: post.excerpt,
+      path: `/blogs/${post.slug}`,
+      article: { publishedTime: post.date?.iso, modifiedTime: post.updated?.iso },
+    }),
+    // Keep old article links working while the journal owns indexable blog content.
+    robots: { index: false, follow: true },
+  };
 }
 
 /** Figma: Article (Dinacharya). */

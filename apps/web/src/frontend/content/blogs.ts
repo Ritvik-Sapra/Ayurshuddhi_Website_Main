@@ -5,7 +5,7 @@ export type BlogPost = {
   /** Short summary used for meta descriptions. */
   excerpt: string;
   imageLabel: string;
-  /** Only published posts have an article page; the rest show a "Coming soon" badge. */
+  /** Only published posts have an article page. */
   published: boolean;
   /** Shown on the article page: display text (Figma) plus ISO date for <time>. */
   date?: { text: string; iso: string };
@@ -57,12 +57,6 @@ export const blogPosts: BlogPost[] = [
     published: false,
   },
 ];
-
-export const blogsIntro = {
-  title: "Rooted in Tradition. Written for the Curious.",
-  subtitle:
-    "Explore ancient Ayurvedic wisdom through modern stories — seasonal rituals, herbal spotlights, and guides to mindful living.",
-};
 
 /** Placeholder body for the Dinacharya article (Figma copy). */
 export const dinacharyaArticle = {

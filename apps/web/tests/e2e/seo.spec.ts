@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "./support/browser";
 import { SERVICES } from "@ayurshuddhi/shared/services";
-import { TEST_SITE_URL } from "./support/site";
+import { TEST_BLOG_URL, TEST_SITE_URL } from "./support/site";
 
 // Head tags, structured data, sitemap and robots. The build runs with NEXT_PUBLIC_SITE_URL set to
 // TEST_SITE_URL (playwright.config.ts) while pages are served from localhost, so any localhost
@@ -33,6 +33,7 @@ const NOINDEX = [
   "/forgot-password",
   "/reset-password",
   "/maintenance",
+  "/blogs/dinacharya-daily-routine",
 ];
 
 type JsonLd = Record<string, unknown> & { "@type": string };
@@ -188,6 +189,12 @@ test("robots.txt allows everything and points to the sitemap", async ({ request 
   expect(robots).toContain("Allow: /");
   expect(robots).not.toContain("Disallow");
   expect(robots).toContain(`Sitemap: ${TEST_SITE_URL}/sitemap.xml`);
+});
+
+test("the old blog index permanently redirects to the journal", async ({ request }) => {
+  const response = await request.get("/blogs", { maxRedirects: 0 });
+  expect(response.status()).toBe(308);
+  expect(response.headers().location).toBe(TEST_BLOG_URL);
 });
 
 test("a *.vercel.app host 308s to the production domain with the same path and query", async ({

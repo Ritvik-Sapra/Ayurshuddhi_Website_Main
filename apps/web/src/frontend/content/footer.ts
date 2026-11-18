@@ -1,4 +1,5 @@
-import { MAINTENANCE, type NavLink } from "@/frontend/content/nav";
+import type { NavLink } from "@/frontend/content/nav";
+import { blogUrl } from "@/shared/publicEnv";
 
 export type FooterGroup = { heading: string; links: NavLink[] };
 
@@ -20,7 +21,7 @@ export const footer = {
     {
       heading: "Explore",
       links: [
-        { label: "Blogs", href: MAINTENANCE },
+        { label: "Blogs", href: blogUrl },
         { label: "About Us", href: "/about" },
         { label: "Book a consultation", href: "/book" },
       ],
