@@ -62,26 +62,6 @@ const heroLeft = [1, 2, 3];
 const heroCenter = [4, 5, 6, 7];
 const heroRight = [8, 9, 10];
 
-/** The portraits that fly apart in the "Meet our guides" section. */
-const guidePhotos: GalleryImage[] = [
-  {
-    label: "The practitioner in a backbend yoga pose on a mat beside a lake",
-    src: `${GALLERY_BASE}17.JPG`,
-  },
-  {
-    label: "A guest and the practitioner writing notes at a desk",
-    src: `${GALLERY_BASE}8.JPG`,
-  },
-  {
-    label: "The practitioner receiving a bouquet of red roses from a visitor",
-    src: `${GALLERY_BASE}7.JPG`,
-  },
-  {
-    label: "The practitioner with two guests in a radio studio",
-    src: `${GALLERY_BASE}12.JPG`,
-  },
-];
-
 export const about = {
   storyLink: {
     eyebrow: "Our Story · AyurShuddhi Journal",
@@ -128,11 +108,16 @@ export const about = {
       },
     ],
   },
-  guides: {
-    // TODO(copy): draft wording for the guides section.
-    heading: "Meet Our Guides",
-    body: "The people behind every consultation: trained in classical Ayurveda, patient with questions, and committed to treating you as a whole person.",
-    photos: guidePhotos,
+  journal: {
+    eyebrow: "The AyurShuddhi Journal",
+    heading: "Ayurveda, explained simply",
+    body: "Practical reading from our practitioners on daily rhythm, seasonal living and traditional approaches to wellbeing. New articles are added regularly.",
+    topics: ["Daily rhythm", "Seasonal living", "Herbs", "Mindful living"],
+    linkLabel: "Explore the journal",
+    cover: {
+      label: "The practitioner in a backbend yoga pose on a mat beside a lake",
+      src: `${GALLERY_BASE}17.JPG`,
+    },
   },
   practitioner: {
     eyebrow: "Our Practitioner",
